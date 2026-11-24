@@ -91,23 +91,22 @@ export function ensureProjectId(directory) {
 }
 
 /**
- * Write the starter page into the app's `view/` (app-view.mjs), named for the app, unless the app has a page already.
+ * Write the starter page into the app's `view/` (app-view.mjs), unless the app has a page already. The page is the
+ * same bytes for every app: it ships in the holo, so a name taken from the folder would move the app's address.
  * Returns the paths written, relative to the app folder.
  */
-export function writeStarterPage(appDir, name) {
+export function writeStarterPage(appDir) {
   if (existsSync(join(appDir, PAGE_FOLDER))) return [];
   const written = [];
   mkdirSync(join(appDir, PAGE_FOLDER), { recursive: true });
   for (const file of readdirSync(STARTER_PAGE).sort()) {
-    const text = readFileSync(join(STARTER_PAGE, file), 'utf8').replaceAll('\r\n', '\n');
-    writeFileSync(join(appDir, PAGE_FOLDER, file), file === 'index.html' ? text.replaceAll('Prism app', escapeHtml(name)) : text);
+    writeFileSync(join(appDir, PAGE_FOLDER, file), readFileSync(join(STARTER_PAGE, file), 'utf8').replaceAll('\r\n', '\n'));
     written.push(`${PAGE_FOLDER}/${file}`);
   }
   return written;
 }
 
 const STARTER_PAGE = fileURLToPath(new URL('../templates/view/', import.meta.url));
-const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** The app's prism.toml: named `name`, its model in the template's app, deny by default. Throws `manifest.invalid` for a name the manifest refuses. */
 export function templateManifest(name) {
@@ -179,7 +178,7 @@ export async function runInit(argv, { out = process.stdout, err = process.stderr
     return 2;
   }
   writeFileSync(join(directory, 'prism.toml'), manifest);
-  const page = writeStarterPage(join(directory, APP_FOLDER), name);
+  const page = writeStarterPage(join(directory, APP_FOLDER));
   const template = canonicalTemplate();
   out.write(`Creating ${name} in ${directory}\n`);
   out.write(`  prism.toml             application ${name} 0.1.0, no capabilities granted\n`);

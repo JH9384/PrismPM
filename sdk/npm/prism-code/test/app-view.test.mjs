@@ -152,24 +152,28 @@ test('a page build refuses, as build-core reports it, with the page code and no 
   assert.equal(made.code, 'page.entry');
 });
 
-test("init's starter page is named for the app, kept when the app has a page, and changes the page's identity when edited", () => {
+test("init's starter page is the same for every app, kept when the app has a page, and changes the page's identity when edited", () => {
   const dir = mkdtempSync(join(tmpdir(), 'prism-starter-'));
+  const other = mkdtempSync(join(tmpdir(), 'prism-starter-other-'));
   try {
     assert.equal(pageDigest(dir), null);
-    const written = writeStarterPage(dir, 'Card <Table>');
+    const written = writeStarterPage(dir);
     assert.deepEqual(written, ['view/app.js', 'view/index.html', 'view/style.css']);
+    writeStarterPage(other);
+    assert.equal(pageDigest(other), pageDigest(dir), 'the page ships in the holo, so the folder an app starts in must not change it');
     const html = readFileSync(join(dir, 'view', 'index.html'), 'utf8');
-    assert.match(html, /<title>Card &lt;Table&gt;<\/title>/);
+    assert.match(html, /<title>Prism app<\/title>/);
     assert.doesNotMatch(html, /https?:\/\//, 'the starter page loads nothing from outside the app');
     assert.match(readFileSync(join(dir, 'view', 'app.js'), 'utf8'), /from '\.\/prism\.js'/);
     const project = new Map(readdirSync(join(dir, 'view')).map((f) => [`view/${f}`, readFileSync(join(dir, 'view', f))]));
     assert.equal(pageFiles(project).size, 3);
     const before = pageDigest(dir);
     assert.match(before, /^blake3:[0-9a-f]{64}$/);
-    assert.deepEqual(writeStarterPage(dir, 'Other'), [], 'a page already there is kept');
+    assert.deepEqual(writeStarterPage(dir), [], 'a page already there is kept');
     writeFileSync(join(dir, 'view', 'style.css'), 'body{}');
     assert.notEqual(pageDigest(dir), before);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(other, { recursive: true, force: true });
   }
 });

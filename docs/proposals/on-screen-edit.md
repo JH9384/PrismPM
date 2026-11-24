@@ -186,6 +186,15 @@ The owner's goal is Prism apps rendered in real time and driven by voice. The ed
 - **Showing the result.** The guarantees appear as three lists in plain words: still hold, changed, failed. A failed one names the request that breaks it.
 - **Running it.** Only a model that proves is built and replaces the running app. The sealer warms again from the new snapshot.
 
+## With the design system (DK-54; agreed, not built)
+
+The design system, DK-54, is agreed with its session. Once it is on `main`, a page that links its `prism.css` is edited through it:
+
+- **Components.** A picked element maps to its nearest ancestor-or-self with `data-slot`, the catalogue component. A variant or size change is an edit of `data-variant` or `data-size` in `index.html`, checked against `COMPONENTS[slot].variants`.
+- **Utilities first.** Where the element's classes are in `index.html`, a style edit swaps a utility class (`p-4`, `text-sm`, `rounded-lg`, `text-muted-foreground`), checked with `known` and `nearest` from `src/design/utilities.mjs`. Hide toggles the `hidden` utility.
+- **The stylesheet block.** It stays for pages that are not on the system and for script-drawn elements. Its selectors are ids and classes, never `[data-slot]`, and every value is `var(--token)` or a plain keyword, which the design gate accepts.
+- **Reserved files.** `prism.css` and `prism-ui.js` are written by the build and never edited.
+
 ## Phase 4: every app (designed, partly true already)
 
 - Nothing is added to the app, and nothing needs setting up. Any app from `init` has `view/index.html`, and `edit` works on it.

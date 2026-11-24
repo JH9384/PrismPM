@@ -752,7 +752,10 @@ try {
   // The workbench's emulator for the terminal in front, so a test can read what was drawn and when.
   const terminalService = await getService(ITerminalService);
   window.prismModel.xterm = () => terminalService.activeInstance?.xterm?.raw ?? null;
-  (await getService(ICommandService)).executeCommand('workbench.action.terminal.focus').catch((error) => { state.terminalError = String(error?.message ?? error); });
+  // In an app's holospace the panel starts closed, as VS Code's does: the code and the app are what is shown, and the
+  // terminal is one shortcut away (Ctrl+`), with its words, when the person asks for it.
+  if (HOST) (await getService(ICommandService)).executeCommand('workbench.action.closePanel').catch((error) => { state.terminalError = String(error?.message ?? error); });
+  else (await getService(ICommandService)).executeCommand('workbench.action.terminal.focus').catch((error) => { state.terminalError = String(error?.message ?? error); });
   const themes = await getService(IWorkbenchThemeService);
   // The editor gives each token a class, mtk<n>, where n indexes the theme's table of colours. In VS Code the
   // stylesheet that gives those classes their colours is written by the TextMate service, which this page does not
@@ -985,6 +988,11 @@ try {
   // holo: the same model is not built twice, and the same holo is not opened twice.
   const liveBox = document.getElementById('live');
   try { const kept = localStorage.getItem('prism-ide-live'); if (kept !== null) liveBox.checked = kept === 'on'; } catch { /* no storage: the box as the page has it */ }
+  // In an app's holospace there is no bar to switch it with: every edit that is proved runs, as a preview does.
+  if (HOST) liveBox.checked = true;
+  // And the build line says nothing while all is well: it is shown only for a build that did not happen ("Not built")
+  // or that the holospace refused, so the code, the app and the editor's own marks are all there is.
+  if (HOST) new MutationObserver(() => took.classList.toggle('problem', /^Not built/.test(took.textContent ?? '') || took.classList.contains('refused'))).observe(took, { childList: true, characterData: true, subtree: true });
   state.live = { on: liveBox.checked, builds: 0, shown: 0, ms: null, building: false };
   let builtModel = null; // the label of the model the last build was made from
   let liveAgain = false;
@@ -1095,6 +1103,7 @@ try {
       }
     }
     const name = `${built.holo.name || 'app'}.holo`;
+    took.classList.remove('refused');
     took.textContent = '';
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([built.holo.bytes], { type: 'application/octet-stream' })), download: name, textContent: `Save ${name}` });
     link.id = 'saveHolo';
@@ -1120,6 +1129,8 @@ try {
       const told = replaceSaid(said);
       state.replaced = told.state;
       took.append(' ' + told.text);
+      // In the app's holospace the build line is shown only when the person must act: here, a build it refused.
+      if (!told.state.replaced) { took.classList.add('refused', 'problem'); }
     };
     if (HOST) { if (live) askHost().catch(() => {}); else await askHost(); }
     return state.built;

@@ -923,6 +923,13 @@ pub fn run_at(root: &Path, id: &str) {
             &[("sdk/npm/prism-code/test/app-view.test.mjs", 9)],
             "600000",
         ),
+        // An app's page changed where it runs (src/edit/): its own files written, versioned, sealed, never in a holo.
+        "DK-53" => node_suite::verify_exact(
+            root,
+            id,
+            &[("sdk/npm/prism-code/test/on-screen-edit.test.mjs", 12)],
+            "600000",
+        ),
         "DK-50" => node_suite::verify_exact(
             root,
             id,

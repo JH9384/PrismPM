@@ -23,6 +23,11 @@
     },
     {
       "kind": "verb",
+      "place": "prism-code edit",
+      "name": "edit"
+    },
+    {
+      "kind": "verb",
       "place": "prism-code export",
       "name": "export"
     },

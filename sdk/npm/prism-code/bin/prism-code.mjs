@@ -37,6 +37,8 @@
  *                                                     judge the holo against a policy and print its verdict
  *   prism-code dev [<dir>] [--port N] [--no-open] [--policy <file>] [--build <command>] [--image <path>]
  *                                                     watch the project, rebuild and re-check on every change, serve the local studio
+ *   prism-code edit [<dir>] [--port N] [--no-open] [--project <dir>]
+ *                                                     run the app and change its page on screen or in code, each change a sealed version
  *   prism-code push <app.holo> <reference>            put the holo and its attestations in a registry or a local store
  *   prism-code pull <reference> [<out.holo>]          fetch a holo, verify it, then write it
  *   prism-code build [<dir>] [--out <dir>] [--no-sources] [--json]  check, then write the app, in this process
@@ -158,6 +160,10 @@ Usage:
   prism-code dev [<dir>] [--port <n>] [--no-open] [--policy <file>] [--build <command>] [--image <path>]
                                                     watch the project, rebuild and re-check on every change, and
                                                     serve the local studio at http://localhost:4100: tabs Check, Replay
+  prism-code edit [<dir>] [--port <n>] [--no-open] [--project <dir>]
+                                                    run the app at http://127.0.0.1:4110 and change its page where
+                                                    it is, on screen or in code: every change is written to view/,
+                                                    kept as a version and sealed into the holo a build writes
   prism-code push [<app.holo | dir://store:tag>] <reference> [--key <private.pem> | --keyless] [--store <dir>]
                                                     put the holo in an OCI registry or a local store, each attestation
                                                     a referrer; a signer also signs a statement naming the manifest;
@@ -997,6 +1003,10 @@ async function main(argv) {
     case 'dev': {
       const { runDev } = await import('../src/dev-cli.mjs');
       return runDev(rest);
+    }
+    case 'edit': {
+      const { runEdit } = await import('../src/edit-cli.mjs');
+      return runEdit(rest);
     }
     case 'skill': {
       if (rest[0] !== 'verify') return positional.length === 0 ? commandSkillCopy(options) : usage('skill takes --out <dir>, or verify [<dir>]');

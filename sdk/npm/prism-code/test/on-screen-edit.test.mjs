@@ -17,6 +17,7 @@ import { readWords, stepToken } from '../src/edit/words.mjs';
 import { pageLabel, readPage, versionStore, writePage } from '../src/edit/store.mjs';
 import { AGENT_TAG, pageMap, startEditor, stepBetween, withAgent } from '../src/edit/server.mjs';
 import { createSealer } from '../src/edit/seal.mjs';
+import { EDIT_SCRIPT_ID, editAgent, editScriptTag, withEditAgent } from '../src/edit/embed.mjs';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -200,8 +201,7 @@ test('the editor serves the page with its agent on its own origin, takes edits o
     assert.equal(readFileSync(join(dir, 'view', 'index.html'), 'utf8'), HTML, 'the agent is added as the page is served, never written');
     assert.match(served.headers.get('content-security-policy'), new RegExp(`connect-src 'self'.*frame-ancestors ${origin}$`));
     const agent = await (await fetch(new URL('/_prism/agent.mjs', editor.pageUrl))).text();
-    assert.ok(agent.includes(`const EDITOR = '${origin}'`));
-    assert.ok(agent.includes(JSON.stringify(pageMap(HTML))));
+    assert.equal(agent, editAgent({ editor: origin, html: HTML }), 'the editor serves the agent every host adds');
     assert.equal(await (await fetch(new URL('/prism.js', editor.pageUrl))).text(), dec.decode(fakeApp.view.files.get('prism.js')));
     const intent = await fetch(new URL('/_hologram/intent', editor.pageUrl), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ version: 1, name: 'application.invoke', payload: 'e4' }) });
     assert.deepEqual((await intent.json()).outputs, ['answer:e4']);
@@ -346,4 +346,19 @@ test('run, which has no editor, serves the page byte for byte: no agent, and the
   } finally {
     await served.close();
   }
+});
+
+test('any host can carry the agent inline: one script that imports nothing, that page text cannot end early, added only to the page shown for editing', async () => {
+  const { Script } = await import('node:vm');
+  const hostile = HTML.replace('>Chess</h1>', '>Chess </script><script>alert(1)</script> <!-- \u2028</h1>');
+  const source = editAgent({ editor: 'https://holospace.example', html: hostile });
+  assert.doesNotThrow(() => new Script(source), 'the agent compiles on its own');
+  assert.ok(!/^\s*(import|export)\b/m.test(source), 'the agent imports nothing, as a holospace View may not');
+  assert.ok(!source.includes('</script'), 'no text of the page can close the agent\'s script');
+  assert.ok(!source.includes('<!--'));
+  const tag = editScriptTag({ editor: 'https://holospace.example', html: HTML });
+  const shown = withEditAgent(HTML, tag);
+  assert.equal(shown.replace(tag, ''), HTML, 'the page shown for editing is the page and one script, first in its head');
+  assert.ok(shown.indexOf(EDIT_SCRIPT_ID) < shown.indexOf('src="app.js"'), "the agent runs before the page's own scripts");
+  for (const editor of ['*', 'null', 'javascript:alert(1)', 'https://a.example/path', '']) assert.throws(() => editAgent({ editor, html: HTML }), TypeError, editor);
 });

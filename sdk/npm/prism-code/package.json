@@ -47,6 +47,9 @@
       "types": "./types/reprove.d.ts",
       "import": "./src/journey/proof-record.mjs"
     },
+    "./edit": {
+      "import": "./src/edit/embed.mjs"
+    },
     "./package.json": "./package.json"
   },
   "browser": {

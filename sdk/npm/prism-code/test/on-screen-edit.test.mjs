@@ -328,3 +328,19 @@ test('a holo built with the editor or without it is the same bytes, and a sealed
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('run, which has no editor, serves the page byte for byte: no agent, and the page policy as it was', async () => {
+  const { serve, VIEW_CONTENT_SECURITY_POLICY } = await import('../src/node.mjs');
+  const files = new Map([...page(), ['prism.js', fakeApp.view.files.get('prism.js')]]);
+  const served = await serve({ view: { files, entry: 'index.html' }, dispatch: fakeApp.dispatch });
+  try {
+    const index = await fetch(served.url);
+    assert.equal(index.headers.get('content-security-policy'), VIEW_CONTENT_SECURITY_POLICY);
+    const body = new Uint8Array(await index.arrayBuffer());
+    assert.deepEqual(body, files.get('index.html'));
+    assert.ok(!dec.decode(body).includes(AGENT_TAG));
+    assert.equal((await fetch(new URL('/_prism/agent.mjs', served.url))).status, 404, 'run serves no agent');
+  } finally {
+    await served.close();
+  }
+});

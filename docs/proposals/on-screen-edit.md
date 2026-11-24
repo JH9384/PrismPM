@@ -205,7 +205,7 @@ Each decision needs the owner's own words before it is acted on.
 
 | Decision | Recommendation | Evidence |
 | --- | --- | --- |
-| Merge DK-53 (this branch, cut from #886) | Merge after #886 | 12 of 12 tests pass, including byte identity. The package check passes. The Rust gates (`validate-model`, the conformance case) could not run on this machine, which has no MSVC linker; CI must show them green |
+| Merge DK-53 (this branch, cut from #886) | Merge after #886 | 13 of 13 tests pass, including byte identity and `run` serving the page with no agent. The package check passes. The Rust gates (`validate-model`, the conformance case) could not run on this machine, which has no MSVC linker; CI must show them green |
 | Reuse anything from Playground-2.0 | No | No licence, and nothing in it is needed: every idea worth having is reimplemented in a few hundred lines |
 | Adopt a CRDT (Automerge) | Not now | One writer per project; versions and content addressing already give undo, compare, revert and the same address for the same page. Cost: a second runtime of about 1 MB and two sources of truth |
 | Voice: speech-to-text path | On-device only; refuse cloud recognition | Chrome's default recognition sends audio to Google's servers |

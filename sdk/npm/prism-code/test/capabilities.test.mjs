@@ -217,7 +217,7 @@ function runServer(args) {
 
 test('prism-code run says what it grants; a bad file or a denied import exits 2', async () => {
   const none = await runServer([fixture]);
-  assert.match(none.out, /^Calculator \(holo\) at http:\/\/127\.0\.0\.1:\d+\/\ncapabilities: none granted\n/);
+  assert.match(none.out, /^open: http:\/\/127\.0\.0\.1:\d+\/holospace\/space\.html#app=blake3:[0-9a-f]{64}&holo=%2F_hologram%2Fapp\.holo\nCalculator \(holo\) at http:\/\/127\.0\.0\.1:\d+\/\ncapabilities: none granted\n/);
   const dir = mkdtempSync(join(tmpdir(), 'prism-code-run-'));
   const caps = join(dir, 'caps.json');
   writeFileSync(caps, JSON.stringify(file({ default: {}, online: { 'allow-outbound-hosts': ['https://api.example.com'] } })));

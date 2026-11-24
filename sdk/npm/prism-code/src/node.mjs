@@ -7,7 +7,7 @@
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
-import { resolve, join, extname } from 'node:path';
+import { resolve, join, extname, dirname } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createPrism, loadArchive, loadClosure } from './index.mjs';
 import { createAuth } from './auth.mjs';
@@ -215,16 +215,70 @@ function readBody(request, limit) {
   });
 }
 
+/** Where a served holo is, beside its page: under the reserved `_hologram/` path, so no page file can take it. */
+export const SERVED_HOLO_PATH = '/_hologram/app.holo';
+/** Where the holospace page is served, beside the app: one origin for both, so the page reads the holo as its own. */
+export const SERVED_SHELL_PATH = '/holospace/';
+const SHELL_PATH = /^(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
+
+/**
+ * One file of the holospace page: asked of where it is published (`base`), and kept in `dir`; read from `dir` when that
+ * does not answer, so a run with no network still opens. Null for a file that is not there. Nothing is trusted for
+ * coming from here: the page holds the app, its kernels and its IDE to their labels before it runs them.
+ */
+async function shellFile({ base, dir }, path) {
+  const kept = join(dir, ...path.split('/'));
+  try {
+    const answer = await fetch(new URL(path, base), { signal: AbortSignal.timeout(20000) });
+    if (answer.ok) {
+      const bytes = Buffer.from(await answer.arrayBuffer());
+      await mkdir(dirname(kept), { recursive: true });
+      await writeFile(kept, bytes);
+      return { bytes, type: answer.headers.get('content-type') };
+    }
+    if (answer.status === 404) return null;
+  } catch { /* no network: the copy kept from an earlier run */ }
+  try { return { bytes: await readFile(kept), type: null }; } catch { return null; }
+}
+
 /**
  * Serve `app.view` as static files and answer `POST /_hologram/intent` by
- * dispatching the payload. Resolves to `{ server, url, close }`.
+ * dispatching the payload. Resolves to `{ server, url, holospaceUrl, close }`.
+ *
+ * With `holo` (the holo's bytes) and `shell` (`{ base, dir }`: where the holospace page is published, and the folder
+ * its files are kept in), the server also serves the holo at `SERVED_HOLO_PATH` and the holospace page under
+ * `SERVED_SHELL_PATH`, so the app opens in its own holospace, framed, with its IDE, from this one origin: the browser
+ * asks nothing about reaching this machine, and a run with no network opens from what was kept. `holospaceUrl` opens
+ * it; it is null when no holo or no shell is given.
  */
-export async function serve(app, { port = 0, host = '127.0.0.1' } = {}) {
+export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, shell = null } = {}) {
   const files = app.view.files;
   const entry = app.view.entry ?? 'index.html';
   const bodyLimit = 65536 + (app.limits?.request ?? 65536);
+  const holoBytes = holo instanceof Uint8Array ? Buffer.from(holo) : null;
+  const hosted = holoBytes !== null && typeof shell?.base === 'string' && typeof shell?.dir === 'string';
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
+    if (hosted && (url.pathname === SERVED_HOLO_PATH || url.pathname.startsWith(SERVED_SHELL_PATH))) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        response.writeHead(405).end();
+        return;
+      }
+      if (url.pathname === SERVED_HOLO_PATH) {
+        response.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': holoBytes.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+        response.end(request.method === 'HEAD' ? undefined : holoBytes);
+        return;
+      }
+      const path = decodeURIComponent(url.pathname.slice(SERVED_SHELL_PATH.length)) || 'index.html';
+      const found = SHELL_PATH.test(path) && !path.split('/').includes('..') ? await shellFile(shell, path) : null;
+      if (!found) {
+        response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found');
+        return;
+      }
+      response.writeHead(200, { 'content-type': CONTENT_TYPES[extname(path)] ?? found.type ?? 'application/octet-stream', 'content-length': found.bytes.length, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+      response.end(request.method === 'HEAD' ? undefined : found.bytes);
+      return;
+    }
     if (request.method === 'POST' && url.pathname === '/_hologram/intent') {
       let outputs;
       try {
@@ -271,6 +325,7 @@ export async function serve(app, { port = 0, host = '127.0.0.1' } = {}) {
   return {
     server,
     url: urlOf,
+    holospaceUrl: hosted ? new URL(`${SERVED_SHELL_PATH}space.html`, urlOf).href : null,
     close: () => new Promise((resolveClose) => server.close(() => resolveClose())),
   };
 }

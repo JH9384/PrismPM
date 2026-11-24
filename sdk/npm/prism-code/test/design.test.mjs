@@ -47,7 +47,8 @@ test("the brand's theme: every colour role in light and dark, and every text pai
   const css = tokenSheet(brand);
   assert.match(css, /:root\.dark \{/);
   assert.match(css, /prefers-color-scheme: dark/);
-  assert.match(css, /:root\.immersive \{\n {2}--background: transparent;/);
+  // Immersive lets only the ground go; --background stays a colour for whatever is set in it.
+  assert.doesNotMatch(css, /--background: transparent/);
 });
 
 test("an app's own theme sets roles, radii, families and modes, and a file that is not a theme is refused by name", () => {

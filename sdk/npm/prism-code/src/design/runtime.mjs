@@ -290,7 +290,7 @@ function pile(ui) {
   const face = (card) => {
     if (card.dataset.face !== 'up') {
       card.replaceChildren();
-      card.setAttribute('aria-label', 'Face-down card');
+      if (!card.hasAttribute('aria-label') || card.dataset.named === 'ui') { card.setAttribute('aria-label', 'Face-down card'); card.dataset.named = 'ui'; }
       return;
     }
     const suit = SUITS[card.dataset.suit] || '';
@@ -298,7 +298,7 @@ function pile(ui) {
     const corner = ui.h('span', { class: 'corner', 'aria-hidden': 'true' }, ui.h('span', null, rank), ui.h('span', null, suit));
     card.replaceChildren(corner, ui.h('span', { class: 'pip', 'aria-hidden': 'true' }, suit));
     // The name starts with what the corner shows, so the visible text is in it (WCAG 2.5.3).
-    card.setAttribute('aria-label', `${rank}, ${NAMES[rank] || rank} of ${card.dataset.suit}`);
+    if (!card.hasAttribute('aria-label') || card.dataset.named === 'ui') { card.setAttribute('aria-label', NAMES[rank] ? `${rank}, ${NAMES[rank]} of ${card.dataset.suit}` : `${rank} of ${card.dataset.suit}`); card.dataset.named = 'ui'; }
   };
   ui.each('[data-slot=playing-card]', (card) => {
     face(card);

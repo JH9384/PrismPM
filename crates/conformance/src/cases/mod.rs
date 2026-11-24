@@ -928,6 +928,8 @@ pub fn run_at(root: &Path, id: &str) {
             root,
             id,
             &[("sdk/npm/prism-code/test/on-screen-edit.test.mjs", 13)],
+            "600000",
+        ),
         // The design system: tokens from the brand kit, the catalogue, the compiled sheet and runtime, and the gate.
         "DK-54" => node_suite::verify_exact(
             root,

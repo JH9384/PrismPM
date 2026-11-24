@@ -119,7 +119,7 @@ export function pageUse(files) {
 const BASE = `*, ::before, ::after { box-sizing: border-box; border: 0 solid var(--border); }
 html { font-family: var(--font-sans); line-height: 1.5; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 body { margin: 0; min-height: 100%; background: var(--background); color: var(--foreground); font-size: var(--text-sm); line-height: var(--leading-sm); }
-:root.immersive body { background: transparent; }
+:root.immersive, :root.immersive body { background: transparent; }
 h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd, pre { margin: 0; }
 h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; text-wrap: balance; }
 h1 { font-family: var(--font-display); letter-spacing: var(--tracking-display); }

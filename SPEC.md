@@ -623,6 +623,7 @@ reads, and is sealed with `holoFromSnapshot` from the model's snapshot, the
 kernel's verdict and the guest's agreement, so a version's address is the
 address `build` writes for the same files. The editor never reaches a holo: a
 holo built with or without it is the same bytes.
+
 An authored page is held to the Prism design system (`prism.design/1`, DK-54).
 Its look is said only in the catalogue's words: components named by
 `data-slot` (with `data-variant` and `data-size`) on the elements each is

@@ -163,7 +163,6 @@ export function tokenSheet(theme = resolveTheme()) {
       parts.push(`:root.dark {\n  color-scheme: dark;\n${props(dark)}\n}`);
     }
   }
-  if (!lightOnly) parts.push(':root.immersive {\n  --background: transparent;\n}');
   return `${parts.join('\n')}\n`;
 }
 

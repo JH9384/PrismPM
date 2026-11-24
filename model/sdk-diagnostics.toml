@@ -445,6 +445,41 @@ capability = "CT-12"
 statement = "Bytes read from a registry or a remote build differ from the digest they were named by."
 
 [[error]]
+code = "edit.failed"
+capability = "DK-53"
+statement = "prism-code edit could not make an edit for a reason that is not the edit's, such as a file it could not write; the version before it stays the head."
+
+[[error]]
+code = "edit.model"
+capability = "DK-53"
+statement = "The model's sources changed since prism-code edit took the model, or LexLean refused them, so a page edit is kept as a version and not sealed until a build proves the model again."
+
+[[error]]
+code = "edit.no-page"
+capability = "DK-53"
+statement = "prism-code edit was given an app with no page of its own: view/index.html is not there."
+
+[[error]]
+code = "edit.port"
+capability = "DK-53"
+statement = "The port the editor or the app's page is served on is in use; the editor never moves to another port by itself, and leaves nothing running."
+
+[[error]]
+code = "edit.refused"
+capability = "DK-53"
+statement = "An edit the editor does not make: a request from another origin or not JSON, a value that is not a token the page defines or the editor's scale declares, a property or selector the editor does not write, or a file that is not the page's or is prism.js; nothing is written."
+
+[[error]]
+code = "edit.source"
+capability = "DK-53"
+statement = "An on-screen edit names an element whose text index.html does not hold as plain text, or a page that links no stylesheet of its own; nothing is written."
+
+[[error]]
+code = "edit.store"
+capability = "DK-53"
+statement = "A file kept by prism-code edit does not derive to the BLAKE3 label it is kept under, or a label is not a BLAKE3 label; the version is not written back."
+
+[[error]]
 code = "export.directory"
 capability = "OC-11"
 statement = "The export directory or the release tarball cannot be read: the directory is absent or unreadable, or the tarball is not a well-formed ustar archive."

@@ -211,6 +211,7 @@ Each decision needs the owner's own words before it is acted on.
 | Voice: speech-to-text path | On-device only; refuse cloud recognition | Chrome's default recognition sends audio to Google's servers |
 | Voice: language model for free sentences | A local model, if any, behind the same bounded edit contract | Serverless rule; the edit contract makes any model's output checkable and undoable |
 | Where the editor lives long-term | The same agent and protocol hosted by the holospace frame and the IDE preview; `prism-code edit` stays as the local one | The Holospace and IDE sessions own those surfaces |
+| Should `prism-code edit` open the app inside the framed holospace (`space.html`) instead of a bare page | Yes, once the shell can take a local app and host the agent. Until then, the bare page, which is what `run` serves today | Every holospace now has the `<prism-frame>` bar (holospace-shell#4). Editing inside it is what a person will see when the app is shared. It needs the shell to load a holo from this machine and to relay the editor's messages, which is the Holospace session's work |
 | Token names for the scales (`--text-*`, `--space-*`, `--radius-*`) | Provisional until a design system exists | The page's own token of the same name always wins |
 | Qortara governance | Owner action | This repository's AGENTS.md has no Qortara routing and no GOVERNANCE.md, so the policy is NOT_ESTABLISHED. This work follows AGENTS.md as written |
 
@@ -218,6 +219,10 @@ Each decision needs the owner's own words before it is acted on.
 
 - **Authored pages (the parent session, #886).** Told before starting. This branch adds a module and a verb, and changes neither `app-view.mjs`, `prism.js`, the starter page nor DK-52's statement.
 - **The IDE and Holospace sessions** were not found among running sessions. Hosting the agent in the holospace frame and the IDE preview is theirs, and is not touched here.
+- **Every holospace now has a frame.** Hologram-Technologies/holospace-shell#4 (merged, ef722c2) shows UOR-Foundation/template's `<prism-frame>` bar in `space.html`. With `ide="here"`, its IDE control fires a `prism-ide` event and the page opens Prism IDE in the same holospace. Inside a holospace this changes the design:
+  - The way into editing is a control in that bar, beside the IDE control, and not the editor's own Edit button. It would be a frame attribute such as `edit="here"`, firing an event such as `prism-edit`, which the holospace answers by turning the agent's `mode` on. The attribute and event names are the frame's and the Holospace session's to choose.
+  - The editor's panel, hint and drawers sit below the bar, from `--prism-window-top`, and never over it.
+  - The dock's Undo, Redo, Versions and Code belong with the bar's controls or in the IDE. The local `prism-code edit` keeps its own dock, because `run` and `edit` show no frame.
 
 ## Review: where it is magical, where it falls short
 

@@ -1,0 +1,68 @@
+{
+  "title": "Messenger",
+  "body": ["page", {}, [
+    ["stack", { "gap": 6 }, [
+      ["row", { "justify": "between", "pad": 4 }, [
+        ["heading", { "level": 1, "size": "xl" }, "Messages"],
+        ["badge", { "variant": "success" }, "Online"]
+      ]],
+      ["grid", { "cols": { "md": 2 }, "gap": 6, "label": "Messenger" }, [
+        ["card", { "title": "Conversations", "description": "4 chats, 6 unread" }, [
+          ["table", {
+            "bind": "conversations",
+            "columns": [
+              { "key": "name", "label": "Name" },
+              { "key": "last", "label": "Last message" },
+              { "key": "unread", "label": "Unread", "align": "end", "as": "badge" }
+            ]
+          }]
+        ]],
+        ["card", { "title": "Maya Lindqvist", "description": "Active now" }, [
+          ["stack", { "gap": 4 }, [
+            ["card", { "title": "Maya", "description": "09:41" }, [
+              ["stack", { "gap": 1 }, [["heading", { "level": 3 }, "Are we still on for the gallery opening tonight?"]]]
+            ]],
+            ["card", { "title": "You", "description": "09:43" }, [
+              ["stack", { "gap": 1 }, [["heading", { "level": 3 }, "Yes. I will pick up the tickets on my way."]]]
+            ]],
+            ["card", { "title": "Maya", "description": "09:44" }, [
+              ["stack", { "gap": 1 }, [["heading", { "level": 3 }, "Perfect. Doors open at seven."]]]
+            ]],
+            ["card", { "title": "You", "description": "09:46" }, [
+              ["stack", { "gap": 1 }, [["heading", { "level": 3 }, "Meet at the main entrance at 6:45?"]]]
+            ]],
+            ["card", { "title": "Maya", "description": "09:47" }, [
+              ["stack", { "gap": 1 }, [["heading", { "level": 3 }, "Works for me. I will bring Anna too."]]]
+            ]],
+            ["card", { "title": "You", "description": "09:48" }, [
+              ["stack", { "gap": 1 }, [["heading", { "level": 3 }, "Great, see you both there."]]]
+            ]],
+            ["form", { "action": "send_message" }, [
+              ["row", { "gap": 3 }, [
+                ["field", { "label": "Message", "name": "message", "bind": "draft.message", "error": "draft.error" }],
+                ["button", { "variant": "default", "submit": true }, "Send"]
+              ]]
+            ]]
+          ]]
+        ]]
+      ]]
+    ]]
+  ]],
+  "state": {
+    "conversations": [
+      { "name": "Maya Lindqvist", "last": "Great, see you both there.", "unread": "0" },
+      { "name": "Daniel Okafor", "last": "Sent the revised contract.", "unread": "3" },
+      { "name": "Studio Team", "last": "Rina: Deploy is done.", "unread": "2" },
+      { "name": "Mom", "last": "Call me when you land.", "unread": "1" }
+    ],
+    "messages": [
+      { "from": "Maya", "text": "Are we still on for the gallery opening tonight?", "time": "09:41" },
+      { "from": "You", "text": "Yes. I will pick up the tickets on my way.", "time": "09:43" },
+      { "from": "Maya", "text": "Perfect. Doors open at seven.", "time": "09:44" },
+      { "from": "You", "text": "Meet at the main entrance at 6:45?", "time": "09:46" },
+      { "from": "Maya", "text": "Works for me. I will bring Anna too.", "time": "09:47" },
+      { "from": "You", "text": "Great, see you both there.", "time": "09:48" }
+    ],
+    "draft": { "message": "", "error": "" }
+  }
+}

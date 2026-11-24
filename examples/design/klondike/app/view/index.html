@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Klondike</title>
+  <!--
+    Klondike, draw one. The model (app/src) deals every table from a seed and judges every draw and move; this page
+    only draws the table it answers. Built from the Prism design system alone, in the Evergreen look (app/design):
+    a wordmark, a serif title, one green accent, table-top, pile and playing-card with the runtime's drag and drop.
+  -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="prism.css">
+  <script src="prism-ui.js"></script>
+  <script type="module" src="prism.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div data-slot="app">
+    <header data-slot="toolbar">
+      <div data-slot="brand">
+        <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="spade"></span></span>
+        <h1 data-slot="brand-name">Klondike</h1>
+      </div>
+      <div data-slot="button-group" role="group" aria-label="Game">
+        <button data-slot="button" data-variant="outline" data-size="sm" id="undo" type="button" aria-keyshortcuts="U" data-tooltip="Undo the last move (U)" disabled>
+          <span data-slot="icon" data-icon="undo-2" aria-hidden="true"></span>
+          Undo
+        </button>
+        <button data-slot="button" data-variant="outline" data-size="sm" id="new" type="button" aria-keyshortcuts="N" data-tooltip="Deal a new game (N)">
+          <span data-slot="icon" data-icon="sparkles" aria-hidden="true"></span>
+          New game
+        </button>
+      </div>
+    </header>
+
+    <main class="flex flex-col flex-1 gap-6 w-full max-w-3xl lg:max-w-4xl mx-auto px-4 py-8 md:py-12">
+      <div class="flex flex-wrap items-end justify-between gap-6">
+        <div class="grid gap-2 min-w-0">
+          <h2 class="font-display text-4xl font-normal tracking-tight" id="title">Deal</h2>
+          <p class="text-sm text-muted-foreground text-pretty">Solitaire, draw one. Every deal and move is judged by the app's model, whose rules Lean's kernel proved.</p>
+        </div>
+        <dl class="grid grid-cols-2 gap-4 w-full sm:w-auto">
+          <div data-slot="stat" class="px-5 py-3"><dt data-slot="stat-label">Moves</dt><dd data-slot="stat-value" class="text-xl" id="moves">0</dd></div>
+          <div data-slot="stat" class="px-5 py-3">
+            <dt data-slot="stat-label">Cards home</dt>
+            <dd data-slot="stat-value" class="grid gap-2 text-xl"><span id="home">0/52</span><progress data-slot="progress" id="progress" value="0" max="52" aria-label="Cards on the foundations"></progress></dd>
+          </div>
+        </dl>
+      </div>
+
+      <div data-slot="alert" data-variant="destructive" role="alert" id="failure" hidden>
+        <p data-slot="alert-title">The model did not answer</p>
+        <p data-slot="alert-description" id="failure-text">Try dealing again.</p>
+      </div>
+
+      <section data-slot="table-top" id="table" class="grid gap-4 md:gap-6 p-2 md:p-6 select-none" aria-label="Klondike table" aria-busy="true">
+        <div class="grid grid-cols-7 gap-2 md:gap-4">
+          <div class="relative grid">
+            <div data-slot="pile" id="pile-s" role="button" tabindex="0" aria-keyshortcuts="D" aria-label="Stock"></div>
+            <span data-slot="badge" data-variant="secondary" class="hidden sm:inline-flex absolute bottom-1 right-1 tabular-nums pointer-events-none" id="stock-count" aria-hidden="true" hidden></span>
+            <span class="absolute inset-0 grid place-items-center text-muted-foreground pointer-events-none" id="recycle" aria-hidden="true" hidden><span data-slot="icon" data-icon="rotate-ccw" data-size="lg"></span></span>
+          </div>
+          <div data-slot="pile" id="pile-w" role="group" aria-label="Waste"></div>
+          <div aria-hidden="true"></div>
+          <div data-slot="pile" id="pile-a" role="group" aria-label="Foundation 1"></div>
+          <div data-slot="pile" id="pile-b" role="group" aria-label="Foundation 2"></div>
+          <div data-slot="pile" id="pile-c" role="group" aria-label="Foundation 3"></div>
+          <div data-slot="pile" id="pile-d" role="group" aria-label="Foundation 4"></div>
+        </div>
+        <div class="grid grid-cols-7 gap-2 md:gap-4 items-start">
+          <div data-slot="pile" id="pile-1" role="group" data-fan="down" aria-label="Column 1"></div>
+          <div data-slot="pile" id="pile-2" role="group" data-fan="down" aria-label="Column 2"></div>
+          <div data-slot="pile" id="pile-3" role="group" data-fan="down" aria-label="Column 3"></div>
+          <div data-slot="pile" id="pile-4" role="group" data-fan="down" aria-label="Column 4"></div>
+          <div data-slot="pile" id="pile-5" role="group" data-fan="down" aria-label="Column 5"></div>
+          <div data-slot="pile" id="pile-6" role="group" data-fan="down" aria-label="Column 6"></div>
+          <div data-slot="pile" id="pile-7" role="group" data-fan="down" aria-label="Column 7"></div>
+        </div>
+      </section>
+
+      <p class="text-sm text-muted-foreground min-h-5" id="status" role="status" aria-live="polite">Dealing…</p>
+      <p class="hidden md:block text-xs text-muted-foreground leading-relaxed">
+        Drag a card, or click it and then where it goes. Double-click sends a card home.
+        Keys: <kbd data-slot="kbd">Enter</kbd> picks and drops, <kbd data-slot="kbd-group"><kbd data-slot="kbd">←</kbd><kbd data-slot="kbd">→</kbd></kbd> move between piles,
+        <kbd data-slot="kbd">F</kbd> sends home, <kbd data-slot="kbd">D</kbd> draws, <kbd data-slot="kbd">U</kbd> or <kbd data-slot="kbd-group"><kbd data-slot="kbd">Ctrl</kbd><kbd data-slot="kbd">Z</kbd></kbd> undoes, <kbd data-slot="kbd">N</kbd> deals.
+      </p>
+    </main>
+  </div>
+
+  <dialog data-slot="dialog" id="won" aria-labelledby="won-title">
+    <div data-slot="dialog-header">
+      <h2 data-slot="dialog-title" class="font-display text-2xl font-normal" id="won-title">You won</h2>
+      <p data-slot="dialog-description">The model checked every move on the way.</p>
+    </div>
+    <div data-slot="item" data-variant="muted">
+      <div data-slot="item-media" data-variant="icon"><span data-slot="icon" data-icon="trophy" aria-hidden="true"></span></div>
+      <div data-slot="item-content">
+        <div data-slot="item-title">All 52 cards are home</div>
+        <p data-slot="item-description" id="won-text">In 0 moves.</p>
+      </div>
+    </div>
+    <div data-slot="dialog-footer">
+      <button data-slot="button" data-variant="outline" type="button" data-close>Look at the table</button>
+      <button data-slot="button" type="button" id="again">Deal again</button>
+    </div>
+  </dialog>
+
+  <dialog data-slot="dialog" id="confirm-new" aria-labelledby="confirm-title">
+    <div data-slot="dialog-header">
+      <h2 data-slot="dialog-title" class="font-display text-2xl font-normal" id="confirm-title">Deal a new game?</h2>
+      <p data-slot="dialog-description">This game ends, and its moves cannot be undone after.</p>
+    </div>
+    <div data-slot="dialog-footer">
+      <button data-slot="button" data-variant="outline" type="button" data-close>Keep playing</button>
+      <button data-slot="button" type="button" id="confirm-deal">New game</button>
+    </div>
+  </dialog>
+</body>
+</html>

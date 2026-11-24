@@ -44,6 +44,7 @@
  *   prism-code build [<dir>] [--out <dir>] [--no-sources] [--json]  check, then write the app, in this process
  *   prism-code verify <app.holo | dir> [--json]      replay every acceptance vector and prove the holo again; for a project, check it again first
  *   prism-code skill --out <dir>                     copy the Prism skill into a project folder
+ *   prism-code design [<dir>] [--json]               the design system an app's page is built from, with its theme
  *   prism-code <plugin> [args]                        run prism-<plugin> from the PATH (experimental)
  *
  * Exit codes: 0 ok or the policy passed, 1 vectors failed, a replay diverged,
@@ -195,6 +196,9 @@ Usage:
                                                     theorems again and LexLean reads its sources again, from the holo
                                                     alone. The report says each apart: sealed, vectors, reproved, sources. A project: check it again, then the same
                                                     for what build wrote, which must be the build of the model on disk
+  prism-code design [<dir>] [--json]                the design system an app's page is built from: its theme's tokens,
+                                                    every component with its variants, states and an example, the
+                                                    utilities, and what check refuses; --json prints prism.design/1
   prism-code skill --out <dir>                      copy the Prism skill, SKILL.md and its references, into <dir>;
                                                     reads only this package and reaches no network
   prism-code skill verify [<dir>]                   judge an installed skill again: its SKILL.md has the label prism-code
@@ -805,7 +809,17 @@ async function commandRun(positional, options) {
   const app = options.record ? recordingApplication(opened, options.record) : opened;
   const port = options.port === undefined ? 0 : Number(options.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) return usage('--port must be 0..65535');
-  const { url, close } = await serve(app, { port, host: options.host ?? '127.0.0.1' });
+  // The app opens in its own holospace, framed, with its IDE, from this server alone: the holospace page is served
+  // beside the holo, so the browser reads both from one origin and asks nothing about reaching this machine. Its files
+  // come from where it is published and are kept under PRISM_HOME, so a run with no network opens from what was kept.
+  // The page takes the holo only if it is the label the link names. The app's page alone stays at the server's root.
+  const holo = new Uint8Array(await readFile(positional[0]));
+  const { kappa } = await import('../src/blake3.mjs');
+  const { HOLOSPACE_PAGE } = await import('../src/holospace-link.mjs');
+  const { prismHome } = await import('../src/home.mjs');
+  const shell = { base: new URL('./', HOLOSPACE_PAGE).href, dir: join(prismHome(), 'cache', 'holospace-shell') };
+  const { url, holospaceUrl, close } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell });
+  if (holospaceUrl) process.stdout.write(`open: ${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}\n`);
   process.stdout.write(`${app.name ?? 'application'} (${app.kind}) at ${url}\n`);
   process.stdout.write(app.capabilities.set === null ? 'capabilities: none granted\n' : `capabilities: set ${app.capabilities.set} of ${options.capabilities}\n`);
   if (app.world?.contract) process.stdout.write(`world: ${app.world.contract} within the grant, ${app.world.pure ? 'pure' : `impure (${app.world.effects.join(', ')})`}\n`);
@@ -1007,6 +1021,24 @@ async function main(argv) {
     case 'edit': {
       const { runEdit } = await import('../src/edit-cli.mjs');
       return runEdit(rest);
+    }
+    case 'design': {
+      if (positional.length > 1) return usage('design takes [<dir>] [--json]');
+      const { designCatalogue, designMarkdown } = await import('../src/design/describe.mjs');
+      const dir = resolve(positional[0] ?? '.');
+      const themeFile = [join(dir, 'design', 'theme.json'), join(dir, 'app', 'design', 'theme.json')].find((file) => existsSync(file));
+      const themeBytes = themeFile ? new Uint8Array(await readFile(themeFile)) : null;
+      try {
+        process.stdout.write(options.json ? `${JSON.stringify(designCatalogue(themeBytes), null, 2)}
+` : designMarkdown(themeBytes));
+      } catch (error) {
+        if (error?.code !== 'design.theme') throw error;
+        process.stderr.write(`design.theme: ${error.message}
+${error.remediation}
+`);
+        return 1;
+      }
+      return 0;
     }
     case 'skill': {
       if (rest[0] !== 'verify') return positional.length === 0 ? commandSkillCopy(options) : usage('skill takes --out <dir>, or verify [<dir>]');

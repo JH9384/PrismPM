@@ -442,6 +442,10 @@ path = "sdk/npm/prism-code/src/developer-view.mjs"
 module = "client"
 
 [[owner]]
+path = "sdk/npm/prism-code/src/design/"
+module = "client"
+
+[[owner]]
 path = "sdk/npm/prism-code/src/edit-cli.mjs"
 module = "client"
 

@@ -80,8 +80,9 @@ export function sourceFiles(dir) {
 }
 
 /**
- * The identity of the app's own page as it is on disk (app-view.mjs): the κ-label of every file under `view/`, each
- * framed by its path and length, or null when the app has no page. Apart from the model's identity, so a change to
+ * The identity of the app's own page as it is on disk (app-view.mjs): the κ-label of every file under `view/`, and of
+ * the theme the design system compiles in (`design/theme.json`, DK-54) when there is one, each framed by its path and
+ * length, or null when the app has no page. Apart from the model's identity, so a change to
  * the page rebuilds the app and leaves every proof as it was.
  */
 export function pageDigest(dir) {
@@ -101,6 +102,11 @@ export function pageDigest(dir) {
   for (const file of files.sort()) {
     const bytes = readFileSync(join(root, file));
     parts.push(Buffer.from(`view/${file}\0${bytes.length}\0`), bytes);
+  }
+  const theme = join(dir, 'design', 'theme.json');
+  if (existsSync(theme)) {
+    const bytes = readFileSync(theme);
+    parts.push(Buffer.from(`design/theme.json\0${bytes.length}\0`), bytes);
   }
   return kappa(new Uint8Array(Buffer.concat(parts)));
 }

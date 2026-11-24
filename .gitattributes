@@ -42,3 +42,13 @@ sdk/npm/prism-code/wasm/pinned/** -text
 # The canonical template prism-code carries: every file is named by the BLAKE3 label of its exact bytes, so no checkout
 # may convert one. The template keeps `* -text` for the same reason.
 sdk/npm/prism-code/templates/canonical/** -text
+# The design system's tokens are labelled by the brand kit file's exact bytes, and two files are generated and compared byte for byte (DK-54).
+sdk/npm/prism-code/design-source/hologram-tokens.json text eol=lf
+sdk/npm/prism-code/src/design/tokens.mjs text eol=lf
+sdk/npm/prism-code/skill/references/design.md text eol=lf
+skills/prism/references/design.md text eol=lf
+sdk/npm/prism-code/design-source/lucide-icons.json text eol=lf
+sdk/npm/prism-code/src/design/icons.mjs text eol=lf
+# shadcn/ui's sources are held to their labels, and the styles compiled from them are compared byte for byte (DK-54).
+sdk/npm/prism-code/design-source/shadcn-ui/** text eol=lf
+sdk/npm/prism-code/src/design/shadcn.mjs text eol=lf

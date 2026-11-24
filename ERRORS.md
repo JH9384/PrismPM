@@ -1004,6 +1004,18 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `core.exports` |  | `DK-41` | The guest exports differ from the exports its ABI expects. |
 | `core.request` |  | `DK-41` | A request to the guest is not a Uint8Array. |
 | `core.response` |  | `DK-41` | The guest response lies outside the guest's memory. |
+| `design.class` |  | `DK-54` | A class on an app's page that is not in the design system's vocabulary: an arbitrary value, a palette colour or a name that does not exist; check names the nearest utility. |
+| `design.color` |  | `DK-54` | An app's page writes a colour as a value (hex, rgb(), hsl(), oklch() or a named colour) in its HTML, CSS or script instead of a colour role. |
+| `design.contrast` |  | `DK-54` | A pair of text and surface the design system sets is under 4.5:1 in a mode of the app's theme; check names the roles to change. |
+| `design.font` |  | `DK-54` | An app's page names a font family outside its theme, declares @font-face or @import, or links a stylesheet from elsewhere. |
+| `design.fork` |  | `DK-54` | A rule of an app's own stylesheet targets a catalogue component's data-slot: a local copy of a component. |
+| `design.icon` |  | `DK-54` | A data-icon on an app's page names no icon of the catalogue (a pinned lucide subset); check names the nearest ones. |
+| `design.import` |  | `DK-54` | A script of an app's page imports another of its files, which a holospace cannot follow because it inlines each file. |
+| `design.inline-style` |  | `DK-54` | An app's page sets its look with a style attribute, a <style> element, or a script that sets a style to a raw value. |
+| `design.slot` |  | `DK-54` | A data-slot on an app's page is not a catalogue component, is put on an element the component is not made for, or names a variant the component does not have. |
+| `design.system` |  | `DK-54` | An app's page does not link prism.css, the design system's sheet, or uses a component that needs prism-ui.js without loading it. |
+| `design.theme` |  | `DK-54` | An app's design/theme.json is not a prism/theme/1 theme: not JSON, an unknown role, radius or family, or a value of the wrong form. |
+| `design.value` |  | `DK-54` | An app's own stylesheet writes a size, space, radius or duration as a value, or var() of something that is not a token; check names the nearest token. |
 | `determinism_violation` | `DeterminismViolationError` | `CT-12` | A replay diverged from its recorded history. |
 | `dev.path` |  | `DK-41` | prism-code dev was given a path that is not a directory. |
 | `dev.port` |  | `DK-41` | The port the studio serves on is in use; the studio never moves to another port by itself. |

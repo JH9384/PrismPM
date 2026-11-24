@@ -142,7 +142,7 @@ export async function buildHolo(snapshot, { evaluator, snapshotBytes = null, sou
   if (!earlier && agreement) agreement.set(key, { total: compared.total, agreed: compared.agreed });
 
   // The app's own page when the project holds one (app-view.mjs), else the text page its view's labels give.
-  const { bytes: view, kind: pageKind } = appViewBundle(app.view, { requestMaximum: whole(app.requestMaximum, 'requestMaximum'), responseMaximum: whole(app.responseMaximum, 'responseMaximum') }, page);
+  const { bytes: view, kind: pageKind, design } = appViewBundle(app.view, { requestMaximum: whole(app.requestMaximum, 'requestMaximum'), responseMaximum: whole(app.responseMaximum, 'responseMaximum') }, page);
   const snapshotId = snapshotBytes ? sha256HexSync(new Uint8Array(snapshotBytes)) : null;
   const model = enc.encode(canonicalJson(modelDocument(snapshot, app, { snapshotId })));
   const modelId = sha256HexSync(model);
@@ -190,5 +190,5 @@ export async function buildHolo(snapshot, { evaluator, snapshotBytes = null, sou
   let bytes = writeObjects([manifest, source, provenance, capabilities, guest, view, model], 6);
   if (carries.snapshot || carries.sources) bytes = withModelFiles(bytes, { ...(carries.snapshot ? { snapshot: new Uint8Array(snapshotBytes) } : {}), ...(carries.sources ? { sources: kept } : {}) });
   if (carries.proof) bytes = withProofRecord(bytes, proof);
-  return { bytes, label: label(bytes), kappa: kappa(bytes), name: app.name, semanticId: snapshot.semantic_id, guest, vectors: { total: reference.total, passed: reference.passed }, compared: { total: compared.total, agreed: compared.agreed, reused: compared.reused === true }, objects: readObjects(bytes).map((o) => o.length), carries, page: pageKind };
+  return { bytes, label: label(bytes), kappa: kappa(bytes), name: app.name, semanticId: snapshot.semantic_id, guest, vectors: { total: reference.total, passed: reference.passed }, compared: { total: compared.total, agreed: compared.agreed, reused: compared.reused === true }, objects: readObjects(bytes).map((o) => o.length), carries, page: pageKind, design: design ?? null };
 }

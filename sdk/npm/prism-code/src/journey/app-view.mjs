@@ -14,11 +14,16 @@
 import { PrismCodeError } from '../errors.mjs';
 import { encodeHoloview } from '../view.mjs';
 import { textViewFiles } from './text-view.mjs';
+import { DESIGN_RUNTIME, DESIGN_SHEET, compileDesign, usesDesign } from '../design/compile.mjs';
+import { THEME_FILE } from '../design/system.mjs';
+import { kappa } from '../blake3.mjs';
 
 /** The folder of the model root that holds the page. */
 export const PAGE_FOLDER = 'view';
 /** The file the build writes beside the page; an author's page may not hold one of its own. */
 export const PAGE_CLIENT = 'prism.js';
+/** Every file the build writes beside the page: its way to the model, and the design system's sheet and runtime (DK-54). */
+export const PAGE_WRITTEN = Object.freeze([PAGE_CLIENT, DESIGN_SHEET, DESIGN_RUNTIME]);
 /** HOLOVIEW v1's limits (SPEC section 3), less the one file the build adds. */
 export const PAGE_LIMITS = Object.freeze({ files: 4095, pathBytes: 1024, fileBytes: 64 * 1024 * 1024, totalBytes: 256 * 1024 * 1024 });
 
@@ -41,7 +46,7 @@ export function pageFiles(files) {
   }
   if (page.size === 0) return null;
   if (!page.has('index.html')) throw new PrismCodeError('page.entry', `${PAGE_FOLDER}/ holds ${page.size} file${page.size === 1 ? '' : 's'} and no index.html, the page's entry`);
-  if (page.has(PAGE_CLIENT)) throw new PrismCodeError('page.reserved', `${PAGE_FOLDER}/${PAGE_CLIENT} is written by the build, which gives the page its way to the model; rename the page's own file`);
+  for (const name of PAGE_WRITTEN) if (page.has(name)) throw new PrismCodeError('page.reserved', `${PAGE_FOLDER}/${name} is written by the build (${name === PAGE_CLIENT ? "the page's way to the model" : "the design system's " + (name === DESIGN_SHEET ? 'sheet' : 'runtime')}); rename the page's own file`);
   if (page.size > PAGE_LIMITS.files) throw new PrismCodeError('page.bounds', `${PAGE_FOLDER}/ holds ${page.size} files, and a page holds at most ${PAGE_LIMITS.files}`);
   const folded = new Map();
   let total = 0;
@@ -92,14 +97,29 @@ globalThis.prism = prism;
 
 /**
  * The holo's View: the app's own page with `prism.js` beside it when the files hold one, else the generated text
- * page. Resolves `{ bytes, kind }`, `kind` `authored` or `generated`.
+ * page. A page that links `prism.css` also gets the design system's sheet and runtime (design/compile.mjs), compiled
+ * from the page and the app's theme (`design/theme.json`), so the same files give the same bytes. Resolves
+ * `{ bytes, kind, design }`, `kind` `authored` or `generated`, `design` the components and runtime parts it carries
+ * or null.
  */
 export function appViewBundle(view, limits, files = null) {
   const page = files ? pageFiles(files) : null;
-  if (!page) return { bytes: encodeHoloview({ entry: 'index.html', files: textViewFiles(view, limits) }), kind: 'generated' };
+  if (!page) return { bytes: encodeHoloview({ entry: 'index.html', files: textViewFiles(view, limits) }), kind: 'generated', design: null };
   const all = new Map(page);
   all.set(PAGE_CLIENT, enc.encode(pageClient(limits)));
-  return { bytes: encodeHoloview({ entry: 'index.html', files: all }), kind: 'authored' };
+  let design = null;
+  if (usesDesign(page)) {
+    let theme = null;
+    for (const [given, bytes] of files) if ((given.startsWith('/') ? given.slice(1) : given) === THEME_FILE) theme = bytes;
+    const compiled = compileDesign(page, theme);
+    const sheet = enc.encode(compiled.css);
+    const runtime = enc.encode(compiled.js);
+    all.set(DESIGN_SHEET, sheet);
+    all.set(DESIGN_RUNTIME, runtime);
+    // Each by its κ-label (BLAKE3): the same components and theme give the same sheet, in any app, on any machine.
+    design = { components: compiled.slots, parts: compiled.parts, sheet: kappa(sheet), runtime: kappa(runtime) };
+  }
+  return { bytes: encodeHoloview({ entry: 'index.html', files: all }), kind: 'authored', design };
 }
 
 /**

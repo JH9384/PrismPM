@@ -6,6 +6,43 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.3](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.2...prism-code-v0.11.3) (2026-11-24)
+
+### Features Added
+
+* **ide:** an app opened in its holospace opens its model from its own holo ([ba529ee](https://github.com/UOR-Foundation/prismpm/commit/ba529ee664b08ad9fcaaaba70687d9729c713972))
+* **ide:** an app opened in its holospace opens its model from its own holo ([0ab4f02](https://github.com/UOR-Foundation/prismpm/commit/0ab4f02a67bba65d5fdc7117d5e32a563e34d4e4))
+* **ide:** in an app's holospace the IDE is the code and the app, with nothing above them ([068a3b0](https://github.com/UOR-Foundation/prismpm/commit/068a3b0107dd7c230ab4fc32b57fc9c8de9dc8ee))
+* **ide:** in an app's holospace the IDE is the code and the app, with nothing above them ([8f44def](https://github.com/UOR-Foundation/prismpm/commit/8f44def53763e72bd4870563ab453c9edfe6d13e))
+* **ide:** in an app's holospace the IDE shows the app, and says only what the person acts on ([7fc6ea5](https://github.com/UOR-Foundation/prismpm/commit/7fc6ea51f8a2c720a962096ed7aacd708e167540))
+* **ide:** the app's own page comes from its holo too, so the IDE builds and previews the app itself ([211d8a0](https://github.com/UOR-Foundation/prismpm/commit/211d8a026ad3bcc049c11951479ee5a477181ede))
+* **prism-code:** edit an app's page on screen where it runs (DK-53) ([26a4efd](https://github.com/UOR-Foundation/prismpm/commit/26a4efd4d4d058f32c0e7c62d0af87beae77bfbc))
+* **prism-code:** every app's page is built from one design system (DK-54) ([b7abc67](https://github.com/UOR-Foundation/prismpm/commit/b7abc67e1d51ccf512d619e6f8c9f6568b1ce677))
+* **prism-code:** every app's page is built from one design system, with shadcn/ui's components from source (DK-54) ([9c52e76](https://github.com/UOR-Foundation/prismpm/commit/9c52e76e5a433665c6432ed666262059ac6e9e08))
+* **prism-code:** on-screen style edits use the design system's token catalogue ([f45310a](https://github.com/UOR-Foundation/prismpm/commit/f45310af4a9eaf49013d673d5557a0f57c28f708))
+* **prism-code:** run opens the app framed in its own holospace, from this machine ([1b8381f](https://github.com/UOR-Foundation/prismpm/commit/1b8381f68ee3f118ae9c8704df5b27f6a972146f))
+* **prism-code:** run opens the app framed in its own holospace, from this machine ([f3894fa](https://github.com/UOR-Foundation/prismpm/commit/f3894fae3893f75076afe41937dec65f38f1c725))
+* **prism-code:** shadcn's rule order and inherited classes kept; two more reference apps ([c4f25b4](https://github.com/UOR-Foundation/prismpm/commit/c4f25b4fc8bb0c3483e15d5e0ee2707bd090f024))
+* **prism-code:** the catalogue's components are shadcn/ui's own, compiled from its source ([0e2e8bc](https://github.com/UOR-Foundation/prismpm/commit/0e2e8bc8451bc55d2cd854dad542f3393f144dc4))
+* **prism-code:** the design system gains the craft measured in Lovable's output ([e0a40a2](https://github.com/UOR-Foundation/prismpm/commit/e0a40a2e5cd43a7bcdb8cfd9413b44b45f224883))
+
+### Breaking Changes
+
+None.
+
+### Bugs Fixed
+
+* close the DK-53 conformance case and the DK-54 ledger row the merge ran together; reference-app fixes ([f6d60ec](https://github.com/UOR-Foundation/prismpm/commit/f6d60ec4c69d7649c0c2adfbebe668c8123be67b))
+* **docs:** the skill and the CLI page say "the default brand" ([066b6a6](https://github.com/UOR-Foundation/prismpm/commit/066b6a6278a93fad78fd7c842a654d48a0f1d951))
+* **prism-code:** tables collapse their borders as shadcn's table expects; chart money in full below ten thousand ([9ca4efb](https://github.com/UOR-Foundation/prismpm/commit/9ca4efbd6117fde9a7a344350bb41da9deb80b12))
+* **prism-code:** the starter page says why the template's model answers invalid request ([5cc802a](https://github.com/UOR-Foundation/prismpm/commit/5cc802a1c39c7fd03319f62595287c78684c11c5))
+
+### Other Changes
+
+* **examples:** four reference apps built on the design system, each rebuilt from init ([9913b99](https://github.com/UOR-Foundation/prismpm/commit/9913b997b434379fd2a633afb646ae6babc18455))
+* **model:** the developer view's bindings written again with the word design; shadcn's breakpoint rules kept ([81d444e](https://github.com/UOR-Foundation/prismpm/commit/81d444e0c075c9d6b8cdbc9e6c7947f6a9fe70f6))
+* **prism-code:** the capabilities run test reads run's first three lines ([9bb41f0](https://github.com/UOR-Foundation/prismpm/commit/9bb41f060003c31595ebb5ad3b9234771232bad3))
+
 ## [0.11.2](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.1...prism-code-v0.11.2) (2026-11-24)
 
 ### Features Added

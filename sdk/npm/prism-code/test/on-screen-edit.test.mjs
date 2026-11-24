@@ -93,6 +93,7 @@ test('a style edit is one rule per selector in one block at the end of the style
   css = setDeclaration(css, '#new', 'font-size', 'var(--text-lg)');
   css = setDeclaration(css, 'header.bar > h1', 'border-radius', 'var(--radius)');
   assert.ok(css.startsWith(CSS), 'every byte before the block is kept');
+  assert.equal(setDeclaration(CSS, '#new', 'font-size', 'var(--text-lg)', { catalogue: true }).slice(CSS.length), `\n${EDITS_START}\n#new { font-size: var(--text-lg); }\n`, "a page that loads the design system's prism.css declares no token of its own");
   assert.equal(css.slice(CSS.length), `\n${EDITS_START}\n:root { --text-lg: 1.125rem; }\n#new { background-color: var(--good); font-size: var(--text-lg); }\nheader.bar > h1 { border-radius: var(--radius); }\n`);
   assert.ok(!css.includes('--radius: .875rem; }\n#'), "a token the page defines keeps the page's own value");
   let back = setDeclaration(css, '#new', 'background-color', null);
@@ -124,7 +125,7 @@ test('plain words become the edits the panel makes, scoped to the picked element
   const read = readWords('much bigger, bold and green', context);
   assert.deepEqual(read.edits, [
     { kind: 'style', prop: 'font-size', value: 'var(--text-xl)' },
-    { kind: 'style', prop: 'font-weight', value: '700' },
+    { kind: 'style', prop: 'font-weight', value: 'var(--weight-bold)' },
     { kind: 'style', prop: 'color', value: 'var(--good)' },
   ]);
   assert.deepEqual(read.unknown, []);
@@ -133,7 +134,9 @@ test('plain words become the edits the panel makes, scoped to the picked element
   assert.match(readWords('say "x"', { ...context, editable: false }).refused, /script/);
   assert.deepEqual(readWords('sparkly unicorns', context), { edits: [], understood: [], unknown: ['sparkly', 'unicorns'] });
   assert.equal(stepToken('font-size', 15, 1, new Map(), 15), '--text-lg', "a step is from the page's own root size: 1rem is 15px on this page");
-  assert.equal(stepToken('font-size', 48, 1), null);
+  assert.equal(stepToken('font-size', 48, 1), '--text-6xl');
+  assert.equal(stepToken('font-size', 64, 1), null, 'the largest step of the catalogue is the end of the scale');
+  assert.equal(stepToken('border-radius', 0, 1), '--radius-sm', "the radius scale is the catalogue's: none, sm, md, lg, xl, full");
 });
 
 test('every version is kept under BLAKE3 labels; undo, redo and going back move the page on disk; a kept file altered behind the store is refused', () => {

@@ -212,7 +212,7 @@ Each decision needs the owner's own words before it is acted on.
 | Voice: language model for free sentences | A local model, if any, behind the same bounded edit contract | Serverless rule; the edit contract makes any model's output checkable and undoable |
 | Where the editor lives long-term | The same agent and protocol hosted by the holospace frame and the IDE preview; `prism-code edit` stays as the local one | The Holospace and IDE sessions own those surfaces |
 | Should `prism-code edit` open the app inside the framed holospace (`space.html`) instead of a bare page | Yes, once the shell can take a local app and host the agent. Until then, the bare page, which is what `run` serves today | Every holospace now has the `<prism-frame>` bar (holospace-shell#4). Editing inside it is what a person will see when the app is shared. It needs the shell to load a holo from this machine and to relay the editor's messages, which is the Holospace session's work |
-| Token names for the scales (`--text-*`, `--space-*`, `--radius-*`) | Provisional until a design system exists | The page's own token of the same name always wins |
+| Token names for the scales | Settled: the design system's catalogue (DK-54), `--text-xs..6xl`, `--space-0..16`, `--radius-none, sm, md, lg, xl, full`, `--weight-normal..bold`; colours by role name. Display `none` is the one keyword the editor writes | Agreed with the design-system session. A page that loads its `prism.css` gets no tokens declared by the editor; a page's own token of the same name always wins |
 | Qortara governance | Owner action | This repository's AGENTS.md has no Qortara routing and no GOVERNANCE.md, so the policy is NOT_ESTABLISHED. This work follows AGENTS.md as written |
 
 ## Coordination

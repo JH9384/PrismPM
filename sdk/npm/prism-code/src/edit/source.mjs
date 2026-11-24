@@ -187,7 +187,7 @@ import { SCALES } from './scales.mjs';
 
 /** The properties an on-screen edit may set, each to `var(--token)`. */
 export const STYLE_PROPERTIES = Object.freeze(['color', 'background-color', 'font-size', 'font-weight', 'padding', 'border-radius', 'display']);
-const KEYWORDS = Object.freeze({ 'font-weight': ['400', '500', '600', '700'], display: ['none'] });
+const KEYWORDS = Object.freeze({ display: ['none'] });
 const TOKEN = /^var\(--[A-Za-z0-9_-]{1,64}\)$/;
 // A selector of the shapes the editor writes: tags, #ids, .classes, :nth-of-type, combined by space or `>`.
 const SELECTOR = /^(?:[a-z][a-z0-9-]*|[#.][A-Za-z_-][A-Za-z0-9_-]*|:nth-of-type\(\d{1,4}\)|\s>\s|\s)+$/;
@@ -236,14 +236,15 @@ function writeBlock(head, rules, defined) {
  * when `value` is null. Every byte before the block is kept; the block holds a rule per line, in the order each
  * selector was first changed. A block left empty is removed with the blank line before it.
  */
-export function setDeclaration(css, selector, prop, value) {
+export function setDeclaration(css, selector, prop, value, { catalogue = false } = {}) {
   checkDeclaration(selector, prop, value);
   const { head, rules } = readBlock(css);
   let rule = rules.find((r) => r.selector === selector);
   if (!rule) rules.push((rule = { selector, decls: new Map() }));
   if (value === null) rule.decls.delete(prop);
   else rule.decls.set(prop, value);
-  const defined = new Set(rootTokens(head).map((t) => t.name));
+  // A page that loads the design system's prism.css has every catalogue token, so the block declares none.
+  const defined = new Set([...rootTokens(head).map((t) => t.name), ...(catalogue ? Object.values(SCALES).flat().map(([name]) => name) : [])]);
   const out = writeBlock(head, rules, defined);
   return rules.some((r) => r.decls.size) || css.includes(EDITS_START) ? out : css;
 }

@@ -251,7 +251,8 @@ export async function startEditor({ dir, app, sealer, trust = null, port = EDIT_
       const known = new Set([...tokens.map((t) => t.name), ...Object.values(SCALES).flat().map(([name]) => name)]);
       const token = /^var\((--[A-Za-z0-9_-]+)\)$/.exec(op.value ?? '');
       if (token && !known.has(token[1])) throw new PrismCodeError('edit.refused', `the page defines no token ${token[1]}`);
-      const changed = setDeclaration(css, op.selector, op.prop, op.value ?? null);
+      const catalogue = pageElements(html).some((el) => el.tag === 'link' && /(?:^|\/)prism\.css$/.test(el.href ?? ''));
+      const changed = setDeclaration(css, op.selector, op.prop, op.value ?? null, { catalogue });
       const files = new Map(current);
       files.set(sheet, enc.encode(changed));
       return commit(files, `${String(op.label ?? op.selector).slice(0, 40)}: ${op.prop} ${op.value === null ? 'as before' : String(op.value).replace(/^var\(--(.+)\)$/, '$1')}`, op.by === 'words' ? 'words' : 'screen');

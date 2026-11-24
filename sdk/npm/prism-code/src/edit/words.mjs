@@ -134,9 +134,9 @@ export function readWords(sentence, context) {
     const t = step('font-size', -1);
     if (t) edits.push({ kind: 'style', prop: 'font-size', value: `var(${t})` }), understood.push('smaller');
   }
-  if (take(/\b(not bold|normal weight|regular|unbold)\b/)) edits.push({ kind: 'style', prop: 'font-weight', value: '400' }), understood.push('regular weight');
-  else if (take(/\b(semi-?bold)\b/)) edits.push({ kind: 'style', prop: 'font-weight', value: '600' }), understood.push('semi-bold');
-  else if (take(/\b(bold|bolder|heavier|strong)\b/)) edits.push({ kind: 'style', prop: 'font-weight', value: '700' }), understood.push('bold');
+  if (take(/\b(not bold|normal weight|regular|unbold)\b/)) edits.push({ kind: 'style', prop: 'font-weight', value: 'var(--weight-normal)' }), understood.push('regular weight');
+  else if (take(/\b(semi-?bold)\b/)) edits.push({ kind: 'style', prop: 'font-weight', value: 'var(--weight-semibold)' }), understood.push('semi-bold');
+  else if (take(/\b(bold|bolder|heavier|strong)\b/)) edits.push({ kind: 'style', prop: 'font-weight', value: 'var(--weight-bold)' }), understood.push('bold');
   if (take(/\b(pill|fully round(?:ed)?|circle|circular)\b/)) edits.push({ kind: 'style', prop: 'border-radius', value: 'var(--radius-full)' }), understood.push('pill corners');
   else if (take(/\b(square|sharp|no (?:round(?:ing)?|radius|corners))\b/)) edits.push({ kind: 'style', prop: 'border-radius', value: 'var(--radius-none)' }), understood.push('square corners');
   else if (take(/\b(round(?:er|ed)?|softer|curv(?:y|ier))\b/)) {

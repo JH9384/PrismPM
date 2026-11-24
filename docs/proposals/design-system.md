@@ -185,3 +185,51 @@ The escape hatch is for real-time pages (canvas, WebGL). `app.js` may draw anyth
 4. **The gate in `check`,** with remediations tested to actually fix.
 5. **The starter page, the look-first step and the skill.**
 6. **The four reference apps,** each checked by the gate, axe, a browser click-through, `prism-code verify` and the brand e2e in `prism-design-frame/holospace-e2e`, with every number published.
+
+## What was built, and where it differs from the plan
+
+Built on `claude/design-system-d7f54f` as DK-54. The names changed from the proposal above: the build writes `prism.css` and `prism-ui.js` (not `ui.css` and `ui.js`).
+
+### The owner's later instruction: reuse shadcn/ui's components
+
+After the first build the owner said: "make sure we are using existing modules and components" from shadcn-ui/ui, and "lets aim to reuse existing shadcn modules and components". The first catalogue was written after shadcn's anatomy by hand. It is now taken from shadcn's source:
+
+- **Source.** shadcn/ui's 61 component files (new-york-v4, MIT) are vendored in `sdk/npm/prism-code/design-source/shadcn-ui`, byte for byte at the commit the brand kit pins (`683a5a9b`).
+- **Compile.** `scripts/design-shadcn.mjs` reads the classes each `data-slot` carries, and each `cva` variant, and has Tailwind 4.3.3 compile them per slot. Tailwind is that script's tool only; prism-code ships the CSS.
+- **Use.** A page writes the markup shadcn's components render, with shadcn's own `data-slot`, `data-variant` and `data-size`. There is no React.
+- **Prism's additions** are kept apart in `src/design/adopt.mjs`: brand and success variants, a native element where shadcn leans on Radix, and the corrections that hold text to 4.5:1 on the brand's colours (an idle tab at 60% ink is 3.66:1).
+
+| shadcn/ui's 61 components | Count |
+| --- | --- |
+| Taken from source (104 parts) | 24 |
+| Drawn by Prism on a native element (`<dialog>`, the popover attribute, `<input>`) | 19 |
+| Not in the catalogue yet | 18 |
+
+The second and third rows need the state Radix keeps in JavaScript. The next step is a small state layer in the runtime, so their styles can come from source too.
+
+Direction B (React, Radix and shadcn compiled in process) stays rejected on its measured numbers: 363 KB per app, and about 25 MB added to a package with 54 KiB of room. shadcn's dashboard block rebuilt in the catalogue is 87 KB (17 KB gzipped), with no axe violation in light, dark or at phone width.
+
+### Also built since the proposal
+
+- **Icons:** 156 from lucide-static 1.66.0 (ISC); a page carries only those it names; `design.icon` refuses any other.
+- **Presets:** `paper`, `noir`, `evergreen`, `terracotta` and `midnight`, each held to the contrast gate.
+- **Prism's own components** for what shadcn has none of: the app shell, a hero, a wordmark, steps, choice cards, charts, a game board, card piles, a conversation thread.
+- **The study of Lovable's output:** `lovable-alignment-study.md`.
+- **Reference apps** under `examples/design/`, each rebuilt from `init` by `examples/design/build.mjs`.
+
+### Measured
+
+| What | Figure |
+| --- | --- |
+| Design compile, per build | 2 ms |
+| Design gate, per check | 3 ms |
+| A fresh `init` app: check, build | about 4 s |
+| The starter page, with the design system | 33 KB (10 KB gzipped) |
+
+The compile is too fast for a cache to help, so none was added. `build` reports the BLAKE3 label of `prism.css` and `prism-ui.js`, so a store keeps one copy of an identical sheet and a host can cache by label.
+
+### Not done
+
+- A holospace cannot load fonts, and its View does not see the frame's theme. Both are proposals to holospace-shell (see `FINDINGS.md` in the session notes).
+- The brand kit's four contrast failures are corrected in prism-code, not in the kit.
+- Third-party shadcn libraries: none is vendored. Each needs its licence read first.

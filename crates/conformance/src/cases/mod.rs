@@ -927,7 +927,7 @@ pub fn run_at(root: &Path, id: &str) {
         "DK-53" => node_suite::verify_exact(
             root,
             id,
-            &[("sdk/npm/prism-code/test/on-screen-edit.test.mjs", 13)],
+            &[("sdk/npm/prism-code/test/on-screen-edit.test.mjs", 14)],
             "600000",
         ),
         "DK-50" => node_suite::verify_exact(

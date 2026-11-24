@@ -47,6 +47,7 @@
   "src/developer-view.mjs",
   "src/edit-cli.mjs",
   "src/edit/agent.mjs",
+  "src/edit/embed.mjs",
   "src/edit/protocol.mjs",
   "src/edit/scales.mjs",
   "src/edit/seal.mjs",

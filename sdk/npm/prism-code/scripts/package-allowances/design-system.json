@@ -1,0 +1,4 @@
+{
+  "kib": 170,
+  "reason": "The design system (DK-54): src/design/, the catalogue of 62 components with their CSS (about 60 KiB), the runtime, compiler, gate, tokens and utilities (about 85 KiB), and skill/references/design.md written from the catalogue (about 25 KiB)."
+}

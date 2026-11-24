@@ -1,6 +1,6 @@
 # A design system that makes an ugly Prism app hard to write
 
-Status: proposed. Four directions were spiked and measured on 2026-11-24, and the choice is now the owner's. Nothing past the spike is built. The spikes, the measuring script and the raw results are in `design-system/spikes/`.
+Status: accepted, being built. Four directions were spiked and measured on 2026-11-24. Asked "Build the closed vocabulary (direction D) as proposed?", the owner answered on 2026-11-24: "Yes, build D". The recommendations in the decisions table below are taken as proposed. The spikes, the measuring script and the raw results are in `design-system/spikes/`.
 
 ## The answer
 

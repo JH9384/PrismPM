@@ -146,6 +146,11 @@ async function gate(project, session, { env, log, engine, write = false }) {
     Object.assign(summary, contract.summary);
     for (const d of contract.diagnostics) diagnostics.push(contractDiagnostic(d));
   }
+  // The design gate (design/gate.mjs, DK-54): an app's own page is held to the design system. Its refusals are
+  // reported with the model's, and fail the gate with exit 1, as a contract violation does.
+  const design = await designDiagnostics(project.dir);
+  summary.designViolations = design.length;
+  diagnostics.push(...design);
   const checked = await check(project.dir, session, { env, log });
   if (!checked.ok) return { code: EXIT.REFUSED, summary, diagnostics: [...diagnostics, ...stepDiagnostics(checked, new PrismCodeError('model.unchecked', ''), project.dir)] };
   const proved = await prove(project.dir, session, { env, log });
@@ -165,8 +170,16 @@ async function gate(project, session, { env, log, engine, write = false }) {
     summary.contractViolations += refused.diagnostics.length;
   }
   if (!proved.ok) return { code: EXIT.FAILED, summary, root, diagnostics: [...diagnostics, ...stepDiagnostics(proved, new PrismCodeError('proof.rejected', ''), project.dir)] };
-  if (summary.contractViolations > 0) return { code: EXIT.FAILED, summary, root, diagnostics };
+  if (summary.contractViolations > 0 || summary.designViolations > 0) return { code: EXIT.FAILED, summary, root, diagnostics };
   return { code: null, summary, root, diagnostics };
+}
+
+/** The design gate's refusals for the app under `dir`, as report diagnostics with paths from the working folder. */
+async function designDiagnostics(dir) {
+  if (!existsSync(join(dir, 'view', 'index.html'))) return [];
+  const { checkDesign } = await import('./design/gate.mjs');
+  const { projectFiles } = await import('./journey/lexlean-wasm.mjs');
+  return checkDesign(projectFiles(dir)).map((d) => diagnostic({ code: d.code, message: d.message, file: forward(relative(process.cwd(), join(dir, d.file)) || d.file), line: d.line, remediation: d.remediation }));
 }
 
 /** `check`: the model checks and every theorem is proved. Writes nothing in the project. */

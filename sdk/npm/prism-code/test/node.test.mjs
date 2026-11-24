@@ -88,3 +88,62 @@ test('with a holo and a shell, serve() opens the app in its holospace from one o
     assert.equal((await fetch(new URL(SERVED_HOLO_PATH, bare.url))).status, 404);
   } finally { await bare.close(); }
 });
+
+test('the holospace page is kept as one whole release: served from disk at once, taken whole when it changes, kept when a new one fails', async () => {
+  const { createServer } = await import('node:http');
+  const { mkdtempSync, rmSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  let site = { version: 'one', files: { 'index.html': 'home 1', 'space.html': 'space 1', 'space.mjs': 'export const one = 1;' } };
+  let up = true;
+  let broken = null;
+  const asked = [];
+  const host = createServer((request, response) => {
+    const path = request.url.slice(1);
+    asked.push(path);
+    if (!up) { request.socket.destroy(); return; }
+    if (path === broken) { response.writeHead(500).end(); return; }
+    if (path === 'precache.json') { response.writeHead(200).end(JSON.stringify({ version: site.version, files: ['./', ...Object.keys(site.files).filter((f) => f !== 'index.html').map((f) => `./${f}`)] })); return; }
+    const body = site.files[path];
+    if (body === undefined) response.writeHead(404).end(); else response.writeHead(200).end(body);
+  });
+  await new Promise((done) => host.listen(0, '127.0.0.1', done));
+  const shell = { base: `http://127.0.0.1:${host.address().port}/`, dir: mkdtempSync(join(tmpdir(), 'prism-release-')) };
+  const holo = new Uint8Array(readFileSync(fixture));
+  const app = await fromFile(fixture);
+  const open = async () => { const s = await serve(app, { port: 0, holo, shell }); await s.shellSynced; return s; };
+  const text = async (s, path) => { const r = await fetch(new URL(path, s.holospaceUrl)); return r.status === 200 ? r.text() : r.status; };
+  try {
+    // The first run keeps release one, whole.
+    let s = await open();
+    assert.equal(JSON.parse(readFileSync(join(shell.dir, 'release.json'), 'utf8')).version, 'one');
+    await s.close();
+    // The next run serves it from disk: with the site down, every file of the release still opens.
+    up = false;
+    s = await open();
+    asked.length = 0;
+    assert.deepEqual([await text(s, 'space.html'), await text(s, 'space.mjs'), await text(s, './')], ['space 1', 'export const one = 1;', 'home 1']);
+    assert.deepEqual(asked.filter((p) => p !== 'precache.json'), [], 'a file of the release kept is not asked of the site');
+    await s.close();
+    // A new release that cannot be fetched whole leaves the one kept in place.
+    up = true;
+    site = { version: 'two', files: { 'index.html': 'home 2', 'space.html': 'space 2', 'space.mjs': 'export const two = 2;' } };
+    broken = 'space.mjs';
+    s = await open();
+    assert.equal(await text(s, 'space.html'), 'space 1', 'half a release is never served');
+    await s.close();
+    // Fetched whole, it is kept; the run that fetched it goes on serving the old one, so its page never mixes the two.
+    broken = null;
+    s = await open();
+    assert.equal(JSON.parse(readFileSync(join(shell.dir, 'release.json'), 'utf8')).version, 'two');
+    assert.equal(await text(s, 'space.html'), 'space 1');
+    await s.close();
+    // The next run serves the new one, whole, and the old one is gone.
+    s = await open();
+    assert.deepEqual([await text(s, 'space.html'), await text(s, 'space.mjs')], ['space 2', 'export const two = 2;']);
+    await s.close();
+  } finally {
+    await new Promise((done) => host.close(done));
+    rmSync(shell.dir, { recursive: true, force: true });
+  }
+});

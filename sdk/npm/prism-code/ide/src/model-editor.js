@@ -240,6 +240,34 @@ async function heldModel() {
     return { listing: { entry: kept.entry, files: there.slice().sort() }, files: held };
   } catch { return null; }
 }
+/**
+ * The model the app's own holo carries, `{ listing, files }`, or null when it carries none. A holo v6 holds the files
+ * that decide its model, its sources object (ADR-018), so under a host every app opens to be audited and edited from
+ * the bytes the host verified and handed over, `app.holo`, whether or not a model is published beside it. The file
+ * opened first is the one lexlean.toml names, else the module that states the application, else the first module,
+ * as prism-code's own listing chooses it (src/journey/model-files.mjs).
+ */
+async function holoModel() {
+  // The host's bytes are an array of its page, not of this frame, so `instanceof Uint8Array` is false here: they are
+  // taken as any view of bytes and copied into this frame before they are read.
+  const given = HOST?.app?.holo;
+  if (!ArrayBuffer.isView(given)) return null;
+  const holo = new Uint8Array(given.buffer.slice(given.byteOffset, given.byteOffset + given.byteLength));
+  try {
+    const { parseArchive, readSources } = await import(/* @vite-ignore */ EDIT + 'prism-code/archive.mjs');
+    const sources = parseArchive(holo).sections?.find((section) => section.kind === 'sources')?.body ?? null;
+    if (!sources) return null;
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const held = {};
+    const paths = [];
+    for (const file of readSources(sources)) { held['/' + file.path] = decoder.decode(file.bytes); paths.push(file.path); }
+    const named = /entrypoints\s*=\s*\[\s*"([^"]+)"/.exec(held['/lexlean.toml'] ?? '')?.[1];
+    const modules = paths.filter((path) => path.endsWith('.lex.tex')).sort();
+    const entry = named && paths.includes(named) ? named : (modules.find((path) => /name:\s*application/.test(held['/' + path])) ?? modules[0]);
+    if (!entry) return null;
+    return { listing: { entry, files: paths.slice().sort() }, files: held };
+  } catch { return null; }
+}
 // ?model=blake3:<label>&registry=<address>&namespace=<name> opens a model by its content: the archive "Download
 // model" makes, fetched from a kappa-registry under its BLAKE3 label and taken only if its bytes are that label.
 const wanted = LINK;
@@ -283,13 +311,20 @@ if (BY_LABEL) {
   }
 } else try {
   pin = await json(EDIT + 'pin.json');
-  // Under a host the model is opened from the app's holospace when it is already there, with nothing fetched: the
-  // app's own site is asked only on the first visit, when the holospace is empty. So a second visit needs no network.
+  // Under a host the model is opened from the app's holospace when it is already there, with nothing fetched. On the
+  // first visit it is the model the app's holo carries, so nothing is fetched then either; the app's own site is asked
+  // only for a holo that carries no sources. So every visit to a holo v6 app needs no network.
   const held = HOST ? await heldModel() : null;
+  const carried = HOST && !held ? await holoModel() : null;
   if (held) {
     listing = held.listing;
     Object.assign(files, held.files);
     state.source = { kind: 'holospace', files: listing.files.length };
+  } else if (carried) {
+    listing = carried.listing;
+    Object.assign(files, carried.files);
+    state.source = { kind: 'holo', files: listing.files.length };
+    await rememberListing(listing);
   } else {
     listing = await json(PROJECT ? PROJECT + 'project.json' : EDIT + 'project.json');
     await Promise.all(listing.files.map(async (path) => {

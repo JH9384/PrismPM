@@ -1021,6 +1021,13 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `dev.port` |  | `DK-41` | The port the studio serves on is in use; the studio never moves to another port by itself. |
 | `dev.project` |  | `DK-41` | The directory has no prism.toml or prismpm.toml and no --build command was given, so there is nothing to build. |
 | `digest_mismatch` | `DigestMismatchError` | `CT-12` | Bytes read from a registry or a remote build differ from the digest they were named by. |
+| `edit.failed` |  | `DK-53` | prism-code edit could not make an edit for a reason that is not the edit's, such as a file it could not write; the version before it stays the head. |
+| `edit.model` |  | `DK-53` | The model's sources changed since prism-code edit took the model, or LexLean refused them, so a page edit is kept as a version and not sealed until a build proves the model again. |
+| `edit.no-page` |  | `DK-53` | prism-code edit was given an app with no page of its own: view/index.html is not there. |
+| `edit.port` |  | `DK-53` | The port the editor or the app's page is served on is in use; the editor never moves to another port by itself, and leaves nothing running. |
+| `edit.refused` |  | `DK-53` | An edit the editor does not make: a request from another origin or not JSON, a value that is not a token the page defines or the editor's scale declares, a property or selector the editor does not write, or a file that is not the page's or is prism.js; nothing is written. |
+| `edit.source` |  | `DK-53` | An on-screen edit names an element whose text index.html does not hold as plain text, or a page that links no stylesheet of its own; nothing is written. |
+| `edit.store` |  | `DK-53` | A file kept by prism-code edit does not derive to the BLAKE3 label it is kept under, or a label is not a BLAKE3 label; the version is not written back. |
 | `export.directory` |  | `OC-11` | The export directory or the release tarball cannot be read: the directory is absent or unreadable, or the tarball is not a well-formed ustar archive. |
 | `export.exists` |  | `OC-11` | A file or directory the export would write already exists; an export never replaces one. |
 | `export.reference` |  | `OC-11` | The release reference given to export is not a registry-qualified immutable reference, NAME@sha256:DIGEST. |

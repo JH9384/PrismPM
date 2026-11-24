@@ -1,0 +1,4 @@
+{
+  "kib": 128,
+  "reason": "Editing an app where it runs (DK-53): src/edit/ (the editor's two servers, the version store, the sealer, the page's agent, the message protocol, the plain-words reader and the editor's own page) and src/edit-cli.mjs, about 124 KiB of commented source."
+}

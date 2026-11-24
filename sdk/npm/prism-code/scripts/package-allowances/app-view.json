@@ -1,0 +1,4 @@
+{
+  "kib": 24,
+  "reason": "An app's own page: src/journey/app-view.mjs, which carries view/ as the holo's View with prism.js, and templates/view, the starter page init writes (about 20 KiB with the CLI changes)."
+}

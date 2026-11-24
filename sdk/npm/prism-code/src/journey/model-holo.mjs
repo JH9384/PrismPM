@@ -31,7 +31,7 @@ import { kappa as label } from '../blake3.mjs';
 const kappa = label;
 import { ModelEvalRefused, modelProgram } from './model-eval.mjs';
 import { EVALUATOR_GUEST, admitEvaluator, encodeProgram, guestAgrees, linkGuest } from './model-guest.mjs';
-import { textViewBundle } from './text-view.mjs';
+import { appViewBundle } from './app-view.mjs';
 
 /** What built the holo: this path, and its revision. */
 export const HOLO_BUILDER = 'prism-code/evaluator-guest/1';
@@ -98,12 +98,16 @@ export function modelDocument(snapshot, application, { snapshotId = null } = {})
  * kernel-proof statement, which needs the snapshot it names. Each of the three is optional (ADR-018): a holo
  * without one says so in its manifest's rows, and a reader reports what is absent.
  *
- * Returns `{ bytes, label, kappa, name, semanticId, guest, vectors, compared, objects, carries }`. `label` is the
+ * `page`, the project's files (paths relative to the model root), gives the holo the app's own page when they hold
+ * `view/index.html` (app-view.mjs); without one the holo carries the generated text page.
+ *
+ * Returns `{ bytes, label, kappa, name, semanticId, guest, vectors, compared, objects, carries, page }`, `page` being
+ * `authored` or `generated`. `label` is the
  * holo's address, the UOR κ-label of its bytes (BLAKE3). `kappa` is the identity the holo v5 format gives itself and its
  * members, which is SHA-256 (ADR-017); it is kept because every reader of a holo checks it. `carries` is
  * `{ snapshot, sources, proof }`, each whether the holo holds it.
  */
-export async function buildHolo(snapshot, { evaluator, snapshotBytes = null, sources = null, proof = null } = {}) {
+export async function buildHolo(snapshot, { evaluator, snapshotBytes = null, sources = null, proof = null, page = null } = {}) {
   const program = modelProgram(snapshot);
   const app = program.application;
   if (app.profile !== TEXT_PROFILE) refuse('holo.profile', `the model's profile is ${JSON.stringify(app.profile)}, and this builder builds ${TEXT_PROFILE}`);
@@ -120,7 +124,8 @@ export async function buildHolo(snapshot, { evaluator, snapshotBytes = null, sou
   const compared = await guestAgrees(snapshot, (request) => runGuest(module, request));
   if (compared.differ.length) refuse('holo.guest-differs', `the guest answers ${compared.differ.length} of ${compared.total} requests otherwise than the model does`);
 
-  const view = textViewBundle(app.view, { requestMaximum: whole(app.requestMaximum, 'requestMaximum'), responseMaximum: whole(app.responseMaximum, 'responseMaximum') });
+  // The app's own page when the project holds one (app-view.mjs), else the text page its view's labels give.
+  const { bytes: view, kind: pageKind } = appViewBundle(app.view, { requestMaximum: whole(app.requestMaximum, 'requestMaximum'), responseMaximum: whole(app.responseMaximum, 'responseMaximum') }, page);
   const snapshotId = snapshotBytes ? sha256HexSync(new Uint8Array(snapshotBytes)) : null;
   const model = enc.encode(canonicalJson(modelDocument(snapshot, app, { snapshotId })));
   const modelId = sha256HexSync(model);
@@ -168,5 +173,5 @@ export async function buildHolo(snapshot, { evaluator, snapshotBytes = null, sou
   let bytes = writeObjects([manifest, source, provenance, capabilities, guest, view, model], 6);
   if (carries.snapshot || carries.sources) bytes = withModelFiles(bytes, { ...(carries.snapshot ? { snapshot: new Uint8Array(snapshotBytes) } : {}), ...(carries.sources ? { sources: kept } : {}) });
   if (carries.proof) bytes = withProofRecord(bytes, proof);
-  return { bytes, label: label(bytes), kappa: kappa(bytes), name: app.name, semanticId: snapshot.semantic_id, guest, vectors: { total: reference.total, passed: reference.passed }, compared: { total: compared.total, agreed: compared.agreed }, objects: readObjects(bytes).map((o) => o.length), carries };
+  return { bytes, label: label(bytes), kappa: kappa(bytes), name: app.name, semanticId: snapshot.semantic_id, guest, vectors: { total: reference.total, passed: reference.passed }, compared: { total: compared.total, agreed: compared.agreed }, objects: readObjects(bytes).map((o) => o.length), carries, page: pageKind };
 }

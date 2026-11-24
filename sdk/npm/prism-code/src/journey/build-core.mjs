@@ -36,14 +36,15 @@ const refused = (error, reason) => ({ ok: false, code: error.code, message: erro
  * prover accepted the theorems first, and only then does a refusal say so. `sources` and `proof` are what the
  * holo carries of its model and of its proof, as `buildHolo` takes them.
  */
-export async function holoFromSnapshot(snapshot, { evaluator, snapshotBytes = null, proved = true, sources = null, proof = null } = {}) {
+export async function holoFromSnapshot(snapshot, { evaluator, snapshotBytes = null, proved = true, sources = null, proof = null, page = null } = {}) {
   try {
-    return { ok: true, built: await buildHolo(snapshot, { evaluator, snapshotBytes, sources, proof }) };
+    return { ok: true, built: await buildHolo(snapshot, { evaluator, snapshotBytes, sources, proof, page }) };
   } catch (error) {
     if (error.code === 'guest.uncovered' || error.code === 'eval.uncovered' || error.code === 'holo.profile' || error.code === 'holo.capabilities' || error.code === 'holo.facets') {
       return refused(new PrismCodeError('build.guest-uncovered', `${proved ? "Lean's kernel proved every theorem, and the holo is not built" : 'The holo is not built'}: ${error.message}. Nothing is compiled on this path, and it does not run this yet. This is a limit of the builder, not a verdict on the app. ${NO_SERVER_BUILD}`), error.code);
     }
     if (error.code === 'holo.vectors' || error.code === 'holo.no-vectors') return refused(new PrismCodeError('build.vectors', `The holo is not built: ${error.message}. Change the examples or the rules in the model, then build again.`), error.code);
+    if (typeof error.code === 'string' && error.code.startsWith('page.')) return refused(new PrismCodeError(error.code, `The holo is not built: ${error.message}.`), error.code);
     if (error.code === 'holo.guest-differs') return refused(new PrismCodeError('build.guest-differs', `The holo is not built: ${error.message}. This is a fault of the builder, and says nothing about the app.`), error.code);
     return { ok: false, stage: 'build', where: 'kernel', code: error.code ?? null, message: `The holo is not built: ${error.message}. This says nothing about the app.` };
   }
@@ -133,7 +134,7 @@ export async function buildFromFiles({ files, lexlean, evaluator, prove = null, 
 
   onStage('build');
   const carried = sources ? [...given].map(([path, bytes]) => ({ path: path.slice(1), bytes })) : null;
-  const made = await holoFromSnapshot(taken.snapshot, { evaluator, snapshotBytes: taken.bytes, proved: prove !== null, sources: carried, proof: record });
+  const made = await holoFromSnapshot(taken.snapshot, { evaluator, snapshotBytes: taken.bytes, proved: prove !== null, sources: carried, proof: record, page: given });
   if (!made.ok) return { ...made, diagnostics, semanticId, proved: prove !== null, theorems, holo: null, ms: ms() };
   const { built } = made;
   let back;
@@ -153,7 +154,7 @@ export async function buildFromFiles({ files, lexlean, evaluator, prove = null, 
     semanticId,
     proved: prove !== null,
     theorems,
-    holo: ok ? { bytes: built.bytes, label: built.label, name: built.name, semanticId, carries: built.carries } : null,
+    holo: ok ? { bytes: built.bytes, label: built.label, name: built.name, semanticId, carries: built.carries, page: built.page } : null,
     vectors: { passed: back.passed, total: back.total },
     compared: built.compared,
     ms: ms(),

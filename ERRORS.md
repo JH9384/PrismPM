@@ -1076,6 +1076,10 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `networks.protected` |  | `DK-39` | prism.networks.remove named the default set, which a capability file must have. |
 | `networks.store` |  | `DK-39` | prism.networks has no store to read the capability file from, or none to write it to, so nothing changed. |
 | `networks.unavailable` |  | `DK-39` | The call needs host effects (#216, #217), which this version does not have; nothing changed and no traffic can flow. |
+| `page.bounds` |  | `DK-52` | An app's page under view/ holds more files or bytes than a HOLOVIEW bundle carries, less prism.js; nothing is built. |
+| `page.entry` |  | `DK-52` | An app's view/ holds files and no index.html, the page's entry; nothing is built. |
+| `page.path` |  | `DK-52` | A file of an app's page has a path that is not portable (a parent step, a backslash, a drive, a control character, or past 1024 bytes), or two differ only by case; nothing is built. |
+| `page.reserved` |  | `DK-52` | An app's page holds its own prism.js, the file build writes as the page's way to the model; nothing is built. |
 | `policy_denied` | `PolicyDeniedError` | `CT-12` | A rule of a policy file denied the holo. |
 | `policy_evaluation_failed` | `PolicyEvaluationError` | `CT-12` | A policy file could not be evaluated, so no verdict was reached. |
 | `policy_parse_failed` | `PolicyParseError` | `CT-12` | A policy file could not be parsed, so no verdict was reached. |
@@ -1133,7 +1137,7 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `verification_failed` | `VerificationError` | `CT-12` | No verdict could be reached, or the holo failed a check about the archive itself, its documents or its provenance. |
 | `verify.reproved` |  | `DK-50` | A holo carries a proof record, its semantic snapshot or its kernel-proof statement, and Lean's kernel, run again on that snapshot from the holo alone, does not bear it out: the holo does not verify, the snapshot or the statement is not this holo's, or the kernel does not accept a proof of every theorem the snapshot states. |
 | `verify.sources` |  | `DK-50` | A holo carries its model's sources, and LexLean, reading them and nothing else, does not write the snapshot the holo carries. |
-| `verify.stale` |  | `DK-41` | What is built is the build of an earlier model: the sources changed since, so verify refuses it until it is built again. |
+| `verify.stale` |  | `DK-41` | What is built is the build of an earlier model or page: the sources or the files under view/ changed since, so verify refuses it until it is built again. |
 | `verify.unbuilt` |  | `DK-41` | The model checks and is proved, and nothing is built from it yet, so verify has nothing to replay. |
 | `view.bounds` |  | `OC-11` | The HOLOVIEW bundle is shorter than its header, or an entry or file overruns it. |
 | `view.entry` |  | `OC-11` | The HOLOVIEW entry is not one of the bundled files. |

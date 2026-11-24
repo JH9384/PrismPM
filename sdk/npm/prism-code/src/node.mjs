@@ -29,7 +29,33 @@ const CONTENT_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.wasm': 'application/wasm',
   '.holo': 'application/octet-stream',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
 };
+
+/**
+ * The policy every served page runs under: it loads only its own files and reaches only this server, so a page,
+ * generated or the app's own, cannot send what it is given anywhere else. Inline styles are allowed, as most UI
+ * code writes them; inline and remote scripts are not.
+ */
+export const VIEW_CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
 
 function toPath(source) {
   if (source instanceof URL) return fileURLToPath(source);
@@ -231,6 +257,8 @@ export async function serve(app, { port = 0, host = '127.0.0.1' } = {}) {
       'content-type': CONTENT_TYPES[extname(name)] ?? 'application/octet-stream',
       'content-length': content.length,
       'cache-control': 'no-store',
+      'content-security-policy': VIEW_CONTENT_SECURITY_POLICY,
+      'x-content-type-options': 'nosniff',
     });
     response.end(request.method === 'HEAD' ? undefined : Buffer.from(content));
   });

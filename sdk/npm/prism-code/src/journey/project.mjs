@@ -80,6 +80,32 @@ export function sourceFiles(dir) {
 }
 
 /**
+ * The identity of the app's own page as it is on disk (app-view.mjs): the κ-label of every file under `view/`, each
+ * framed by its path and length, or null when the app has no page. Apart from the model's identity, so a change to
+ * the page rebuilds the app and leaves every proof as it was.
+ */
+export function pageDigest(dir) {
+  const root = join(dir, 'view');
+  if (!existsSync(root)) return null;
+  const files = [];
+  const visit = (d, rel) => {
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const r = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) visit(join(d, entry.name), r);
+      else if (entry.isFile()) files.push(r);
+    }
+  };
+  visit(root, '');
+  if (files.length === 0) return null;
+  const parts = [];
+  for (const file of files.sort()) {
+    const bytes = readFileSync(join(root, file));
+    parts.push(Buffer.from(`view/${file}\0${bytes.length}\0`), bytes);
+  }
+  return kappa(new Uint8Array(Buffer.concat(parts)));
+}
+
+/**
  * The identity of the model as it is on disk: the UOR κ-label (`blake3:<hex>`) of every source file and the project
  * file, each framed by its path and length. Every status, the audit and the build cache name the model by it, so an
  * agent, prism_inspect and a page in a browser all say which bytes were checked, proved and built.

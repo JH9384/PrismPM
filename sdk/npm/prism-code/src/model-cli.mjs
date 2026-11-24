@@ -28,7 +28,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { PrismCodeError, PrismError } from './errors.mjs';
 import { lexleanProjectDir } from './tiers.mjs';
 import { checkContract, checkRefusals, checkTheorems, contractRoot, isContract2, lexiconEntries, writeConformance } from './contract.mjs';
-import { readSession, sourceDigest, sourceFiles, writeSession } from './journey/project.mjs';
+import { pageDigest, readSession, sourceDigest, sourceFiles, writeSession } from './journey/project.mjs';
 import { proofRemedy, theoremPlace } from './journey/proof-hints.mjs';
 
 export const REPORT_SCHEMA = 'prism/report/1';
@@ -224,7 +224,7 @@ export async function modelLock(path, { project: explicit = null, check = false,
 /** What a build wrote, from the session: `{ kind, path, source }`, or null. */
 function builtOf(session) {
   const holo = session.status.built;
-  if (holo?.path) return { kind: 'holo', path: holo.path, source: holo.source, address: holo.address };
+  if (holo?.path) return { kind: 'holo', path: holo.path, source: holo.source, page: holo.page ?? null, pageKind: holo.pageKind ?? 'generated', address: holo.address };
   const rule = session.status.ruleApp;
   if (rule?.path) return { kind: 'rule-app', path: rule.path, source: session.status.lastBuild?.source ?? session.status.kernelChecked?.source ?? null, address: rule.address };
   return null;
@@ -251,7 +251,7 @@ export async function modelBuild(path, { project: explicit = null, out = null, s
   const built = await build(project.dir, session, { env, log, sources, root: project.root });
   if (built.ok) session.status.lastBuild = { source: sourceDigest(project.dir), result: { ok: true, address: built.address } };
   writeSession(project.dir, session);
-  const summary = { ...gated.summary, vectorsPassed: built.vectors?.passed ?? 0, vectorsTotal: built.vectors?.total ?? 0, ...(built.carries ? { carries: built.carries } : {}) };
+  const summary = { ...gated.summary, vectorsPassed: built.vectors?.passed ?? 0, vectorsTotal: built.vectors?.total ?? 0, ...(built.carries ? { carries: built.carries } : {}), ...(built.page ? { page: built.page } : {}) };
   if (!built.ok) return answer('build', started, EXIT.FAILED, summary, [...gated.diagnostics, ...stepDiagnostics(built, new PrismCodeError('build.failed', ''))]);
   const written = built.holo ?? built.app;
   let artifact = written;
@@ -265,7 +265,7 @@ export async function modelBuild(path, { project: explicit = null, out = null, s
 
 /**
  * What `build` last wrote for the project, when it is still the build of the model as it is on disk: `{ kind, path,
- * address }`, or null when nothing is built, the sources changed since, or that build did not pass. `run` of a
+ * address }`, or null when nothing is built, the sources or the page changed since, or that build did not pass. `run` of a
  * project uses it to skip a build that would write the same bytes.
  */
 export async function modelBuilt(path, { project: explicit = null } = {}) {
@@ -278,6 +278,7 @@ export async function modelBuilt(path, { project: explicit = null } = {}) {
   if (last?.result?.ok !== true || last.result.address !== built.address) return null;
   const source = sourceDigest(project.dir);
   if (built.source !== source || last.source !== source) return null;
+  if (built.kind === 'holo' && (built.page ?? null) !== pageDigest(project.dir)) return null;
   return { kind: built.kind, path: built.path, address: built.address };
 }
 
@@ -373,8 +374,11 @@ export async function modelVerify(target, { project: explicit = null, policy = n
   if (built.source !== sourceDigest(project.dir)) {
     return answer('verify', started, EXIT.FAILED, gated.summary, [...gated.diagnostics, diagnostic({ ...coded(new PrismCodeError('verify.stale', 'What is built is the build of an earlier model: the sources changed since.')), remediation: 'Run prism-code build, then verify again.' })]);
   }
+  if (built.kind === 'holo' && (built.page ?? null) !== pageDigest(project.dir)) {
+    return answer('verify', started, EXIT.FAILED, gated.summary, [...gated.diagnostics, diagnostic({ ...coded(new PrismCodeError('verify.stale', "What is built carries an earlier page: the files under view/ changed since.")), remediation: 'Run prism-code build, then verify again.' })]);
+  }
   const replayed = await replay(built.kind, built.path, { policy, env, log });
-  return answer('verify', started, replayed.code ?? EXIT.OK, { ...gated.summary, ...replayed.summary, address: built.address ?? null }, [...gated.diagnostics, ...replayed.diagnostics]);
+  return answer('verify', started, replayed.code ?? EXIT.OK, { ...gated.summary, ...replayed.summary, address: built.address ?? null, ...(built.kind === 'holo' ? { page: built.pageKind } : {}) }, [...gated.diagnostics, ...replayed.diagnostics]);
 }
 
 /** The report as a person reads it. */

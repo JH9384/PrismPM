@@ -266,6 +266,7 @@ $('budget-form').addEventListener('submit', async (event) => {
     The model (app/src/Contract.lex.tex) decides every figure and every refusal; this page sends a command and the
     state the model last answered, and shows the answer.
   -->
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="prism.css">
   <script src="prism-ui.js"></script>
   <script type="module" src="prism.js"></script>

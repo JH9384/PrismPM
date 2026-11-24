@@ -410,7 +410,9 @@ export async function startEditor({ dir, app, sealer, trust = null, port = EDIT_
       } else return json(404, { code: 'edit.refused', message: 'no such action' });
       return json(200, { ...(answer ?? { head: store.head, step: { none: true } }), ms: Math.round(performance.now() - started) });
     } catch (error) {
-      return json(error instanceof PrismCodeError ? 422 : 500, { code: error.code ?? 'edit.failed', message: String(error.message ?? error) });
+      // A refusal of the edit is the edit's; anything else is the editor's, and the version before stays the head.
+      const known = error instanceof PrismCodeError ? error : new PrismCodeError('edit.failed', String(error.message ?? error));
+      return json(error instanceof PrismCodeError ? 422 : 500, { code: known.code, message: known.message });
     }
   });
 

@@ -24,6 +24,9 @@ export const EDIT_USAGE = `Usage: edit [<dir>] [--port <n>] [--no-open] [--proje
   --project <dir>   the LexLean project, when the folder holds more than one
 `;
 
+// A wrong argument: runEdit prints it with the usage and exits 64. It is never raised past the verb, so it has no code.
+class UsageError extends Error {}
+
 function parse(argv) {
   const positional = [];
   const options = {};
@@ -32,14 +35,14 @@ function parse(argv) {
     if (a === '--no-open' || a === '--help' || a === '-h') options[a.replace(/^-+/, '') === 'h' ? 'help' : a.replace(/^-+/, '')] = true;
     else if (a === '--port' || a === '--project') {
       const value = argv[++i];
-      if (value === undefined || value.startsWith('--')) throw new PrismCodeError('usage', `${a} takes a value`);
+      if (value === undefined || value.startsWith('--')) throw new UsageError(`${a} takes a value`);
       options[a.slice(2)] = value;
     } else if (a.startsWith('--port=') || a.startsWith('--project=')) options[a.slice(2, a.indexOf('='))] = a.slice(a.indexOf('=') + 1);
-    else if (a.startsWith('-')) throw new PrismCodeError('usage', `edit does not take ${a}`);
+    else if (a.startsWith('-')) throw new UsageError(`edit does not take ${a}`);
     else positional.push(a);
   }
-  if (positional.length > 1) throw new PrismCodeError('usage', 'edit takes one project folder');
-  if (options.port !== undefined && !(/^\d{1,5}$/.test(options.port) && Number(options.port) < 65535)) throw new PrismCodeError('usage', '--port takes a port number');
+  if (positional.length > 1) throw new UsageError('edit takes one project folder');
+  if (options.port !== undefined && !(/^\d{1,5}$/.test(options.port) && Number(options.port) < 65535)) throw new UsageError('--port takes a port number');
   return { dir: positional[0] ?? '.', options };
 }
 

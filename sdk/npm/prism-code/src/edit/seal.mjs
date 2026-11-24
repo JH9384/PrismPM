@@ -11,6 +11,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isSourcePath } from '../archive.mjs';
+import { PrismCodeError } from '../errors.mjs';
 import { holoFromSnapshot } from '../journey/build-core.mjs';
 import { projectFiles } from '../journey/lexlean-wasm.mjs';
 import { sourceDigest } from '../journey/project.mjs';
@@ -49,7 +50,7 @@ export function createSealer(dir, { inputs = null, env = process.env } = {}) {
     const { openModelKernel } = await import('../journey/model-prove.mjs');
     const { EVALUATOR_GUEST } = await import('../journey/model-guest.mjs');
     const snap = await wasmSnapshot(dir, { env });
-    if (!snap.ok) throw Object.assign(new Error('LexLean refused the model, so a page cannot be sealed until it checks'), { code: 'edit.model' });
+    if (!snap.ok) throw new PrismCodeError('edit.model', 'LexLean refused the model, so a page cannot be sealed until it checks');
     const record = await kernelRecord(snap.snapshot, await openModelKernel({ env }));
     const proof = record.kernel && record.library && !record.refusal ? record : null;
     const sources = [...projectFiles(dir)].map(([path, bytes]) => ({ path: path.slice(1), bytes })).filter((file) => isSourcePath(file.path));

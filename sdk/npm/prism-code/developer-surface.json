@@ -18,6 +18,11 @@
     },
     {
       "kind": "verb",
+      "place": "prism-code design",
+      "name": "design"
+    },
+    {
+      "kind": "verb",
       "place": "prism-code dev",
       "name": "dev"
     },

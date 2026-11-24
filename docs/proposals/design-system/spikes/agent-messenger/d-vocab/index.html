@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messenger</title>
+  <link rel="stylesheet" href="ui.css">
+  <script src="ui.js"></script>
+  <script type="module" src="prism.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body class="bg-background text-foreground">
+  <main data-slot="page" class="py-4">
+    <h1 class="text-2xl font-semibold tracking-tight mb-4">Messages</h1>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+
+      <section data-slot="card" aria-labelledby="list-title">
+        <div data-slot="card-header">
+          <h2 data-slot="card-title" id="list-title">Conversations</h2>
+          <p data-slot="card-description">4 conversations, 5 unread</p>
+        </div>
+        <div data-slot="card-content" class="flex flex-col gap-2">
+          <button type="button" data-slot="button" data-variant="secondary" class="w-full justify-between items-center gap-3 py-3">
+            <span class="flex flex-col items-start flex-1">
+              <span class="font-semibold">Elena Marchetti</span>
+              <span class="text-sm text-muted-foreground truncate">Perfect, see you at 7 then.</span>
+            </span>
+            <span data-slot="badge" data-variant="default">2</span>
+          </button>
+          <button type="button" data-slot="button" data-variant="ghost" class="w-full justify-between items-center gap-3 py-3">
+            <span class="flex flex-col items-start flex-1">
+              <span class="font-semibold">Design Team</span>
+              <span class="text-sm text-muted-foreground truncate">Daniel: New mockups are in the folder.</span>
+            </span>
+            <span data-slot="badge" data-variant="default">3</span>
+          </button>
+          <button type="button" data-slot="button" data-variant="ghost" class="w-full justify-between items-center gap-3 py-3">
+            <span class="flex flex-col items-start flex-1">
+              <span class="font-semibold">Marcus Lee</span>
+              <span class="text-sm text-muted-foreground truncate">Thanks for the intro, really appreciate it.</span>
+            </span>
+          </button>
+          <button type="button" data-slot="button" data-variant="ghost" class="w-full justify-between items-center gap-3 py-3">
+            <span class="flex flex-col items-start flex-1">
+              <span class="font-semibold">Aisha Rahman</span>
+              <span class="text-sm text-muted-foreground truncate">You: Booked the flight for Thursday.</span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <section data-slot="card" aria-labelledby="chat-title">
+        <div data-slot="card-header">
+          <h2 data-slot="card-title" id="chat-title">Elena Marchetti</h2>
+          <p data-slot="card-description">Online</p>
+        </div>
+        <div data-slot="card-content" class="flex flex-col gap-4">
+          <div id="thread" class="flex flex-col gap-3" role="log" aria-live="polite" aria-label="Messages with Elena Marchetti">
+            <div class="flex justify-start">
+              <p class="bg-muted text-foreground rounded-xl px-4 py-2">Hi! Are we still on for dinner on Friday?</p>
+            </div>
+            <div class="flex justify-end">
+              <p class="bg-primary text-primary-foreground rounded-xl px-4 py-2">Yes, absolutely. I booked a table at Osteria.</p>
+            </div>
+            <div class="flex justify-start">
+              <p class="bg-muted text-foreground rounded-xl px-4 py-2">Lovely, I have been wanting to try that place.</p>
+            </div>
+            <div class="flex justify-end">
+              <p class="bg-primary text-primary-foreground rounded-xl px-4 py-2">Does 7 work for you?</p>
+            </div>
+            <div class="flex justify-start">
+              <p class="bg-muted text-foreground rounded-xl px-4 py-2">Perfect, see you at 7 then.</p>
+            </div>
+            <div class="flex justify-start">
+              <p class="bg-muted text-foreground rounded-xl px-4 py-2">I will bring the book I mentioned.</p>
+            </div>
+          </div>
+          <form id="composer" data-slot="card-content" class="flex items-end gap-2 border-b pb-2">
+            <div data-slot="field" class="flex-1">
+              <label data-slot="label" for="message" class="text-sm text-muted-foreground">Message</label>
+              <input data-slot="input" id="message" name="message" type="text" autocomplete="off" placeholder="Write a message" class="w-full">
+            </div>
+            <button type="submit" data-slot="button" data-variant="default">Send</button>
+          </form>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</body>
+</html>

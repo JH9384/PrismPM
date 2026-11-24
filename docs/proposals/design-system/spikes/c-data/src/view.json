@@ -1,0 +1,43 @@
+{
+  "title": "Budget",
+  "body": ["page", {}, [
+    ["row", { "justify": "between", "pad": "6" }, [
+      ["row", { "gap": "3" }, [["heading", { "level": 1, "size": "xl" }, "Budget"], ["badge", { "variant": "success" }, "Verified model"]]],
+      ["button", { "variant": "outline", "size": "sm", "action": "export" }, "Export"]
+    ]],
+    ["stack", { "gap": "6" }, [
+      ["grid", { "cols": { "md": 3 }, "gap": "4", "label": "Totals" }, [
+        ["stat", { "label": "Income", "bind": "income" }],
+        ["stat", { "label": "Spent", "bind": "spent" }],
+        ["stat", { "label": "Left", "bind": "left", "tone": "success" }]
+      ]],
+      ["grid", { "cols": { "md": 2 }, "gap": "6" }, [
+        ["card", { "title": "Add an expense", "description": "The model checks every entry against the month's budget." }, [
+          ["form", { "action": "add" }, [
+            ["field", { "label": "Description", "name": "what", "bind": "draft.what" }],
+            ["field", { "label": "Amount", "name": "amount", "bind": "draft.amount", "error": "errors.amount" }],
+            ["select", { "label": "Category", "name": "category", "options": ["Food", "Home", "Travel", "Fun"] }],
+            ["button", { "submit": true }, "Add expense"]
+          ]]
+        ]],
+        ["card", { "title": "By category", "description": "This month" }, [["chart", { "type": "bar", "bind": "byCategory", "label": "Spending by category" }]]]
+      ]],
+      ["card", { "title": "Transactions" }, [
+        ["table", { "bind": "rows", "columns": [{ "key": "date", "label": "Date" }, { "key": "what", "label": "Description" }, { "key": "category", "label": "Category", "as": "badge" }, { "key": "amount", "label": "Amount", "align": "end" }] }]
+      ]]
+    ]]
+  ]],
+  "state": {
+    "income": "€4,200", "spent": "€2,315", "left": "€1,885",
+    "draft": { "what": "Groceries", "amount": "-12" },
+    "errors": { "amount": "An expense is more than zero." },
+    "byCategory": [["Food", 820], ["Home", 1100], ["Travel", 240], ["Fun", 155]],
+    "rows": [
+      { "date": "Nov 21", "what": "Rent", "category": "Home", "amount": "€1,100" },
+      { "date": "Nov 20", "what": "Market", "category": "Food", "amount": "€64" },
+      { "date": "Nov 18", "what": "Train", "category": "Travel", "amount": "€240" },
+      { "date": "Nov 15", "what": "Cinema", "category": "Fun", "amount": "€32" },
+      { "date": "Nov 12", "what": "Groceries", "category": "Food", "amount": "€118" }
+    ]
+  }
+}

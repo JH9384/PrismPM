@@ -1,0 +1,175 @@
+{
+  "a-wc": {
+    "files": 3,
+    "bytes": 16853,
+    "gzip": 5171,
+    "fcpMs": 192,
+    "readyMs": 303,
+    "axe": {
+      "light": [
+        "color-contrast(1)"
+      ],
+      "dark": [],
+      "phone": [
+        "color-contrast(1)"
+      ]
+    },
+    "consoleErrors": [],
+    "holospace": {
+      "drawn": {
+        "h1": true,
+        "cards": 6
+      },
+      "errors": []
+    }
+  },
+  "b-shadcn": {
+    "files": 3,
+    "bytes": 363019,
+    "gzip": 111891,
+    "fcpMs": 492,
+    "readyMs": 585,
+    "axe": {
+      "light": [],
+      "dark": [],
+      "phone": []
+    },
+    "consoleErrors": [],
+    "holospace": {
+      "drawn": {
+        "h1": false,
+        "cards": 0
+      },
+      "errors": []
+    }
+  },
+  "b2": {
+    "files": 3,
+    "bytes": 363014,
+    "gzip": 111890,
+    "fcpMs": 1152,
+    "readyMs": 1425,
+    "axe": {
+      "light": [],
+      "dark": [],
+      "phone": []
+    },
+    "consoleErrors": [],
+    "holospace": {
+      "drawn": {
+        "h1": true,
+        "cards": 6
+      },
+      "errors": []
+    }
+  },
+  "c-data": {
+    "files": 4,
+    "bytes": 21387,
+    "gzip": 6290,
+    "fcpMs": 192,
+    "readyMs": 276,
+    "axe": {
+      "light": [
+        "color-contrast(1)",
+        "landmark-one-main(1)",
+        "region(1)"
+      ],
+      "dark": [
+        "landmark-one-main(1)",
+        "region(1)"
+      ],
+      "phone": [
+        "color-contrast(1)",
+        "landmark-one-main(1)",
+        "region(1)"
+      ]
+    },
+    "consoleErrors": [],
+    "holospace": {
+      "drawn": {
+        "h1": true,
+        "cards": 6
+      },
+      "errors": []
+    }
+  },
+  "d-vocab": {
+    "files": 3,
+    "bytes": 19917,
+    "gzip": 5420,
+    "fcpMs": 172,
+    "readyMs": 249,
+    "axe": {
+      "light": [
+        "color-contrast(1)"
+      ],
+      "dark": [],
+      "phone": [
+        "color-contrast(1)"
+      ]
+    },
+    "consoleErrors": [],
+    "holospace": {
+      "drawn": {
+        "h1": true,
+        "cards": 6
+      },
+      "errors": []
+    }
+  },
+  "d-agent": {
+    "files": 5,
+    "bytes": 22185,
+    "gzip": 6406,
+    "fcpMs": 144,
+    "readyMs": 221,
+    "axe": {
+      "light": [],
+      "dark": [],
+      "phone": []
+    },
+    "consoleErrors": [],
+    "holospace": {
+      "drawn": {
+        "h1": true,
+        "cards": 8
+      },
+      "errors": []
+    }
+  },
+  "c-agent": {
+    "files": 4,
+    "bytes": 21857,
+    "gzip": 6290,
+    "fcpMs": 136,
+    "readyMs": 212,
+    "axe": {
+      "light": [
+        "color-contrast(1)",
+        "landmark-one-main(1)",
+        "landmark-unique(2)",
+        "region(1)"
+      ],
+      "dark": [
+        "landmark-one-main(1)",
+        "landmark-unique(2)",
+        "region(1)"
+      ],
+      "phone": [
+        "color-contrast(1)",
+        "landmark-one-main(1)",
+        "landmark-unique(2)",
+        "region(1)"
+      ]
+    },
+    "consoleErrors": [],
+    "holospace": {
+      "drawn": {
+        "h1": true,
+        "cards": 8
+      },
+      "errors": []
+    }
+  }
+}

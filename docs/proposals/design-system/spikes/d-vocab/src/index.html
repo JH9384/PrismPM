@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Budget</title>
+  <link rel="stylesheet" href="ui.css">
+  <script src="ui.js"></script>
+</head>
+<body>
+  <div data-slot="page">
+    <header class="flex items-center justify-between py-6">
+      <div class="flex items-center gap-3">
+        <h1 class="text-xl font-semibold tracking-tight">Budget</h1>
+        <span data-slot="badge" data-variant="success">Verified model</span>
+      </div>
+      <button data-slot="button" data-variant="outline" data-size="sm">Export</button>
+    </header>
+
+    <main class="grid gap-6">
+      <section class="grid gap-4 md:grid-cols-3" aria-label="Totals">
+        <div data-slot="card"><div data-slot="card-header"><p class="text-sm text-muted-foreground">Income</p><p class="text-2xl font-semibold">€4,200</p></div></div>
+        <div data-slot="card"><div data-slot="card-header"><p class="text-sm text-muted-foreground">Spent</p><p class="text-2xl font-semibold">€2,315</p></div></div>
+        <div data-slot="card"><div data-slot="card-header"><p class="text-sm text-muted-foreground">Left</p><p class="text-2xl font-semibold text-success">€1,885</p></div></div>
+      </section>
+
+      <div class="grid gap-6 md:grid-cols-2">
+        <section data-slot="card" aria-labelledby="add-title">
+          <div data-slot="card-header">
+            <h2 id="add-title" data-slot="card-title">Add an expense</h2>
+            <p data-slot="card-description">The model checks every entry against the month's budget.</p>
+          </div>
+          <form data-slot="card-content" class="grid gap-4" novalidate>
+            <div data-slot="field">
+              <label data-slot="label" for="what">Description</label>
+              <input data-slot="input" id="what" value="Groceries">
+            </div>
+            <div data-slot="field" data-invalid>
+              <label data-slot="label" for="amount">Amount</label>
+              <input data-slot="input" id="amount" inputmode="decimal" value="-12" aria-invalid="true" aria-describedby="amount-error">
+              <p data-slot="field-error" id="amount-error">An expense is more than zero.</p>
+            </div>
+            <div data-slot="field">
+              <label data-slot="label" for="category">Category</label>
+              <select data-slot="select" id="category"><option>Food</option><option>Home</option><option>Travel</option><option>Fun</option></select>
+            </div>
+            <button data-slot="button" type="submit">Add expense</button>
+          </form>
+        </section>
+
+        <section data-slot="card" aria-labelledby="chart-title">
+          <div data-slot="card-header">
+            <h2 id="chart-title" data-slot="card-title">By category</h2>
+            <p data-slot="card-description">This month</p>
+          </div>
+          <div data-slot="card-content">
+            <figure data-slot="chart" data-type="bar" data-values="Food:820,Home:1100,Travel:240,Fun:155" aria-label="Spending by category: Food 820, Home 1100, Travel 240, Fun 155 euros"></figure>
+          </div>
+        </section>
+      </div>
+
+      <section data-slot="card" aria-labelledby="list-title">
+        <div data-slot="card-header"><h2 id="list-title" data-slot="card-title">Transactions</h2></div>
+        <div data-slot="card-content">
+          <table data-slot="table">
+            <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Category</th><th scope="col" data-align="end">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>Nov 21</td><td>Rent</td><td><span data-slot="badge" data-variant="secondary">Home</span></td><td data-align="end">€1,100</td></tr>
+              <tr><td>Nov 20</td><td>Market</td><td><span data-slot="badge" data-variant="secondary">Food</span></td><td data-align="end">€64</td></tr>
+              <tr><td>Nov 18</td><td>Train</td><td><span data-slot="badge" data-variant="secondary">Travel</span></td><td data-align="end">€240</td></tr>
+              <tr><td>Nov 15</td><td>Cinema</td><td><span data-slot="badge" data-variant="secondary">Fun</span></td><td data-align="end">€32</td></tr>
+              <tr><td>Nov 12</td><td>Groceries</td><td><span data-slot="badge" data-variant="secondary">Food</span></td><td data-align="end">€118</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

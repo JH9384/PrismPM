@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Starboard</title>
+  <!--
+    Starboard, the chess app's page, built only from the Prism design system: components named with data-slot and
+    utilities with Tailwind's names, bound to the Deep Space theme in design/theme.json. Every rule is the model's
+    (app/src/Contract.lex.tex): this page sends the position it was given and draws what the model answers.
+  -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="prism.css">
+  <script src="prism-ui.js"></script>
+  <script type="module" src="prism.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div data-slot="app">
+    <header data-slot="toolbar">
+      <div class="flex items-center gap-3 min-w-0">
+        <div data-slot="brand">
+          <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="crown"></span></span>
+          <h1 data-slot="brand-name">Starboard</h1>
+        </div>
+        <span data-slot="badge" data-variant="outline" class="hidden sm:inline-flex" data-tooltip="Every rule is decided by the app's model, whose theorems Lean's kernel proved">Proved rules</span>
+      </div>
+      <div data-slot="button-group" role="group" aria-label="Game actions">
+        <button data-slot="button" data-variant="outline" data-size="sm" type="button" id="undo" disabled data-tooltip="Take back the last move">
+          <span data-slot="icon" data-icon="undo-2" aria-hidden="true"></span>Undo
+        </button>
+        <button data-slot="button" data-variant="outline" data-size="sm" type="button" id="new-game">
+          <span data-slot="icon" data-icon="rotate-ccw" aria-hidden="true"></span>New game
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 w-full max-w-6xl mx-auto grid gap-8 px-4 py-6 md:px-8 md:py-10 lg:grid-cols-12">
+      <section class="lg:col-span-7 flex flex-col items-center gap-4 min-w-0" aria-labelledby="board-title">
+        <h2 id="board-title" class="sr-only">Board</h2>
+        <div class="flex items-center justify-between gap-3 w-full max-w-2xl">
+          <div class="flex items-center gap-3 min-w-0">
+            <span data-slot="avatar" class="bg-card text-foreground border text-lg" aria-hidden="true">&#x265A;&#xFE0E;</span>
+            <div class="grid min-w-0">
+              <span class="text-sm font-medium">Black</span>
+              <span class="text-xs text-muted-foreground truncate" id="black-taken-text">Nothing taken</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <p class="flex flex-wrap justify-end text-xl leading-none text-muted-foreground" id="black-taken" aria-hidden="true"></p>
+            <span data-slot="status" data-tone="success" id="black-turn" hidden>To move</span>
+          </div>
+        </div>
+
+        <div class="grid gap-2 w-full max-w-2xl" id="board-frame" aria-busy="true">
+          <div class="flex gap-2">
+            <div class="flex flex-col w-4 text-xs font-medium text-muted-foreground select-none" aria-hidden="true"><span class="flex flex-1 items-center justify-center">8</span><span class="flex flex-1 items-center justify-center">7</span><span class="flex flex-1 items-center justify-center">6</span><span class="flex flex-1 items-center justify-center">5</span><span class="flex flex-1 items-center justify-center">4</span><span class="flex flex-1 items-center justify-center">3</span><span class="flex flex-1 items-center justify-center">2</span><span class="flex flex-1 items-center justify-center">1</span></div>
+            <div data-slot="board" data-size="8" data-pattern="checker" class="flex-1" id="board" aria-label="Chess board" aria-describedby="hint"></div>
+          </div>
+          <div class="flex pl-6 text-xs font-medium text-muted-foreground select-none" aria-hidden="true"><span class="flex-1 text-center">a</span><span class="flex-1 text-center">b</span><span class="flex-1 text-center">c</span><span class="flex-1 text-center">d</span><span class="flex-1 text-center">e</span><span class="flex-1 text-center">f</span><span class="flex-1 text-center">g</span><span class="flex-1 text-center">h</span></div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 w-full max-w-2xl">
+          <div class="flex items-center gap-3 min-w-0">
+            <span data-slot="avatar" class="bg-foreground text-card text-lg" aria-hidden="true">&#x265A;&#xFE0E;</span>
+            <div class="grid min-w-0">
+              <span class="text-sm font-medium">White</span>
+              <span class="text-xs text-muted-foreground truncate" id="white-taken-text">Nothing taken</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <p class="flex flex-wrap justify-end text-xl leading-none text-muted-foreground" id="white-taken" aria-hidden="true"></p>
+            <span data-slot="status" data-tone="success" id="white-turn" hidden>To move</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="lg:col-span-5 relative min-w-0" aria-label="Game">
+        <div class="flex flex-col gap-6 lg:absolute lg:inset-0">
+          <section data-slot="card" aria-labelledby="status-line">
+            <div data-slot="card-header">
+            <p data-slot="eyebrow" id="eyebrow">Move 1</p>
+            <h2 data-slot="card-title" class="font-display text-3xl font-semibold tracking-tight text-balance" id="status-line" aria-live="polite">
+              <span class="sr-only">Setting up the board</span><span data-slot="skeleton" class="h-10 w-full" aria-hidden="true"></span>
+            </h2>
+            <p data-slot="card-description" class="text-pretty" id="hint">Choose a piece to see where it can go.</p>
+            <div data-slot="card-action"><span data-slot="badge" data-variant="secondary" id="status-badge">Setting up</span></div>
+            </div>
+            <div data-slot="card-content" class="grid gap-3" id="status-alerts" hidden>
+            <div data-slot="alert" data-variant="destructive" role="alert" id="refusal" hidden>
+              <p data-slot="alert-title" id="refusal-title">The model refused the move</p>
+              <p data-slot="alert-description" id="refusal-text"></p>
+            </div>
+            <div data-slot="alert" data-variant="success" role="status" id="outcome" hidden>
+              <p data-slot="alert-title" class="flex items-center gap-2"><span data-slot="icon" data-icon="trophy" aria-hidden="true"></span><span id="outcome-title"></span></p>
+              <p data-slot="alert-description" id="outcome-text"></p>
+            </div>
+            </div>
+          </section>
+
+          <section data-slot="card" class="flex-1 min-h-0" aria-labelledby="moves-title">
+            <div data-slot="card-header">
+              <h2 data-slot="card-title" id="moves-title">Moves</h2>
+              <p data-slot="card-description" id="moves-count">None yet</p>
+            </div>
+            <div data-slot="card-content" class="flex flex-col flex-1 min-h-0">
+              <div data-slot="empty" id="moves-empty">
+                <h3 class="text-sm font-medium">No moves yet</h3>
+                <p class="text-sm text-muted-foreground text-balance">White opens. Each move is judged by the proved model before it appears here.</p>
+              </div>
+              <div data-slot="scroll-area" data-stick="bottom" class="flex-1 min-h-0" tabindex="0" aria-label="Moves played" id="moves-scroll" hidden>
+                <table data-slot="table">
+                  <caption class="sr-only">Moves played, white and black</caption>
+                  <thead><tr><th scope="col">#</th><th scope="col">White</th><th scope="col">Black</th></tr></thead>
+                  <tbody id="moves" class="tabular-nums"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <p class="text-xs text-muted-foreground text-pretty">The rules are proved by Lean's kernel. This page is authored, not proved: it only draws what the model answers. Arrows move between squares, <kbd data-slot="kbd">Enter</kbd> picks, <kbd data-slot="kbd">Esc</kbd> lets go.</p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <dialog data-slot="dialog" id="promotion" aria-labelledby="promotion-title" aria-describedby="promotion-text">
+    <form method="dialog" class="grid gap-4">
+      <div data-slot="dialog-header">
+        <h2 data-slot="dialog-title" id="promotion-title">Promote the pawn</h2>
+        <p data-slot="dialog-description" id="promotion-text">Choose the piece it becomes.</p>
+      </div>
+      <div class="grid grid-cols-4 gap-3" id="promotion-choices"></div>
+      <div data-slot="dialog-footer">
+        <button data-slot="button" data-variant="ghost" type="submit" value="">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <p class="sr-only" aria-live="polite" id="announce"></p>
+</body>
+</html>

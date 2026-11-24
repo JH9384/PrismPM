@@ -173,7 +173,7 @@ test('init is the one command an app starts with: the canonical template, named 
   assert.match(readFileSync(join(dir, 'prism.toml'), 'utf8'), /^name = "fee-tier"$/m);
   assert.ok(existsSync(join(dir, 'app', 'src', 'Contract.lex.tex')));
   for (const folder of ['.claude/skills/prism', '.agents/skills/prism']) {
-    for (const f of ['SKILL.md', 'references/lexlean-1.2.md', 'references/template-contract.md']) {
+    for (const f of ['SKILL.md', 'references/design.md', 'references/lexlean-1.2.md', 'references/template-contract.md']) {
       assert.ok(readFileSync(join(dir, folder, f)).equals(readFileSync(new URL(`../skill/${f}`, import.meta.url))), `${folder}/${f}`);
     }
   }

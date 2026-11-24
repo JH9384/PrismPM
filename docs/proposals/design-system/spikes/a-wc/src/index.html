@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Budget</title>
+  <link rel="stylesheet" href="page.css">
+  <script src="ui-elements.js"></script>
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <div class="cluster"><h1>Budget</h1><ui-badge variant="success">Verified model</ui-badge></div>
+      <ui-button variant="outline" size="sm">Export</ui-button>
+    </header>
+    <main class="stack">
+      <section class="grid3" aria-label="Totals">
+        <ui-card><p class="label">Income</p><p class="stat">€4,200</p></ui-card>
+        <ui-card><p class="label">Spent</p><p class="stat">€2,315</p></ui-card>
+        <ui-card><p class="label">Left</p><p class="stat good">€1,885</p></ui-card>
+      </section>
+      <div class="grid2">
+        <ui-card heading="Add an expense" description="The model checks every entry against the month's budget.">
+          <form class="form" novalidate>
+            <ui-field label="Description" value="Groceries"></ui-field>
+            <ui-field label="Amount" value="-12" error="An expense is more than zero."></ui-field>
+            <ui-field label="Category" options="Food,Home,Travel,Fun"></ui-field>
+            <ui-button type="submit">Add expense</ui-button>
+          </form>
+        </ui-card>
+        <ui-card heading="By category" description="This month"><ui-chart label="Spending by category: Food 820, Home 1100, Travel 240, Fun 155" values="Food:820,Home:1100,Travel:240,Fun:155"></ui-chart></ui-card>
+      </div>
+      <ui-card heading="Transactions">
+        <table class="table">
+          <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Category</th><th scope="col" class="end">Amount</th></tr></thead>
+          <tbody>
+            <tr><td>Nov 21</td><td>Rent</td><td><ui-badge>Home</ui-badge></td><td class="end">€1,100</td></tr>
+            <tr><td>Nov 20</td><td>Market</td><td><ui-badge>Food</ui-badge></td><td class="end">€64</td></tr>
+            <tr><td>Nov 18</td><td>Train</td><td><ui-badge>Travel</ui-badge></td><td class="end">€240</td></tr>
+            <tr><td>Nov 15</td><td>Cinema</td><td><ui-badge>Fun</ui-badge></td><td class="end">€32</td></tr>
+            <tr><td>Nov 12</td><td>Groceries</td><td><ui-badge>Food</ui-badge></td><td class="end">€118</td></tr>
+          </tbody>
+        </table>
+      </ui-card>
+    </main>
+  </div>
+</body>
+</html>

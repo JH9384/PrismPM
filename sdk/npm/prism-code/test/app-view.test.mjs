@@ -158,19 +158,21 @@ test("init's starter page is the same for every app, kept when the app has a pag
   try {
     assert.equal(pageDigest(dir), null);
     const written = writeStarterPage(dir);
-    assert.deepEqual(written, ['view/app.js', 'view/index.html', 'view/style.css']);
+    assert.deepEqual(written, ['view/app.js', 'view/index.html']);
     writeStarterPage(other);
     assert.equal(pageDigest(other), pageDigest(dir), 'the page ships in the holo, so the folder an app starts in must not change it');
     const html = readFileSync(join(dir, 'view', 'index.html'), 'utf8');
     assert.match(html, /<title>Prism app<\/title>/);
     assert.doesNotMatch(html, /https?:\/\//, 'the starter page loads nothing from outside the app');
-    assert.match(readFileSync(join(dir, 'view', 'app.js'), 'utf8'), /from '\.\/prism\.js'/);
+    // A holospace inlines each file, so the page reaches the model through the global prism.js sets, never an import.
+    assert.match(readFileSync(join(dir, 'view', 'app.js'), 'utf8'), /globalThis\.prism\b/);
+    assert.match(html, /<link rel="stylesheet" href="prism\.css">/);
     const project = new Map(readdirSync(join(dir, 'view')).map((f) => [`view/${f}`, readFileSync(join(dir, 'view', f))]));
-    assert.equal(pageFiles(project).size, 3);
+    assert.equal(pageFiles(project).size, 2);
     const before = pageDigest(dir);
     assert.match(before, /^blake3:[0-9a-f]{64}$/);
     assert.deepEqual(writeStarterPage(dir), [], 'a page already there is kept');
-    writeFileSync(join(dir, 'view', 'style.css'), 'body{}');
+    writeFileSync(join(dir, 'view', 'own.css'), 'body{}');
     assert.notEqual(pageDigest(dir), before);
   } finally {
     rmSync(dir, { recursive: true, force: true });

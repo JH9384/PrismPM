@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hearth</title>
+  <!--
+    The messenger's page, built from the Prism design system: components named with data-slot and utilities with
+    Tailwind's names, bound to the theme's tokens (prism-code design lists them all; check refuses anything else).
+    Every rule is the model's (app/src/Contract.lex.tex). The build writes prism.css, prism-ui.js and prism.js beside
+    these files; the page asks the model with
+    const { invoke } = globalThis.prism;  const answer = await invoke(text);
+  -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="prism.css">
+  <script src="prism-ui.js"></script>
+  <script type="module" src="prism.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div data-slot="app" class="h-screen">
+    <div data-slot="split">
+      <aside data-slot="sidebar" aria-label="Conversations" id="sidebar" aria-busy="true">
+        <div data-slot="sidebar-header" class="gap-4">
+          <div data-slot="brand" class="px-2 pt-1">
+            <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="message-circle"></span></span>
+            <h1 data-slot="brand-name">Hearth</h1>
+          </div>
+          <label class="sr-only" for="search">Search conversations</label>
+          <div data-slot="input-group">
+            <input data-slot="input-group-control" id="search" type="search" placeholder="Search" autocomplete="off" disabled>
+            <div data-slot="input-group-addon"><span data-slot="icon" data-icon="search" aria-hidden="true"></span></div>
+          </div>
+        </div>
+
+        <div data-slot="sidebar-content" class="gap-1">
+          <p data-slot="eyebrow" class="px-3">Chats</p>
+          <ul data-slot="item-group" class="gap-1" id="conversations">
+            <li class="flex items-center gap-3 px-3 py-3" aria-hidden="true"><span data-slot="skeleton" class="size-10 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
+            <li class="flex items-center gap-3 px-3 py-3" aria-hidden="true"><span data-slot="skeleton" class="size-10 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
+            <li class="flex items-center gap-3 px-3 py-3" aria-hidden="true"><span data-slot="skeleton" class="size-10 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
+          </ul>
+          <p class="px-3 py-2 text-sm text-muted-foreground" id="no-match" hidden>No conversation matches.</p>
+          <p class="sr-only" id="loading">Loading conversations</p>
+        </div>
+
+        <div data-slot="sidebar-footer" class="hidden md:flex">
+          <p class="flex items-center gap-2 px-2 text-xs text-muted-foreground"><span data-slot="icon" data-icon="shield-check" aria-hidden="true"></span>Every rule and reply is the app's proved model.</p>
+        </div>
+      </aside>
+
+      <main class="flex flex-col min-h-0 min-w-0">
+        <div data-slot="toolbar" class="px-6" id="pane-header">
+          <div class="flex items-center gap-3 min-w-0">
+            <span data-slot="avatar" data-tone="tint" id="pane-avatar" aria-hidden="true"></span>
+            <div class="grid min-w-0">
+              <h2 class="font-display text-xl font-normal leading-tight truncate" id="pane-title">Conversation</h2>
+              <p class="text-xs text-muted-foreground truncate" id="pane-status">Loading</p>
+            </div>
+          </div>
+          <span data-slot="badge" data-variant="outline" data-tooltip="Every answer is computed by the app's model, whose rules Lean's kernel proved"><span data-slot="icon" data-icon="shield-check" aria-hidden="true"></span>Proved</span>
+        </div>
+
+        <div data-slot="scroll-area" data-stick="bottom" class="flex-1" tabindex="0" aria-label="Messages" id="messages">
+          <div class="flex flex-col w-full max-w-3xl mx-auto px-2 py-4">
+            <div data-slot="alert" data-variant="destructive" role="alert" class="m-4" id="error" hidden>
+              <p data-slot="alert-title">The model did not answer</p>
+              <p data-slot="alert-description" id="error-text"></p>
+            </div>
+            <div data-slot="empty" class="m-4" id="empty" hidden>
+              <div data-slot="empty-header">
+                <div data-slot="empty-icon" data-variant="icon"><span data-slot="icon" data-icon="message-circle" aria-hidden="true"></span></div>
+                <h3 data-slot="empty-title" class="font-display text-2xl font-normal" id="empty-title">No messages yet</h3>
+                <p data-slot="empty-description">Say hello. Every reply comes from the app's model, on this machine.</p>
+              </div>
+              <div data-slot="empty-content">
+                <button data-slot="button" type="button" id="empty-action">Write the first message</button>
+              </div>
+            </div>
+            <ol data-slot="thread" aria-live="polite" aria-label="Messages" id="thread"></ol>
+          </div>
+        </div>
+
+        <div class="w-full max-w-3xl mx-auto px-2">
+          <form data-slot="composer" id="composer" autocomplete="off">
+            <label class="sr-only" for="message">Message</label>
+            <textarea data-slot="textarea" data-autosize id="message" rows="1" placeholder="Write a message" disabled></textarea>
+            <button data-slot="button" data-size="icon" id="send" type="submit" aria-label="Send" disabled><span data-slot="icon" data-icon="send" aria-hidden="true"></span></button>
+          </form>
+          <p class="px-4 pb-4 text-center text-xs text-muted-foreground">Enter sends, Shift+Enter starts a line. Try /shrug.</p>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

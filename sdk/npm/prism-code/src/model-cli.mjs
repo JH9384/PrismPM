@@ -146,6 +146,11 @@ async function gate(project, session, { env, log, engine, write = false }) {
     Object.assign(summary, contract.summary);
     for (const d of contract.diagnostics) diagnostics.push(contractDiagnostic(d));
   }
+  // The design gate (design/gate.mjs, DK-54): an app's own page is held to the design system. Its refusals are
+  // reported with the model's, and fail the gate with exit 1, as a contract violation does.
+  const design = await designDiagnostics(project.dir);
+  summary.designViolations = design.length;
+  diagnostics.push(...design);
   const checked = await check(project.dir, session, { env, log });
   if (!checked.ok) return { code: EXIT.REFUSED, summary, diagnostics: [...diagnostics, ...stepDiagnostics(checked, new PrismCodeError('model.unchecked', ''), project.dir)] };
   const proved = await prove(project.dir, session, { env, log });
@@ -165,8 +170,16 @@ async function gate(project, session, { env, log, engine, write = false }) {
     summary.contractViolations += refused.diagnostics.length;
   }
   if (!proved.ok) return { code: EXIT.FAILED, summary, root, diagnostics: [...diagnostics, ...stepDiagnostics(proved, new PrismCodeError('proof.rejected', ''), project.dir)] };
-  if (summary.contractViolations > 0) return { code: EXIT.FAILED, summary, root, diagnostics };
+  if (summary.contractViolations > 0 || summary.designViolations > 0) return { code: EXIT.FAILED, summary, root, diagnostics };
   return { code: null, summary, root, diagnostics };
+}
+
+/** The design gate's refusals for the app under `dir`, as report diagnostics with paths from the working folder. */
+async function designDiagnostics(dir) {
+  if (!existsSync(join(dir, 'view', 'index.html'))) return [];
+  const { checkDesign } = await import('./design/gate.mjs');
+  const { projectFiles } = await import('./journey/lexlean-wasm.mjs');
+  return checkDesign(projectFiles(dir)).map((d) => diagnostic({ code: d.code, message: d.message, file: forward(relative(process.cwd(), join(dir, d.file)) || d.file), line: d.line, remediation: d.remediation }));
 }
 
 /** `check`: the model checks and every theorem is proved. Writes nothing in the project. */
@@ -251,7 +264,7 @@ export async function modelBuild(path, { project: explicit = null, out = null, s
   const built = await build(project.dir, session, { env, log, sources, root: project.root });
   if (built.ok) session.status.lastBuild = { source: sourceDigest(project.dir), result: { ok: true, address: built.address } };
   writeSession(project.dir, session);
-  const summary = { ...gated.summary, vectorsPassed: built.vectors?.passed ?? 0, vectorsTotal: built.vectors?.total ?? 0, ...(built.carries ? { carries: built.carries } : {}), ...(built.page ? { page: built.page } : {}) };
+  const summary = { ...gated.summary, vectorsPassed: built.vectors?.passed ?? 0, vectorsTotal: built.vectors?.total ?? 0, ...(built.carries ? { carries: built.carries } : {}), ...(built.page ? { page: built.page } : {}), ...(built.design ? { design: { components: built.design.components.length, sheet: built.design.sheet, runtime: built.design.runtime } } : {}) };
   if (!built.ok) return answer('build', started, EXIT.FAILED, summary, [...gated.diagnostics, ...stepDiagnostics(built, new PrismCodeError('build.failed', ''))]);
   const written = built.holo ?? built.app;
   let artifact = written;

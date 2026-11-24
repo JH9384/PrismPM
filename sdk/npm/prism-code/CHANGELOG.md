@@ -6,6 +6,25 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.2](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.1...prism-code-v0.11.2) (2026-11-24)
+
+
+### Features Added
+
+* **ide:** the app's preview is an editor tab to the side, as in VS Code ([31fc5a9](https://github.com/UOR-Foundation/prismpm/commit/31fc5a9a673abcd59acb45dd43cfc6f0de683d89))
+* **prism-code:** an app ships its own page from view/, and init starts every app with one ([2a21023](https://github.com/UOR-Foundation/prismpm/commit/2a2102301e37f560c0d230525640b73e019055ea))
+* **prism-code:** an app ships its own page from view/, and init starts every app with one ([6e59c4c](https://github.com/UOR-Foundation/prismpm/commit/6e59c4c17f8772625c6b92cd318cfcc789e288ed))
+
+
+### Bugs Fixed
+
+* **prism-code:** init writes the same starter page for every app ([1f03318](https://github.com/UOR-Foundation/prismpm/commit/1f033188e9a2d755ae0152dcd9df025fdb3012ae))
+
+
+### Other Changes
+
+* **prism-code:** a rebuild of the same guest and model reuses their comparison ([4aabb85](https://github.com/UOR-Foundation/prismpm/commit/4aabb8571f76b2a7bfdd7d5d0cdcc7d8fb95ef85))
+
 ## [0.11.1](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.0...prism-code-v0.11.1) (2026-11-23)
 
 

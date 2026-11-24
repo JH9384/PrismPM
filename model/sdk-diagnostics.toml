@@ -784,6 +784,26 @@ capability = "DK-39"
 statement = "The call needs host effects (#216, #217), which this version does not have; nothing changed and no traffic can flow."
 
 [[error]]
+code = "page.bounds"
+capability = "DK-52"
+statement = "An app's page under view/ holds more files or bytes than a HOLOVIEW bundle carries, less prism.js; nothing is built."
+
+[[error]]
+code = "page.entry"
+capability = "DK-52"
+statement = "An app's view/ holds files and no index.html, the page's entry; nothing is built."
+
+[[error]]
+code = "page.path"
+capability = "DK-52"
+statement = "A file of an app's page has a path that is not portable (a parent step, a backslash, a drive, a control character, or past 1024 bytes), or two differ only by case; nothing is built."
+
+[[error]]
+code = "page.reserved"
+capability = "DK-52"
+statement = "An app's page holds its own prism.js, the file build writes as the page's way to the model; nothing is built."
+
+[[error]]
 code = "policy_denied"
 class = "PolicyDeniedError"
 capability = "CT-12"
@@ -1092,7 +1112,7 @@ statement = "A holo carries its model's sources, and LexLean, reading them and n
 [[error]]
 code = "verify.stale"
 capability = "DK-41"
-statement = "What is built is the build of an earlier model: the sources changed since, so verify refuses it until it is built again."
+statement = "What is built is the build of an earlier model or page: the sources or the files under view/ changed since, so verify refuses it until it is built again."
 
 [[error]]
 code = "verify.unbuilt"

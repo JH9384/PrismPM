@@ -2,7 +2,7 @@
   "schema": "prism/skill-pins/1",
   "skills": {
     "prism": {
-      "markdown": "blake3:7b53ca2671d9fa1a0bdd4c4d41f117f4403bc97cddf5ab544f367419512d77b7"
+      "markdown": "blake3:6f302a22bd40011d0be89f9200cee63f81da364c8eacd137fca3e686380ddce3"
     }
   },
   "gate": "blake3:4f3b72c709fff269c850452f82a26ea8ddc13ebe7c25e5dfd164ee36d1020203"

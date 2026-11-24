@@ -35,6 +35,7 @@ Find the model root before editing: the project root, or the one subdirectory th
 - `prism.project`: the project's ID to a holospace, made once by `init`. No build reads it; never change it to pass a check.
 - `lexlean.toml` and `lexlean.lock`: the LexLean project and its locked digests.
 - `src/*.lex.tex`: the LexLean modules, the model and its proofs.
+- `view/`: the app's own page, entered at `view/index.html`: its whole interface, authored, not proved.
 - `language/`: the lexicons the modules are bound to, when the project has them.
 - `.prism/build/`: what `build` wrote. Never edit it.
 
@@ -50,7 +51,7 @@ Every Prism app starts with one command:
 npx prism-code@latest init <app-name>
 ```
 
-It writes the canonical template, `UOR-Foundation/template`, and this skill beside it, all inside the folder, fetching nothing. Every app starts from the same template, simple or complex; there is no other to choose. Its LexLean app is in `app/src/`, a working model to replace with the app the user describes. Its ledgers are in `model/`: `ids.toml` lists each capability by ID, with a level and the theorems that prove it. Its scenarios, one for each ID, are in `features/suites/`. Run again in a folder that holds a model, it leaves the model as it is. In an existing project, read `prism.toml`, `model/ids.toml` and the modules under `app/src/`, then establish where it stands:
+It writes the canonical template, `UOR-Foundation/template`, and this skill beside it, all inside the folder, fetching nothing. Every app starts from the same template, simple or complex; there is no other to choose. Its LexLean app is in `app/src/`, a working model to replace with the app the user describes. Its ledgers are in `model/`: `ids.toml` lists each capability by ID, with a level and the theorems that prove it. Its scenarios, one for each ID, are in `features/suites/`. Its page is in `app/view/`, a starter to replace with the interface the user describes. Run again in a folder that holds a model, it leaves the model as it is. In an existing project, read `prism.toml`, `model/ids.toml` and the modules under `app/src/`, then establish where it stands:
 
 ```bash
 npx prism-code check --json
@@ -74,7 +75,20 @@ Fix every finding before going on.
 4. State examples for every accepted path and every refusal. Each becomes an acceptance vector, and a registered refusal needs one answered with exactly its text.
 5. `npx prism-code build` regenerates `CONFORMANCE.md` from `model/ids.toml`; never edit it by hand.
 
-### 4. Check after every edit
+### 4. Build the page
+
+Every app is two halves: the model in `app/src/`, which decides, and the page in `app/view/`, which shows. Build the page as a complete, polished interface for what the user asked for, whatever kind of app it is: a game board, a dashboard, an editor, a form, a tool. Never leave the starter page in place.
+
+1. **Design the protocol first.** The model's request and answer lines are the page's only API: short, plain text the page writes and parses, such as `move QH KS` answered `ok <new state>`. An app that keeps state sends its state in the request and gets the next state in the answer, so the model decides every transition and the page only holds what it was given.
+2. **Ask, never decide.** `import { invoke } from './prism.js'`, then `await invoke(line)`. The build writes `prism.js`; never write one. Every rule, score, legality and limit is the model's: the page draws what the model answered.
+3. **Self-contained.** Plain HTML, CSS and JavaScript modules, entered at `index.html`. The page may load only its own files and reach only its app: put fonts, images and any library inside `view/`; a CDN or remote URL is blocked.
+4. **One look.** Build from the brand tokens at the top of the starter's `style.css`: its colours, type and radii, light and dark. Add the app's own tokens beside them; never invent a palette in their place.
+5. **Finished, not a demo.** A layout that works from phone to desktop, light and dark, keyboard use, visible loading, empty and error states, and motion that respects reduced motion.
+6. **See it work.** Before calling the app done, run it (`npx prism-code run`), open it in a browser, take every action the app offers, including the refusals, and look at it in light and dark and at a phone's width. Read the console: an error there is a bug. Fix what you find and look again.
+
+The page is authored, not proved: say so. "Proved" stays for the model's theorems, and "tested" for its acceptance vectors.
+
+### 5. Check after every edit
 
 ```bash
 npx prism-code check --json
@@ -84,7 +98,7 @@ npx prism-code check --json
 
 Exit codes: 0 passed; 1 a theorem is not proved or the contract is broken; 2 the manifest or the model does not check.
 
-### 5. Build, then verify
+### 6. Build, then verify
 
 ```bash
 npx prism-code build --json

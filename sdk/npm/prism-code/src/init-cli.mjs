@@ -21,13 +21,15 @@
  * Exit codes: 0 scaffolded, 2 refused (a file exists, a bad name), 64 usage.
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { PROJECT_FILE, projectFileText, projectIdOf } from './journey/project-id.mjs';
 import { nameFromDirectory, nextSteps } from './init.mjs';
 import { PrismCodeError } from './errors.mjs';
 import { parseManifest } from './manifest.mjs';
 import { sourceFiles } from './journey/project.mjs';
+import { PAGE_FOLDER } from './journey/app-view.mjs';
 import { APP_FOLDER, canonicalTemplate, writeTemplate } from './journey/template.mjs';
 
 /** Where the skill goes in a project: the folders agents read project skills from. */
@@ -88,6 +90,24 @@ export function ensureProjectId(directory) {
   return { id, made: true };
 }
 
+/**
+ * Write the starter page into the app's `view/` (app-view.mjs), unless the app has a page already. The page is the
+ * same bytes for every app: it ships in the holo, so a name taken from the folder would move the app's address.
+ * Returns the paths written, relative to the app folder.
+ */
+export function writeStarterPage(appDir) {
+  if (existsSync(join(appDir, PAGE_FOLDER))) return [];
+  const written = [];
+  mkdirSync(join(appDir, PAGE_FOLDER), { recursive: true });
+  for (const file of readdirSync(STARTER_PAGE).sort()) {
+    writeFileSync(join(appDir, PAGE_FOLDER, file), readFileSync(join(STARTER_PAGE, file), 'utf8').replaceAll('\r\n', '\n'));
+    written.push(`${PAGE_FOLDER}/${file}`);
+  }
+  return written;
+}
+
+const STARTER_PAGE = fileURLToPath(new URL('../templates/view/', import.meta.url));
+
 /** The app's prism.toml: named `name`, its model in the template's app, deny by default. Throws `manifest.invalid` for a name the manifest refuses. */
 export function templateManifest(name) {
   const text = [
@@ -98,7 +118,7 @@ export function templateManifest(name) {
     '',
     '[model]',
     `source = "${APP_FOLDER}/src"`,
-    `watch = ["${APP_FOLDER}/src/**/*.lex.tex", "${APP_FOLDER}/language/**/*.toml", "${APP_FOLDER}/lexlean.toml", "model/**/*.toml", "features/**/*.feature"]`,
+    `watch = ["${APP_FOLDER}/src/**/*.lex.tex", "${APP_FOLDER}/language/**/*.toml", "${APP_FOLDER}/lexlean.toml", "${APP_FOLDER}/view/**", "model/**/*.toml", "features/**/*.feature"]`,
     '',
     '# Deny by default: an empty set grants the holo nothing.',
     '[capabilities]',
@@ -158,12 +178,14 @@ export async function runInit(argv, { out = process.stdout, err = process.stderr
     return 2;
   }
   writeFileSync(join(directory, 'prism.toml'), manifest);
+  const page = writeStarterPage(join(directory, APP_FOLDER));
   const template = canonicalTemplate();
   out.write(`Creating ${name} in ${directory}\n`);
   out.write(`  prism.toml             application ${name} 0.1.0, no capabilities granted\n`);
   out.write(`  the canonical template ${made.written.length + made.kept.length} files of ${template.repository}, ${made.label}\n`);
   out.write(`  ${`${APP_FOLDER}/src/`.padEnd(22)} the model to edit: replace the template's contract checker with your app\n`);
   out.write(`  ${''.padEnd(22)} until then, build names the holo for the template's app: template-contract.holo\n`);
+  if (page.length > 0) out.write(`  ${`${APP_FOLDER}/view/`.padEnd(22)} the app's own page: replace it with the app's interface; it asks the model through prism.js\n`);
   identity();
   await skill();
   out.write(nextSteps(shown));

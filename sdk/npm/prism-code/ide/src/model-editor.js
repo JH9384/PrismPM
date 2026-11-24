@@ -90,6 +90,9 @@ const HOST = (() => {
   try { return window.holospaceHost ?? (window.parent !== window ? window.parent.holospaceHost : null) ?? null; } catch { return null; }
 })();
 state.host = HOST !== null;
+// Opened from an app's holospace, the page says only what the person acts on: the app, its code, the proof, and what
+// went wrong. Where the model came from and how the app is run are the holospace's to know, and are not said here.
+document.documentElement.classList.toggle('hosted', HOST !== null);
 
 // Offline, by content: the site's service worker, where the site was assembled with one (tools/build-offline-site.mjs).
 // It serves each published file only as the bytes its BLAKE3 label names, from this browser once it has them. This
@@ -503,7 +506,8 @@ function sayDraft(paths) {
   if (stored) {
     // In a workspace the files are saved by the workbench into the store; there is no draft apart from them.
     state.draft.kept = paths;
-    draftLine.hidden = false;
+    // In an app's holospace an unchanged model needs no line; a changed one is named, so the person knows what is theirs.
+    draftLine.hidden = HOST !== null && paths.length === 0 && state.workspace?.writable !== false;
     draftText.textContent = (state.workspace?.writable === false ? READ_ONLY : state.workspace?.writable === 'after a reload' ? RELOAD : '') + `${PLACE()}, kept in this browser's store. ` + (paths.length === 0 ? 'Its files are the model as fetched.' : `Changed from the model as fetched: ${paths.map((path) => path.replace(/^\//, '')).join(', ')}.`);
     document.getElementById('draftDiscard').hidden = true;
     return;
@@ -699,7 +703,11 @@ try {
   // No minimap: it is one more thing drawn on every keystroke, and the files here are short.
   await initUserConfiguration(JSON.stringify({ 'editor.semanticHighlighting.enabled': true, 'workbench.colorTheme': theme, 'editor.minimap.enabled': false,
     // The project's ID file is the holospace's, not the model's: kept in the workspace, not listed for editing.
-    'files.exclude': { [PROJECT_MARKER]: true } }));
+    // Opened from an app's holospace, the explorer lists the app: its own modules and its page. What every app carries
+    // from the canonical template (its foundation modules, its glossaries, the LexLean and Lean toolchain files) stays
+    // in the workspace, where the build reads it, and out of the list, as VS Code's files.exclude keeps a folder's
+    // plumbing out of sight. Search and the build still see every file.
+    'files.exclude': { [PROJECT_MARKER]: true, ...(HOST ? Object.fromEntries(['src/Foundation', 'language', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain', 'lexlean.lock', 'lexlean.toml'].map((path) => [path, true])) : {}) } }));
 
   await initialize({
     ...getExtensionsOverride({ enableWorkerExtensionHost: true }), ...getFilesOverride(), ...getConfigurationOverride(),
@@ -803,6 +811,7 @@ try {
     stopIntents = null;
     runView.hidden = true;
     runView.removeAttribute('srcdoc');
+    delete runBox.dataset.view;
     if (!opened) return null;
     const { viewFiles, viewDocument, serveIntents } = await holospaceModule();
     const view = viewFiles(opened.view);
@@ -810,6 +819,8 @@ try {
     runView.srcdoc = viewDocument(view);
     stopIntents = serveIntents(runView, async (request) => { const answers = await ask(request, 'page '); return answers[answers.length - 1]; });
     runView.hidden = false;
+    // With its own page shown, the preview is the app: the request box, its log and the verdict's words step aside.
+    runBox.dataset.view = 'shown';
     return { shown: true, entry: view.entry, files: Object.keys(view.files).length };
   }
   async function openRun(bytes) {
@@ -1087,9 +1098,12 @@ try {
     took.textContent = '';
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([built.holo.bytes], { type: 'application/octet-stream' })), download: name, textContent: `Save ${name}` });
     link.id = 'saveHolo';
-    took.append(`Built in this tab in ${reply.ms} ms, with nothing compiled: ${name}, ${built.holo.bytes.length} bytes, ${built.holo.label}. `
-      + (built.theorems ? `Proved: Lean's kernel accepted all ${built.theorems.length} of its theorems. ` : '')
-      + (built.vectors ? `Tested: ${built.vectors.passed} of ${built.vectors.total} examples give their recorded answer through it. ` : ''), link);
+    // In an app's holospace the line is short: built, proved, tested. Its address and size are the holospace's to say.
+    took.append(HOST
+      ? `Built in ${reply.ms} ms` + (built.theorems ? ` · ${built.theorems.length} of ${built.theorems.length} theorems proved` : '') + (built.vectors ? ` · ${built.vectors.passed} of ${built.vectors.total} examples pass` : '') + '. '
+      : `Built in this tab in ${reply.ms} ms, with nothing compiled: ${name}, ${built.holo.bytes.length} bytes, ${built.holo.label}. `
+        + (built.theorems ? `Proved: Lean's kernel accepted all ${built.theorems.length} of its theorems. ` : '')
+        + (built.vectors ? `Tested: ${built.vectors.passed} of ${built.vectors.total} examples give their recorded answer through it. ` : ''), link);
     // Under a host, the running app is the holospace's to replace. It judges the bytes itself and says what it
     // did, or why it did nothing; this page's own account of the build is not what decides.
     // A live build does not wait for that answer: the next edit is built while the holospace is still judging this

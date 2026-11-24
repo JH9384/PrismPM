@@ -53,6 +53,13 @@
   #publish #pushForm { border-bottom: 0; }
   #notes > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; padding-block: .2rem; }
   #notes > .open { white-space: normal; overflow-wrap: anywhere; }
+  /* With the app's own page shown, the preview is the app, edge to edge, as VS Code's preview is: no request box, no
+     log, no words about how it runs. Without a page, or when it could not run, they stay, since they are then the app. */
+  #run[data-view="shown"] { padding: 0; border-bottom: 0; }
+  #run[data-view="shown"] > #runVerdict, #run[data-view="shown"] > #runForm, #run[data-view="shown"] > #runLog { display: none; }
+  .prism-preview #run[data-view="shown"] #runView { margin: 0; border: 0; border-radius: 0; }
+  /* Opened from an app's holospace: no starter link, no account of where the model came from, no publishing panel. */
+  html.hosted #starters > a, html.hosted #match, html.hosted #publish { display: none; }
 </style>
 </head>
 <body>

@@ -8,7 +8,6 @@ To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.m
 
 ## [0.11.3](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.2...prism-code-v0.11.3) (2026-11-24)
 
-
 ### Features Added
 
 * **ide:** an app opened in its holospace opens its model from its own holo ([ba529ee](https://github.com/UOR-Foundation/prismpm/commit/ba529ee664b08ad9fcaaaba70687d9729c713972))
@@ -27,6 +26,9 @@ To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.m
 * **prism-code:** the catalogue's components are shadcn/ui's own, compiled from its source ([0e2e8bc](https://github.com/UOR-Foundation/prismpm/commit/0e2e8bc8451bc55d2cd854dad542f3393f144dc4))
 * **prism-code:** the design system gains the craft measured in Lovable's output ([e0a40a2](https://github.com/UOR-Foundation/prismpm/commit/e0a40a2e5cd43a7bcdb8cfd9413b44b45f224883))
 
+### Breaking Changes
+
+None.
 
 ### Bugs Fixed
 
@@ -34,7 +36,6 @@ To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.m
 * **docs:** the skill and the CLI page say "the default brand" ([066b6a6](https://github.com/UOR-Foundation/prismpm/commit/066b6a6278a93fad78fd7c842a654d48a0f1d951))
 * **prism-code:** tables collapse their borders as shadcn's table expects; chart money in full below ten thousand ([9ca4efb](https://github.com/UOR-Foundation/prismpm/commit/9ca4efbd6117fde9a7a344350bb41da9deb80b12))
 * **prism-code:** the starter page says why the template's model answers invalid request ([5cc802a](https://github.com/UOR-Foundation/prismpm/commit/5cc802a1c39c7fd03319f62595287c78684c11c5))
-
 
 ### Other Changes
 

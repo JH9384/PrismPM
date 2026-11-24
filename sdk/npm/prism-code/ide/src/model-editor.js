@@ -90,6 +90,9 @@ const HOST = (() => {
   try { return window.holospaceHost ?? (window.parent !== window ? window.parent.holospaceHost : null) ?? null; } catch { return null; }
 })();
 state.host = HOST !== null;
+// Opened from an app's holospace, the page says only what the person acts on: the app, its code, the proof, and what
+// went wrong. Where the model came from and how the app is run are the holospace's to know, and are not said here.
+document.documentElement.classList.toggle('hosted', HOST !== null);
 
 // Offline, by content: the site's service worker, where the site was assembled with one (tools/build-offline-site.mjs).
 // It serves each published file only as the bytes its BLAKE3 label names, from this browser once it has them. This
@@ -240,6 +243,50 @@ async function heldModel() {
     return { listing: { entry: kept.entry, files: there.slice().sort() }, files: held };
   } catch { return null; }
 }
+/**
+ * The model the app's own holo carries, `{ listing, files }`, or null when it carries none. A holo v6 holds the files
+ * that decide its model, its sources object (ADR-018), so under a host every app opens to be audited and edited from
+ * the bytes the host verified and handed over, `app.holo`, whether or not a model is published beside it. The file
+ * opened first is the one lexlean.toml names, else the module that states the application, else the first module,
+ * as prism-code's own listing chooses it (src/journey/model-files.mjs).
+ */
+async function holoModel() {
+  // The host's bytes are an array of its page, not of this frame, so `instanceof Uint8Array` is false here: they are
+  // taken as any view of bytes and copied into this frame before they are read.
+  const given = HOST?.app?.holo;
+  if (!ArrayBuffer.isView(given)) return null;
+  const holo = new Uint8Array(given.buffer.slice(given.byteOffset, given.byteOffset + given.byteLength));
+  try {
+    const { parseArchive, readSources } = await import(/* @vite-ignore */ EDIT + 'prism-code/archive.mjs');
+    const sections = parseArchive(holo).sections ?? [];
+    const sources = sections.find((section) => section.kind === 'sources')?.body ?? null;
+    if (!sources) return null;
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const held = {};
+    const paths = [];
+    for (const file of readSources(sources)) { held['/' + file.path] = decoder.decode(file.bytes); paths.push(file.path); }
+    // The app's own page, when it has one (DK-52): its View holds prism.js, which the build writes beside an authored
+    // page and never beside the text page a model's view generates. Its files come back as view/, without prism.js,
+    // which the build writes again, so the page is edited here and the in-tab build carries it as prism-code build
+    // does. A file that is not text (an image) is left out: the editor holds text.
+    const view = sections.find((section) => section.kind === 'view')?.body ?? null;
+    if (view) {
+      const { decodeHoloview } = await import(/* @vite-ignore */ EDIT + 'prism-code/view.mjs');
+      const page = decodeHoloview(view).files;
+      if (page.has('prism.js')) {
+        for (const [name, value] of page) {
+          if (name === 'prism.js') continue;
+          try { held['/view/' + name] = decoder.decode(value?.content ?? value); paths.push('view/' + name); } catch { state.pageSkipped = [...(state.pageSkipped ?? []), name]; }
+        }
+      }
+    }
+    const named = /entrypoints\s*=\s*\[\s*"([^"]+)"/.exec(held['/lexlean.toml'] ?? '')?.[1];
+    const modules = paths.filter((path) => path.endsWith('.lex.tex')).sort();
+    const entry = named && paths.includes(named) ? named : (modules.find((path) => /name:\s*application/.test(held['/' + path])) ?? modules[0]);
+    if (!entry) return null;
+    return { listing: { entry, files: paths.slice().sort() }, files: held };
+  } catch { return null; }
+}
 // ?model=blake3:<label>&registry=<address>&namespace=<name> opens a model by its content: the archive "Download
 // model" makes, fetched from a kappa-registry under its BLAKE3 label and taken only if its bytes are that label.
 const wanted = LINK;
@@ -283,13 +330,20 @@ if (BY_LABEL) {
   }
 } else try {
   pin = await json(EDIT + 'pin.json');
-  // Under a host the model is opened from the app's holospace when it is already there, with nothing fetched: the
-  // app's own site is asked only on the first visit, when the holospace is empty. So a second visit needs no network.
+  // Under a host the model is opened from the app's holospace when it is already there, with nothing fetched. On the
+  // first visit it is the model the app's holo carries, so nothing is fetched then either; the app's own site is asked
+  // only for a holo that carries no sources. So every visit to a holo v6 app needs no network.
   const held = HOST ? await heldModel() : null;
+  const carried = HOST && !held ? await holoModel() : null;
   if (held) {
     listing = held.listing;
     Object.assign(files, held.files);
     state.source = { kind: 'holospace', files: listing.files.length };
+  } else if (carried) {
+    listing = carried.listing;
+    Object.assign(files, carried.files);
+    state.source = { kind: 'holo', files: listing.files.length };
+    await rememberListing(listing);
   } else {
     listing = await json(PROJECT ? PROJECT + 'project.json' : EDIT + 'project.json');
     await Promise.all(listing.files.map(async (path) => {
@@ -452,7 +506,8 @@ function sayDraft(paths) {
   if (stored) {
     // In a workspace the files are saved by the workbench into the store; there is no draft apart from them.
     state.draft.kept = paths;
-    draftLine.hidden = false;
+    // In an app's holospace an unchanged model needs no line; a changed one is named, so the person knows what is theirs.
+    draftLine.hidden = HOST !== null && paths.length === 0 && state.workspace?.writable !== false;
     draftText.textContent = (state.workspace?.writable === false ? READ_ONLY : state.workspace?.writable === 'after a reload' ? RELOAD : '') + `${PLACE()}, kept in this browser's store. ` + (paths.length === 0 ? 'Its files are the model as fetched.' : `Changed from the model as fetched: ${paths.map((path) => path.replace(/^\//, '')).join(', ')}.`);
     document.getElementById('draftDiscard').hidden = true;
     return;
@@ -648,7 +703,11 @@ try {
   // No minimap: it is one more thing drawn on every keystroke, and the files here are short.
   await initUserConfiguration(JSON.stringify({ 'editor.semanticHighlighting.enabled': true, 'workbench.colorTheme': theme, 'editor.minimap.enabled': false,
     // The project's ID file is the holospace's, not the model's: kept in the workspace, not listed for editing.
-    'files.exclude': { [PROJECT_MARKER]: true } }));
+    // Opened from an app's holospace, the explorer lists the app: its own modules and its page. What every app carries
+    // from the canonical template (its foundation modules, its glossaries, the LexLean and Lean toolchain files) stays
+    // in the workspace, where the build reads it, and out of the list, as VS Code's files.exclude keeps a folder's
+    // plumbing out of sight. Search and the build still see every file.
+    'files.exclude': { [PROJECT_MARKER]: true, ...(HOST ? Object.fromEntries(['src/Foundation', 'language', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain', 'lexlean.lock', 'lexlean.toml'].map((path) => [path, true])) : {}) } }));
 
   await initialize({
     ...getExtensionsOverride({ enableWorkerExtensionHost: true }), ...getFilesOverride(), ...getConfigurationOverride(),
@@ -752,6 +811,7 @@ try {
     stopIntents = null;
     runView.hidden = true;
     runView.removeAttribute('srcdoc');
+    delete runBox.dataset.view;
     if (!opened) return null;
     const { viewFiles, viewDocument, serveIntents } = await holospaceModule();
     const view = viewFiles(opened.view);
@@ -759,6 +819,8 @@ try {
     runView.srcdoc = viewDocument(view);
     stopIntents = serveIntents(runView, async (request) => { const answers = await ask(request, 'page '); return answers[answers.length - 1]; });
     runView.hidden = false;
+    // With its own page shown, the preview is the app: the request box, its log and the verdict's words step aside.
+    runBox.dataset.view = 'shown';
     return { shown: true, entry: view.entry, files: Object.keys(view.files).length };
   }
   async function openRun(bytes) {
@@ -1036,9 +1098,12 @@ try {
     took.textContent = '';
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([built.holo.bytes], { type: 'application/octet-stream' })), download: name, textContent: `Save ${name}` });
     link.id = 'saveHolo';
-    took.append(`Built in this tab in ${reply.ms} ms, with nothing compiled: ${name}, ${built.holo.bytes.length} bytes, ${built.holo.label}. `
-      + (built.theorems ? `Proved: Lean's kernel accepted all ${built.theorems.length} of its theorems. ` : '')
-      + (built.vectors ? `Tested: ${built.vectors.passed} of ${built.vectors.total} examples give their recorded answer through it. ` : ''), link);
+    // In an app's holospace the line is short: built, proved, tested. Its address and size are the holospace's to say.
+    took.append(HOST
+      ? `Built in ${reply.ms} ms` + (built.theorems ? ` · ${built.theorems.length} of ${built.theorems.length} theorems proved` : '') + (built.vectors ? ` · ${built.vectors.passed} of ${built.vectors.total} examples pass` : '') + '. '
+      : `Built in this tab in ${reply.ms} ms, with nothing compiled: ${name}, ${built.holo.bytes.length} bytes, ${built.holo.label}. `
+        + (built.theorems ? `Proved: Lean's kernel accepted all ${built.theorems.length} of its theorems. ` : '')
+        + (built.vectors ? `Tested: ${built.vectors.passed} of ${built.vectors.total} examples give their recorded answer through it. ` : ''), link);
     // Under a host, the running app is the holospace's to replace. It judges the bytes itself and says what it
     // did, or why it did nothing; this page's own account of the build is not what decides.
     // A live build does not wait for that answer: the next edit is built while the holospace is still judging this

@@ -198,7 +198,7 @@ test('fromFile reads a capability file by path', async () => {
 const P0_POLICY = join(mkdtempSync(join(tmpdir(), 'prism-code-p0-')), 'p0.json');
 writeFileSync(P0_POLICY, JSON.stringify({ minimum: 'P0' }));
 
-/** Start `prism-code run`, collect its first two lines, then stop it. */
+/** Start `prism-code run`, collect its first three lines (the holospace link, the page, the grant), then stop it. */
 function runServer(args) {
   return new Promise((resolve, reject) => {
     // run gates on check (#282) and every holo is P0 today; this test is about the grant, so it runs under a P0 policy.
@@ -207,7 +207,7 @@ function runServer(args) {
     let err = '';
     child.stdout.on('data', (chunk) => {
       out += chunk;
-      if (out.split('\n').length > 2) child.kill();
+      if (out.split('\n').length > 3) child.kill();
     });
     child.stderr.on('data', (chunk) => (err += chunk));
     child.on('error', reject);
@@ -217,7 +217,7 @@ function runServer(args) {
 
 test('prism-code run says what it grants; a bad file or a denied import exits 2', async () => {
   const none = await runServer([fixture]);
-  assert.match(none.out, /^Calculator \(holo\) at http:\/\/127\.0\.0\.1:\d+\/\ncapabilities: none granted\n/);
+  assert.match(none.out, /^open: http:\/\/127\.0\.0\.1:\d+\/holospace\/space\.html#app=blake3:[0-9a-f]{64}&holo=%2F_hologram%2Fapp\.holo\nCalculator \(holo\) at http:\/\/127\.0\.0\.1:\d+\/\ncapabilities: none granted\n/);
   const dir = mkdtempSync(join(tmpdir(), 'prism-code-run-'));
   const caps = join(dir, 'caps.json');
   writeFileSync(caps, JSON.stringify(file({ default: {}, online: { 'allow-outbound-hosts': ['https://api.example.com'] } })));

@@ -809,7 +809,17 @@ async function commandRun(positional, options) {
   const app = options.record ? recordingApplication(opened, options.record) : opened;
   const port = options.port === undefined ? 0 : Number(options.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) return usage('--port must be 0..65535');
-  const { url, close } = await serve(app, { port, host: options.host ?? '127.0.0.1' });
+  // The app opens in its own holospace, framed, with its IDE, from this server alone: the holospace page is served
+  // beside the holo, so the browser reads both from one origin and asks nothing about reaching this machine. Its files
+  // come from where it is published and are kept under PRISM_HOME, so a run with no network opens from what was kept.
+  // The page takes the holo only if it is the label the link names. The app's page alone stays at the server's root.
+  const holo = new Uint8Array(await readFile(positional[0]));
+  const { kappa } = await import('../src/blake3.mjs');
+  const { HOLOSPACE_PAGE } = await import('../src/holospace-link.mjs');
+  const { prismHome } = await import('../src/home.mjs');
+  const shell = { base: new URL('./', HOLOSPACE_PAGE).href, dir: join(prismHome(), 'cache', 'holospace-shell') };
+  const { url, holospaceUrl, close } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell });
+  if (holospaceUrl) process.stdout.write(`open: ${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}\n`);
   process.stdout.write(`${app.name ?? 'application'} (${app.kind}) at ${url}\n`);
   process.stdout.write(app.capabilities.set === null ? 'capabilities: none granted\n' : `capabilities: set ${app.capabilities.set} of ${options.capabilities}\n`);
   if (app.world?.contract) process.stdout.write(`world: ${app.world.contract} within the grant, ${app.world.pure ? 'pure' : `impure (${app.world.effects.join(', ')})`}\n`);

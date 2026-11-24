@@ -53,7 +53,7 @@ test('an unchecked holo is refused: the default policy needs P2, every holo toda
 test('a holo that passes its policy runs, and says so', async () => {
   const r = await start([holo, '--policy', policy({ minimum: 'P0' })]);
   assert.equal(r.code, 'served', r.err);
-  assert.match(r.out, /^Calculator \(holo\) at http:\/\/127\.0\.0\.1:\d+\/\ncapabilities: none granted\nworld: hologram:guest\/core-wasm@1 within the grant, pure\ncheck: passed, P0, policy .*policy-[a-z0-9]+\.json\n$/);
+  assert.match(r.out, /^open: http:\/\/127\.0\.0\.1:\d+\/holospace\/space\.html#app=blake3:[0-9a-f]{64}&holo=%2F_hologram%2Fapp\.holo\nCalculator \(holo\) at http:\/\/127\.0\.0\.1:\d+\/\ncapabilities: none granted\nworld: hologram:guest\/core-wasm@1 within the grant, pure\ncheck: passed, P0, policy .*policy-[a-z0-9]+\.json\n$/);
   assert.equal(r.err, '');
 });
 

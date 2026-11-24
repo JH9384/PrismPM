@@ -64,6 +64,7 @@ const $ = (id) => document.getElementById(id);
 const euros = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 const money = (cents) => euros.format(cents / 100);
 const NAMES = { food: 'Food', home: 'Home', travel: 'Travel', fun: 'Fun' };
+const ICONS = { food: 'utensils', home: 'house', travel: 'plane', fun: 'sparkles' };
 const KEY = 'prism-budget-state';
 
 // Which control a refusal belongs to: the model's registered refusal sentences, matched exactly.
@@ -101,8 +102,9 @@ function draw(summary) {
   $('stat-left').textContent = money(over ? f.over : f.left);
   $('stat-left-label').textContent = over ? 'Over by' : 'Left';
   $('stat-left-note').textContent = over ? 'More than the budget allows' : 'Until the budget is spent';
-  $('stat-left-box').dataset.tone = over ? 'destructive' : 'default';
+  $('stat-left').classList.toggle('text-destructive', over);
   $('over-badge').hidden = !over;
+  $('within-badge').hidden = over;
   const used = $('used');
   used.max = Math.max(f.budget, 1);
   used.value = Math.min(f.spent, f.budget);
@@ -126,16 +128,18 @@ function draw(summary) {
       onclick: () => { pending = i + 1; $('remove-text').textContent = `${label}, ${money(Number(cents))} in ${NAMES[category].toLowerCase()}. The totals change at once.`; },
     });
     remove.append(h('span', { slot: 'icon', 'data-icon': 'trash-2', 'aria-hidden': 'true' }));
-    // Utilities go on with classList and a literal name, where the build finds them and compiles them into prism.css.
-    const what = h('td', null, description || 'No description');
-    if (description) what.classList.add('font-medium'); else what.classList.add('text-muted-foreground');
-    const amount = h('td', { 'data-align': 'end' }, money(Number(cents)));
-    amount.classList.add('tabular-nums');
-    return h('tr', null, what, h('td', null, h('span', { slot: 'badge', variant: 'secondary' }, NAMES[category])), amount, h('td', { 'data-align': 'end' }, remove));
+    // One shadcn item per expense: the category's icon, what it was and its category, then the amount and Remove.
+    return h('div', { slot: 'item', role: 'listitem', 'data-size': 'sm' },
+      h('div', { slot: 'item-media', 'data-variant': 'icon' }, h('span', { slot: 'icon', 'data-icon': ICONS[category], 'aria-hidden': 'true' })),
+      h('div', { slot: 'item-content' },
+        h('div', { slot: 'item-title', class: description ? '' : 'text-muted-foreground' }, description || 'No description'),
+        h('p', { slot: 'item-description' }, NAMES[category])),
+      h('div', { slot: 'item-actions' }, h('span', { class: 'font-medium tabular-nums' }, money(Number(cents))), remove));
   });
   $('rows').replaceChildren(...rows);
-  $('table-box').hidden = rows.length === 0;
+  $('rows').hidden = rows.length === 0;
   $('list-empty').hidden = rows.length !== 0;
+  $('count-badge').textContent = rows.length === 1 ? '1 expense' : `${rows.length} expenses`;
   $('list-description').textContent = rows.length === 0 ? 'This month, oldest first' : `${rows.length} this month, oldest first`;
   $('main').removeAttribute('aria-busy');
 }
@@ -278,15 +282,16 @@ $('budget-form').addEventListener('submit', async (event) => {
     </header>
 
     <main id="main" class="flex-1 w-full max-w-6xl mx-auto px-4 pb-12 sm:px-8 flex flex-col gap-6" aria-busy="true">
-      <header data-slot="page-header">
-        <p data-slot="eyebrow" id="month">This month</p>
-        <h1>Where the money goes</h1>
-        <p>Your budget and what you spend, in four categories. Every figure comes from a proved model.</p>
-        <div class="flex flex-wrap items-center gap-3 pt-2">
+      <div class="flex flex-wrap items-end justify-between gap-x-6">
+        <header data-slot="page-header">
+          <p data-slot="eyebrow" id="month">This month</p>
+          <h1>Where the money goes</h1>
+          <p>Your budget and what you spend, in four categories. Every figure comes from a proved model.</p>
+        </header>
+        <div class="flex items-center gap-3 pb-6">
           <button data-slot="button" data-variant="outline" type="button" id="open-budget" data-open="budget-dialog"><span data-slot="icon" data-icon="pencil" aria-hidden="true"></span>Set budget</button>
-          <span data-slot="badge" data-variant="destructive" id="over-badge" class="gap-1" hidden><span data-slot="icon" data-icon="triangle-alert" aria-hidden="true"></span>Over budget</span>
         </div>
-      </header>
+      </div>
 
       <div data-slot="alert" data-variant="destructive" role="alert" id="failure" hidden>
         <p data-slot="alert-title">The model could not answer</p>
@@ -294,20 +299,29 @@ $('budget-form').addEventListener('submit', async (event) => {
       </div>
 
       <section class="grid gap-4 sm:grid-cols-3" aria-label="This month">
-        <div data-slot="stat">
-          <p data-slot="stat-label" class="flex items-center gap-2 text-xs uppercase tracking-wide"><span data-slot="icon" data-icon="wallet" aria-hidden="true"></span>Budget</p>
-          <p data-slot="stat-value" id="stat-budget"><span data-slot="skeleton" class="block h-8 w-32" aria-hidden="true"></span></p>
-          <p class="text-xs text-muted-foreground">For this month</p>
+        <div data-slot="card">
+          <div data-slot="card-header">
+            <p data-slot="card-description" class="flex items-center gap-2"><span data-slot="icon" data-icon="wallet" aria-hidden="true"></span>Budget</p>
+            <div data-slot="card-title" id="stat-budget" class="text-3xl font-semibold tabular-nums"><span data-slot="skeleton" class="block h-8 w-32" aria-hidden="true"></span></div>
+            <div data-slot="card-action"><span data-slot="badge" data-variant="outline">Monthly</span></div>
+          </div>
+          <div data-slot="card-footer" class="flex-col items-start gap-2 text-sm"><span class="font-medium">For this month</span><span class="text-muted-foreground">Change it with Set budget.</span></div>
         </div>
-        <div data-slot="stat">
-          <p data-slot="stat-label" class="flex items-center gap-2 text-xs uppercase tracking-wide"><span data-slot="icon" data-icon="receipt" aria-hidden="true"></span>Spent</p>
-          <p data-slot="stat-value" id="stat-spent"><span data-slot="skeleton" class="block h-8 w-32" aria-hidden="true"></span></p>
-          <progress data-slot="progress" id="used" value="0" max="1" aria-label="Share of the budget spent"></progress>
+        <div data-slot="card">
+          <div data-slot="card-header">
+            <p data-slot="card-description" class="flex items-center gap-2"><span data-slot="icon" data-icon="receipt" aria-hidden="true"></span>Spent</p>
+            <div data-slot="card-title" id="stat-spent" class="text-3xl font-semibold tabular-nums"><span data-slot="skeleton" class="block h-8 w-32" aria-hidden="true"></span></div>
+            <div data-slot="card-action"><span data-slot="badge" data-variant="outline" id="count-badge">0 expenses</span></div>
+          </div>
+          <div data-slot="card-footer" class="flex-col items-start gap-2 text-sm"><progress data-slot="progress" id="used" class="w-full" value="0" max="1" aria-label="Share of the budget spent"></progress><span class="text-muted-foreground">Of the budget, so far</span></div>
         </div>
-        <div data-slot="stat" id="stat-left-box">
-          <p data-slot="stat-label" class="flex items-center gap-2 text-xs uppercase tracking-wide"><span data-slot="icon" data-icon="piggy-bank" aria-hidden="true"></span><span id="stat-left-label">Left</span></p>
-          <p data-slot="stat-value" id="stat-left"><span data-slot="skeleton" class="block h-8 w-32" aria-hidden="true"></span></p>
-          <p class="text-xs text-muted-foreground" id="stat-left-note">Until the budget is spent</p>
+        <div data-slot="card">
+          <div data-slot="card-header">
+            <p data-slot="card-description" class="flex items-center gap-2"><span data-slot="icon" data-icon="piggy-bank" aria-hidden="true"></span><span id="stat-left-label">Left</span></p>
+            <div data-slot="card-title" id="stat-left" class="text-3xl font-semibold tabular-nums"><span data-slot="skeleton" class="block h-8 w-32" aria-hidden="true"></span></div>
+            <div data-slot="card-action"><span data-slot="badge" data-variant="success" id="within-badge">Within budget</span><span data-slot="badge" data-variant="destructive" id="over-badge" hidden><span data-slot="icon" data-icon="triangle-alert" aria-hidden="true"></span>Over budget</span></div>
+          </div>
+          <div data-slot="card-footer" class="flex-col items-start gap-2 text-sm"><span class="font-medium" id="stat-left-note">Until the budget is spent</span><span class="text-muted-foreground">Decided by the model, never the page.</span></div>
         </div>
       </section>
 
@@ -317,16 +331,19 @@ $('budget-form').addEventListener('submit', async (event) => {
             <h2 data-slot="card-title" id="add-title">Add an expense</h2>
             <p data-slot="card-description">The model checks it and keeps the totals.</p>
           </div>
-          <div data-slot="card-content" class="grid gap-5">
+          <div data-slot="card-content">
+            <div data-slot="field-group">
             <div data-slot="field" id="amount-field">
-              <label data-slot="label" for="amount">Amount</label>
-              <input data-slot="input" id="amount" inputmode="decimal" placeholder="12.50" aria-describedby="amount-hint">
-              <p data-slot="field-description" id="amount-hint">In euros.</p>
+              <label data-slot="field-label" for="amount">Amount</label>
+              <div data-slot="input-group">
+                <div data-slot="input-group-addon"><span aria-hidden="true">&euro;</span></div>
+                <input data-slot="input-group-control" id="amount" class="md:text-sm" inputmode="decimal" placeholder="12.50">
+              </div>
               <p data-slot="field-error" id="amount-error" hidden></p>
             </div>
             <div data-slot="field" id="category-field">
               <fieldset data-slot="choice-group" id="category" class="grid grid-cols-2 gap-3">
-                <legend data-slot="label">Category</legend>
+                <legend data-slot="field-legend">Category</legend>
                 <label data-slot="choice"><input type="radio" name="category" value="food" checked><span data-slot="icon" data-icon="utensils" data-size="md" class="text-muted-foreground" aria-hidden="true"></span><span class="font-medium">Food</span><span class="text-xs text-muted-foreground">Groceries, meals</span></label>
                 <label data-slot="choice"><input type="radio" name="category" value="home"><span data-slot="icon" data-icon="house" data-size="md" class="text-muted-foreground" aria-hidden="true"></span><span class="font-medium">Home</span><span class="text-xs text-muted-foreground">Rent, bills</span></label>
                 <label data-slot="choice"><input type="radio" name="category" value="travel"><span data-slot="icon" data-icon="plane" data-size="md" class="text-muted-foreground" aria-hidden="true"></span><span class="font-medium">Travel</span><span class="text-xs text-muted-foreground">Trips, transport</span></label>
@@ -335,12 +352,13 @@ $('budget-form').addEventListener('submit', async (event) => {
               <p data-slot="field-error" id="category-error" hidden></p>
             </div>
             <div data-slot="field" id="description-field">
-              <label data-slot="label" for="description">Description</label>
-              <input data-slot="input" id="description" placeholder="Groceries" aria-describedby="description-hint">
+              <label data-slot="field-label" for="description">Description</label>
+              <input data-slot="input" id="description" class="md:text-sm" placeholder="Groceries" aria-describedby="description-hint">
               <p data-slot="field-description" id="description-hint">Optional.</p>
               <p data-slot="field-error" id="description-error" hidden></p>
             </div>
-            <div data-slot="alert" data-variant="destructive" id="add-alert" hidden>
+            </div>
+            <div data-slot="alert" data-variant="destructive" id="add-alert" class="mt-4" hidden>
               <p data-slot="alert-title">Not added</p>
               <p data-slot="alert-description" id="add-alert-text"></p>
             </div>
@@ -372,20 +390,7 @@ $('budget-form').addEventListener('submit', async (event) => {
           <p data-slot="card-description" id="list-description">This month, oldest first</p>
         </div>
         <div data-slot="card-content">
-          <div class="overflow-x-auto" id="table-box" hidden>
-            <table data-slot="table">
-              <caption class="sr-only">Expenses this month</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Description</th>
-                  <th scope="col">Category</th>
-                  <th scope="col" data-align="end">Amount</th>
-                  <th scope="col" data-align="end"><span class="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody id="rows"></tbody>
-            </table>
-          </div>
+          <div data-slot="item-group" id="rows" role="list" aria-label="Expenses this month" hidden></div>
           <div data-slot="empty" id="list-empty">
             <span data-slot="icon" data-icon="receipt" data-size="xl" class="text-muted-foreground" aria-hidden="true"></span>
             <h3>No expenses yet</h3>
@@ -419,8 +424,8 @@ $('budget-form').addEventListener('submit', async (event) => {
         <p data-slot="dialog-description">What you plan to spend this month.</p>
       </div>
       <div data-slot="field" id="budget-field">
-        <label data-slot="label" for="budget">Budget</label>
-        <input data-slot="input" id="budget" inputmode="decimal" placeholder="2000" aria-describedby="budget-hint">
+        <label data-slot="field-label" for="budget">Budget</label>
+        <input data-slot="input" id="budget" class="md:text-sm" inputmode="decimal" placeholder="2000" aria-describedby="budget-hint">
         <p data-slot="field-description" id="budget-hint">In euros.</p>
         <p data-slot="field-error" id="budget-error" hidden></p>
       </div>

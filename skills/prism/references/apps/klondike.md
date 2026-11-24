@@ -209,7 +209,7 @@ async function move(from, to, count) {
   say(`Moved the ${nameOf(moving)}${count > 1 ? ` and ${count - 1} more` : ''} to ${pileName(landed)}.`);
   if (hadFocus) { const card = cardsIn(pileEl(landed)).find((c) => c.dataset.letter === moving); (card || pileEl(landed)).focus(); }
   if (word === 'won') {
-    $('won-text').textContent = `Every card is home, in ${read(table).moves} moves.`;
+    $('won-text').textContent = `In ${read(table).moves} moves, deal ${seed}.`;
     $('won').showModal();
   }
 }
@@ -341,12 +341,12 @@ deal(named ? Number(named[1]) : newSeed());
         <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="spade"></span></span>
         <h1 data-slot="brand-name">Klondike</h1>
       </div>
-      <div class="flex items-center gap-2">
-        <button data-slot="button" data-variant="ghost" data-size="sm" id="undo" type="button" aria-keyshortcuts="U" data-tooltip="Undo the last move (U)" disabled>
+      <div data-slot="button-group" role="group" aria-label="Game">
+        <button data-slot="button" data-variant="outline" data-size="sm" id="undo" type="button" aria-keyshortcuts="U" data-tooltip="Undo the last move (U)" disabled>
           <span data-slot="icon" data-icon="undo-2" aria-hidden="true"></span>
           Undo
         </button>
-        <button data-slot="button" data-size="sm" id="new" type="button" aria-keyshortcuts="N" data-tooltip="Deal a new game (N)">
+        <button data-slot="button" data-variant="outline" data-size="sm" id="new" type="button" aria-keyshortcuts="N" data-tooltip="Deal a new game (N)">
           <span data-slot="icon" data-icon="sparkles" aria-hidden="true"></span>
           New game
         </button>
@@ -401,17 +401,23 @@ deal(named ? Number(named[1]) : newSeed());
       <p class="text-sm text-muted-foreground min-h-5" id="status" role="status" aria-live="polite">Dealing…</p>
       <p class="hidden md:block text-xs text-muted-foreground leading-relaxed">
         Drag a card, or click it and then where it goes. Double-click sends a card home.
-        Keys: <kbd data-slot="kbd">Enter</kbd> picks and drops, <kbd data-slot="kbd">←</kbd> <kbd data-slot="kbd">→</kbd> move between piles,
-        <kbd data-slot="kbd">F</kbd> sends home, <kbd data-slot="kbd">D</kbd> draws, <kbd data-slot="kbd">U</kbd> undoes, <kbd data-slot="kbd">N</kbd> deals.
+        Keys: <kbd data-slot="kbd">Enter</kbd> picks and drops, <kbd data-slot="kbd-group"><kbd data-slot="kbd">←</kbd><kbd data-slot="kbd">→</kbd></kbd> move between piles,
+        <kbd data-slot="kbd">F</kbd> sends home, <kbd data-slot="kbd">D</kbd> draws, <kbd data-slot="kbd">U</kbd> or <kbd data-slot="kbd-group"><kbd data-slot="kbd">Ctrl</kbd><kbd data-slot="kbd">Z</kbd></kbd> undoes, <kbd data-slot="kbd">N</kbd> deals.
       </p>
     </main>
   </div>
 
   <dialog data-slot="dialog" id="won" aria-labelledby="won-title">
     <div data-slot="dialog-header">
-      <span class="grid place-items-center size-12 rounded-full bg-primary/10 text-primary" aria-hidden="true"><span data-slot="icon" data-icon="trophy" data-size="lg"></span></span>
       <h2 data-slot="dialog-title" class="font-display text-2xl font-normal" id="won-title">You won</h2>
-      <p data-slot="dialog-description" id="won-text">Every card is home.</p>
+      <p data-slot="dialog-description">The model checked every move on the way.</p>
+    </div>
+    <div data-slot="item" data-variant="muted">
+      <div data-slot="item-media" data-variant="icon"><span data-slot="icon" data-icon="trophy" aria-hidden="true"></span></div>
+      <div data-slot="item-content">
+        <div data-slot="item-title">All 52 cards are home</div>
+        <p data-slot="item-description" id="won-text">In 0 moves.</p>
+      </div>
     </div>
     <div data-slot="dialog-footer">
       <button data-slot="button" data-variant="outline" type="button" data-close>Look at the table</button>

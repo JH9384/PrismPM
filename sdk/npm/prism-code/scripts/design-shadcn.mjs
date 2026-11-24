@@ -245,15 +245,27 @@ function generate(tailwindModules) {
   const min = (t) => t.replace(/\s*\n\s*/g, ' ').replace(/\s*([{};])\s*/g, '$1').replace(/;}/g, '}').replace(/:\s+/g, ': ').trim();
   const bySlot = {};
   const base = [];
-  for (const block of blocks(css)) {
-    // The minifier writes [data-slot=card] without quotes, and joins slots that share a rule into one selector
-    // list; each selector goes back to its own slot, so a page carries only the slots it uses.
+  // The minifier writes [data-slot=card] without quotes, and joins slots that share a rule into one selector
+  // list; each selector goes back to its own slot, so a page carries only the slots it uses. It also lifts
+  // breakpoint and feature rules out into shared @media, @supports and @container blocks (an input's md:text-sm);
+  // each rule inside goes back to its slot, inside the same at-rule.
+  const assign = (block, wrap) => {
     if (/^\[data-slot=/.test(block.prelude)) {
-      const selectors = args(`(${block.prelude})`);
-      for (const selector of selectors) {
+      for (const selector of args(`(${block.prelude})`)) {
         const slot = /^\[data-slot="?([\w-]+)"?\]/.exec(selector)?.[1];
-        if (slot) bySlot[slot] = `${bySlot[slot] ? `${bySlot[slot]}\n` : ''}${min(`${selector}${block.body}`)}`;
+        if (slot) bySlot[slot] = `${bySlot[slot] ? `${bySlot[slot]}\n` : ''}${min(wrap(`${selector}${block.body}`))}`;
       }
+      return true;
+    }
+    if (/^@(media|supports|container)\b/.test(block.prelude)) {
+      for (const inner of blocks(block.body.slice(1, -1))) assign(inner, (text) => wrap(`${block.prelude}{${text}}`));
+      return true;
+    }
+    return false;
+  };
+  for (const block of blocks(css)) {
+    if (assign(block, (text) => text)) {
+      // Taken by its slot, or by the slots inside it.
     }
     // A theme variable routed to a Prism token of the same name (--radius-md: var(--radius-md)) would name itself.
     else if (/^@layer\s+(theme|properties)\b/.test(block.prelude)) base.push(min(block.body.slice(1, -1).replace(/(--[\w-]+):\s*var\(\1\);?/g, '')));

@@ -141,10 +141,10 @@ const GLYPH = { p: '\u265F', n: '\u265E', b: '\u265D', r: '\u265C', q: '\u265B',
 const glyph = (letter) => `${GLYPH[letter.toLowerCase()]}\uFE0E`;
 const sideOf = (letter) => (letter === letter.toUpperCase() ? 'white' : 'black');
 const STATUS = {
-  play: { badge: 'In play', tone: 'success' },
-  check: { badge: 'Check', tone: 'destructive' },
-  mate: { badge: 'Checkmate', tone: 'destructive' },
-  stalemate: { badge: 'Stalemate', tone: 'warning' },
+  play: { badge: 'In play', variant: 'secondary' },
+  check: { badge: 'Check', variant: 'destructive' },
+  mate: { badge: 'Checkmate', variant: 'destructive' },
+  stalemate: { badge: 'Stalemate', variant: 'outline' },
 };
 const REFUSALS = {
   'illegal move': ['The model refused the move', 'That piece cannot move there under the rules of chess.'],
@@ -211,7 +211,7 @@ function draw() {
   const status = STATUS[game.status];
   const badge = $('status-badge');
   badge.textContent = status.badge;
-  badge.dataset.tone = status.tone;
+  badge.dataset.variant = status.variant;
   const over = game.status === 'mate' || game.status === 'stalemate';
   const side = turn === 'white' ? 'White' : 'Black';
   const other = turn === 'white' ? 'Black' : 'White';
@@ -219,6 +219,7 @@ function draw() {
   $('hint').textContent = over ? 'The game is over. Start a new one, or take back a move.' : selected ? `${selected} is chosen: pick a marked square, or another piece.` : 'Choose a piece to see where it can go.';
   $('eyebrow').textContent = over ? `Game over after ${game.moves.length} moves` : `Move ${Math.floor(game.moves.length / 2) + 1}`;
   $('outcome').hidden = !over;
+  alerts();
   if (over) {
     $('outcome-title').textContent = game.status === 'mate' ? `Checkmate. ${other} wins.` : 'Stalemate. The game is drawn.';
     $('outcome-text').textContent = game.status === 'mate' ? `${side}'s king is in check and has no legal move.` : `${side} is not in check and has no legal move.`;
@@ -251,15 +252,19 @@ function showRefusal(answer) {
   $('refusal-title').textContent = title;
   $('refusal-text').textContent = text;
   $('refusal').hidden = false;
+  alerts();
   ui.toast(title, { variant: 'destructive' });
 }
 
-function hideRefusal() { $('refusal').hidden = true; }
+function alerts() { $('status-alerts').hidden = $('refusal').hidden && $('outcome').hidden; }
+
+function hideRefusal() { $('refusal').hidden = true; alerts(); }
 
 function failed(error) {
   $('refusal-title').textContent = 'The model could not answer';
   $('refusal-text').textContent = String(error && error.message ? error.message : error);
   $('refusal').hidden = false;
+  alerts();
 }
 
 // ---- Asking the model
@@ -421,11 +426,11 @@ newGame();
         </div>
         <span data-slot="badge" data-variant="outline" class="hidden sm:inline-flex" data-tooltip="Every rule is decided by the app's model, whose theorems Lean's kernel proved">Proved rules</span>
       </div>
-      <div class="flex items-center gap-2">
-        <button data-slot="button" data-variant="ghost" data-size="sm" type="button" id="undo" disabled data-tooltip="Take back the last move">
+      <div data-slot="button-group" role="group" aria-label="Game actions">
+        <button data-slot="button" data-variant="outline" data-size="sm" type="button" id="undo" disabled data-tooltip="Take back the last move">
           <span data-slot="icon" data-icon="undo-2" aria-hidden="true"></span>Undo
         </button>
-        <button data-slot="button" data-size="sm" type="button" id="new-game">
+        <button data-slot="button" data-variant="outline" data-size="sm" type="button" id="new-game">
           <span data-slot="icon" data-icon="rotate-ccw" aria-hidden="true"></span>New game
         </button>
       </div>
@@ -473,19 +478,24 @@ newGame();
 
       <aside class="lg:col-span-5 relative min-w-0" aria-label="Game">
         <div class="flex flex-col gap-6 lg:absolute lg:inset-0">
-          <section class="grid gap-2" aria-labelledby="status-line">
+          <section data-slot="card" aria-labelledby="status-line">
+            <div data-slot="card-header">
             <p data-slot="eyebrow" id="eyebrow">Move 1</p>
-            <h2 class="font-display text-4xl font-semibold tracking-tight text-balance" id="status-line" aria-live="polite">
+            <h2 data-slot="card-title" class="font-display text-3xl font-semibold tracking-tight text-balance" id="status-line" aria-live="polite">
               <span class="sr-only">Setting up the board</span><span data-slot="skeleton" class="h-10 w-full" aria-hidden="true"></span>
             </h2>
-            <p class="text-sm text-muted-foreground text-pretty" id="hint">Choose a piece to see where it can go.</p>
-            <div data-slot="alert" data-variant="destructive" role="alert" class="mt-2" id="refusal" hidden>
+            <p data-slot="card-description" class="text-pretty" id="hint">Choose a piece to see where it can go.</p>
+            <div data-slot="card-action"><span data-slot="badge" data-variant="secondary" id="status-badge">Setting up</span></div>
+            </div>
+            <div data-slot="card-content" class="grid gap-3" id="status-alerts" hidden>
+            <div data-slot="alert" data-variant="destructive" role="alert" id="refusal" hidden>
               <p data-slot="alert-title" id="refusal-title">The model refused the move</p>
               <p data-slot="alert-description" id="refusal-text"></p>
             </div>
-            <div data-slot="alert" data-variant="success" role="status" class="mt-2" id="outcome" hidden>
+            <div data-slot="alert" data-variant="success" role="status" id="outcome" hidden>
               <p data-slot="alert-title" class="flex items-center gap-2"><span data-slot="icon" data-icon="trophy" aria-hidden="true"></span><span id="outcome-title"></span></p>
               <p data-slot="alert-description" id="outcome-text"></p>
+            </div>
             </div>
           </section>
 
@@ -493,7 +503,6 @@ newGame();
             <div data-slot="card-header">
               <h2 data-slot="card-title" id="moves-title">Moves</h2>
               <p data-slot="card-description" id="moves-count">None yet</p>
-              <div data-slot="card-action"><span data-slot="status" id="status-badge">Setting up</span></div>
             </div>
             <div data-slot="card-content" class="flex flex-col flex-1 min-h-0">
               <div data-slot="empty" id="moves-empty">

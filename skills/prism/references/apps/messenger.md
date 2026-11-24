@@ -27,7 +27,7 @@ Hearth is a warm messenger, set on paper rather than white, with one accent.
 - Type: the display face is the preset's serif, a stack that every system has: Iowan Old Style, Palatino Linotype, Palatino, URW Palladio L, P052, Book Antiqua, Georgia, then the generic serif. It sets the wordmark, the conversation's name and the empty state's title at regular weight. Everything else is the brand's sans.
 - One accent: terracotta marks the send button, the wordmark's mark, unread counts, my own bubbles and the tint behind contacts' initials. Everything else is ink and paper.
 - Icons: few, each with a job. They are the wordmark's mark (message-circle), search, send, the proof mark (shield-check) and the empty conversation.
-- Rhythm: 16 px of space around the sidebar, 24 px of padding in the conversation's header, larger avatars (48 px) in the list, and a centred column for the thread and the composer.
+- Rhythm: 16 px of space around the sidebar, 24 px of padding in the conversation's header, tinted avatars (`data-tone="tint"`) in shadcn `item` rows, and a centred column for the thread and the composer.
 - Modes: light, dark and immersive, all from the preset and the catalogue. The page has no colour of its own.
 ```
 
@@ -129,13 +129,13 @@ function drawList() {
     const { unread } = state.conversations[k];
     const open = state.open === k;
     return h('li', null, h('button', {
-      slot: 'list-item', type: 'button', 'aria-current': open ? 'true' : false, onclick: () => choose(k),
+      slot: 'item', size: 'sm', type: 'button', 'aria-current': open ? 'true' : false, onclick: () => choose(k),
     },
-    h('span', { slot: 'avatar', size: 'lg', class: 'bg-primary/20 text-foreground', 'data-name': name, 'aria-hidden': 'true' }),
-    h('span', { class: 'grid flex-1 min-w-0' },
-      h('span', { class: unread ? 'font-semibold truncate' : 'font-medium truncate' }, name),
-      h('span', { class: waiting(k) ? 'italic text-primary truncate' : 'text-muted-foreground truncate' }, lastLine(k))),
-    unread ? h('span', { slot: 'badge' }, h('span', { 'aria-hidden': 'true' }, String(unread)), h('span', { class: 'sr-only' }, `${unread} unread`)) : null));
+    h('span', { slot: 'item-media' }, h('span', { slot: 'avatar', size: 'lg', tone: 'tint', 'data-name': name, 'aria-hidden': 'true' })),
+    h('span', { slot: 'item-content', class: 'min-w-0' },
+      h('span', { slot: 'item-title', class: unread ? 'font-semibold' : '' }, name),
+      h('span', { slot: 'item-description', class: waiting(k) ? 'italic truncate' : 'truncate' }, lastLine(k))),
+    unread ? h('span', { slot: 'item-actions' }, h('span', { slot: 'badge' }, h('span', { 'aria-hidden': 'true' }, String(unread)), h('span', { class: 'sr-only' }, `${unread} unread`))) : null));
   }));
 }
 
@@ -285,21 +285,22 @@ start();
 <body>
   <div data-slot="app" class="h-screen">
     <div data-slot="split">
-      <aside data-slot="sidebar" aria-label="Conversations" class="gap-4 p-4" id="sidebar" aria-busy="true">
-        <div data-slot="brand" class="px-2 pt-1">
-          <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="message-circle"></span></span>
-          <h1 data-slot="brand-name">Hearth</h1>
-        </div>
-
-        <div class="relative">
+      <aside data-slot="sidebar" aria-label="Conversations" id="sidebar" aria-busy="true">
+        <div data-slot="sidebar-header" class="gap-4">
+          <div data-slot="brand" class="px-2 pt-1">
+            <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="message-circle"></span></span>
+            <h1 data-slot="brand-name">Hearth</h1>
+          </div>
           <label class="sr-only" for="search">Search conversations</label>
-          <span data-slot="icon" data-icon="search" class="absolute left-3 top-3 text-muted-foreground" aria-hidden="true"></span>
-          <input data-slot="input" id="search" type="search" placeholder="Search" autocomplete="off" class="pl-10" disabled>
+          <div data-slot="input-group">
+            <input data-slot="input-group-control" id="search" type="search" placeholder="Search" autocomplete="off" disabled>
+            <div data-slot="input-group-addon"><span data-slot="icon" data-icon="search" aria-hidden="true"></span></div>
+          </div>
         </div>
 
-        <div class="grid gap-1">
-          <p data-slot="eyebrow" class="px-3 text-xs font-medium uppercase tracking-caps text-muted-foreground">Chats</p>
-          <ul data-slot="list" id="conversations">
+        <div data-slot="sidebar-content" class="gap-1">
+          <p data-slot="eyebrow" class="px-3">Chats</p>
+          <ul data-slot="item-group" class="gap-1" id="conversations">
             <li class="flex items-center gap-3 px-3 py-3" aria-hidden="true"><span data-slot="skeleton" class="size-10 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
             <li class="flex items-center gap-3 px-3 py-3" aria-hidden="true"><span data-slot="skeleton" class="size-10 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
             <li class="flex items-center gap-3 px-3 py-3" aria-hidden="true"><span data-slot="skeleton" class="size-10 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
@@ -308,16 +309,15 @@ start();
           <p class="sr-only" id="loading">Loading conversations</p>
         </div>
 
-        <p class="hidden md:flex items-center gap-2 mt-auto px-3 text-xs text-muted-foreground">
-          <span data-slot="icon" data-icon="shield-check" aria-hidden="true"></span>
-          Every rule and reply is the app's proved model.
-        </p>
+        <div data-slot="sidebar-footer" class="hidden md:flex">
+          <p class="flex items-center gap-2 px-2 text-xs text-muted-foreground"><span data-slot="icon" data-icon="shield-check" aria-hidden="true"></span>Every rule and reply is the app's proved model.</p>
+        </div>
       </aside>
 
       <main class="flex flex-col min-h-0 min-w-0">
         <div data-slot="toolbar" class="px-6" id="pane-header">
           <div class="flex items-center gap-3 min-w-0">
-            <span data-slot="avatar" class="bg-primary/20 text-foreground" id="pane-avatar" aria-hidden="true"></span>
+            <span data-slot="avatar" data-tone="tint" id="pane-avatar" aria-hidden="true"></span>
             <div class="grid min-w-0">
               <h2 class="font-display text-xl font-normal leading-tight truncate" id="pane-title">Conversation</h2>
               <p class="text-xs text-muted-foreground truncate" id="pane-status">Loading</p>
@@ -332,11 +332,15 @@ start();
               <p data-slot="alert-title">The model did not answer</p>
               <p data-slot="alert-description" id="error-text"></p>
             </div>
-            <div data-slot="empty" class="m-4 gap-3 py-16" id="empty" hidden>
-              <span data-slot="icon" data-icon="message-circle" data-size="xl" class="text-primary" aria-hidden="true"></span>
-              <h3 class="font-display text-2xl font-normal" id="empty-title">No messages yet</h3>
-              <p>Say hello. Every reply comes from the app's model, on this machine.</p>
-              <button data-slot="button" type="button" id="empty-action">Write the first message</button>
+            <div data-slot="empty" class="m-4" id="empty" hidden>
+              <div data-slot="empty-header">
+                <div data-slot="empty-icon" data-variant="icon"><span data-slot="icon" data-icon="message-circle" aria-hidden="true"></span></div>
+                <h3 data-slot="empty-title" class="font-display text-2xl font-normal" id="empty-title">No messages yet</h3>
+                <p data-slot="empty-description">Say hello. Every reply comes from the app's model, on this machine.</p>
+              </div>
+              <div data-slot="empty-content">
+                <button data-slot="button" type="button" id="empty-action">Write the first message</button>
+              </div>
             </div>
             <ol data-slot="thread" aria-live="polite" aria-label="Messages" id="thread"></ol>
           </div>

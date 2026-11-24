@@ -124,6 +124,7 @@ h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd, pre { margin: 0; }
 h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; text-wrap: balance; }
 h1 { font-family: var(--font-display); letter-spacing: var(--tracking-display); }
 ol, ul { margin: 0; padding: 0; }
+table { border-collapse: collapse; border-color: inherit; text-indent: 0; }
 img, svg, video, canvas { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { cursor: pointer; background: transparent; padding: 0; }

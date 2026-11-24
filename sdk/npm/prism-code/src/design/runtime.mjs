@@ -181,8 +181,9 @@ function chart(ui) {
   const draw = (fig) => {
     const data = parse(fig.dataset.values);
     // Numbers as the page asks: data-currency="EUR" for money, data-suffix for a unit; compact past 10,000.
-    const money = fig.dataset.currency ? new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'currency', currency: fig.dataset.currency, maximumFractionDigits: 0, notation: 'compact' }) : null;
-    const short = (v) => (money ? money.format(v) : (Math.abs(v) >= 10000 ? `${Math.round(v / 1000)}k` : String(Math.round(v * 100) / 100))) + (fig.dataset.suffix || '');
+    const lang = document.documentElement.lang || undefined;
+    const money = fig.dataset.currency ? { full: new Intl.NumberFormat(lang, { style: 'currency', currency: fig.dataset.currency, maximumFractionDigits: 0 }), compact: new Intl.NumberFormat(lang, { style: 'currency', currency: fig.dataset.currency, maximumFractionDigits: 1, notation: 'compact' }) } : null;
+    const short = (v) => (money ? (Math.abs(v) >= 10000 ? money.compact : money.full).format(v) : (Math.abs(v) >= 10000 ? `${Math.round(v / 1000)}k` : String(Math.round(v * 100) / 100))) + (fig.dataset.suffix || '');
     fig.setAttribute('role', 'img');
     const out = [];
     if (data.length === 0) { fig.replaceChildren(); return; }

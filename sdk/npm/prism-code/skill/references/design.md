@@ -135,7 +135,7 @@ The build writes `prism.js`, `prism.css`, `prism-ui.js`; a page may not hold its
 
 - **field** (shadcn/ui) on `<div>` or `<fieldset>`.One form field: label, control, an optional description and the error. data-invalid shows the error state. Variants: data-orientation: vertical, horizontal, responsive. The control has an id the label names, aria-invalid="true" when wrong, and aria-describedby naming the error.
   `<div data-slot="field" data-invalid><label data-slot="label" for="amount">Amount</label><input data-slot="input" id="amount" inputmode="decimal" aria-invalid="true" aria-describedby="amount-error"><p data-slot="field-error" id="amount-error">An expense is more than zero.</p></div>`
-- **label** (shadcn/ui) on `<label>` or `<legend>`.A control's name.
+- **label** (shadcn/ui) on `<label>` or `<legend>` or `<span>` or `<p>` or `<div>`.A control's name, or a group's (give a group's label an id and name the group with aria-labelledby).
   `<label data-slot="label" for="what">Description</label>`
 - **field-description** (shadcn/ui) on `<p>` or `<div>`.A hint under a control.
   `<p data-slot="field-description" id="d">In euros.</p>`

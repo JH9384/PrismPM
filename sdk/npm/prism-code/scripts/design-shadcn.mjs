@@ -136,9 +136,16 @@ export function allSlots() {
   // A table is shared between files (toggle-group dresses its items from toggle's), so every file's are read first.
   const tables = new Map();
   for (const file of all) tablesOf(readFileSync(join(SOURCE, file), 'utf8'), tables);
+  const every = new Map();
+  for (const file of all) for (const s of slotsOf(readFileSync(join(SOURCE, file), 'utf8'), tables)) if (!every.has(s.slot)) every.set(s.slot, s);
+  const kebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   for (const file of files) {
     for (const s of slotsOf(readFileSync(join(SOURCE, file), 'utf8'), tables)) {
-      if (!slots.has(s.slot)) slots.set(s.slot, { ...s, file });
+      if (slots.has(s.slot)) continue;
+      // <Input data-slot="input-group-control" …> is an Input: it has the input's classes, then its own.
+      const parent = /^[A-Z]\w*$/.test(s.tag) ? every.get(kebab(s.tag)) : null;
+      const inherited = parent && parent.slot !== s.slot && Object.keys(parent.variants).length === 0 ? parent.base : [];
+      slots.set(s.slot, { ...s, base: [...inherited, ...s.base], file });
     }
   }
   return { slots, files, all };
@@ -169,21 +176,30 @@ function applySheet(slots, dropped) {
     if (MARKER.test(c)) { groups.set(c, [...(groups.get(c) ?? []), slot]); return false; }
     return !dropped.has(c);
   });
+  // A class is prefixed when a variant stands before it (hover:, data-[state=on]:, md:), outside any brackets.
+  const prefixed = (c) => { let depth = 0; for (const ch of c) { if (ch === '[' || ch === '(') depth++; else if (ch === ']' || ch === ')') depth--; else if (ch === ':' && depth === 0) return true; } return false; };
   const lines = [];
   for (const s of slots.values()) {
     const sel = `[data-slot="${s.slot}"]`;
     const base = classes(s.base.join(' '), s.slot);
-    if (base.length) lines.push(`${sel} { @apply ${base.join(' ')}; }`);
+    const variants = [];
     for (const [key, values] of Object.entries(s.variants)) {
       for (const [value, text] of Object.entries(values)) {
         const list = classes([].concat(text ?? '').join(' '), s.slot);
         if (!list.length) continue;
-        const isDefault = s.defaults[key] === value;
-        // The default variant also dresses an element that names no variant, at the base's own weight.
-        const at = isDefault ? `${sel}:where(:not([data-${key}]), [data-${key}="${value}"])` : `${sel}[data-${key}="${value}"]`;
-        lines.push(`${at} { @apply ${list.join(' ')}; }`);
+        // The default variant also dresses an element that names no variant.
+        variants.push([s.defaults[key] === value ? `${sel}:is(:not([data-${key}]), [data-${key}="${value}"])` : `${sel}[data-${key}="${value}"]`, list]);
       }
     }
+    // Tailwind's own order, which a component's look depends on: plain utilities first, prefixed ones after. So a
+    // state the base sets (data-[state=on]:bg-accent) beats a plain colour a variant sets (bg-transparent), and a
+    // variant's own state beats the base's. The base's prefixed rules are written at a variant's weight for that.
+    const plain = base.filter((c) => !prefixed(c));
+    const states = base.filter(prefixed);
+    if (plain.length) lines.push(`${sel} { @apply ${plain.join(' ')}; }`);
+    for (const [at, list] of variants) { const l = list.filter((c) => !prefixed(c)); if (l.length) lines.push(`${at} { @apply ${l.join(' ')}; }`); }
+    if (states.length) lines.push(`${variants.length ? `${sel}${sel}` : sel} { @apply ${states.join(' ')}; }`);
+    for (const [at, list] of variants) { const l = list.filter(prefixed); if (l.length) lines.push(`${at} { @apply ${l.join(' ')}; }`); }
   }
   return { css: lines.join('\n'), groups };
 }

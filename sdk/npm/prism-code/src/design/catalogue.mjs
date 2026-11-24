@@ -102,7 +102,8 @@ def('hero', {
 });
 def('tip', { group: 'states', elements: ['aside', 'div'], summary: 'A one-line hint across the foot of a page: an icon, a short title, one sentence and a link at the end.', example: '<aside data-slot="tip"><span data-slot="icon" data-icon="sun" aria-hidden="true"></span><strong>Tip</strong><p>Drag a card onto a pile, or press Enter twice.</p></aside>', css: `[data-slot=tip] { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: var(--border-width) solid var(--border); border-radius: var(--radius-xl); background: var(--card); color: var(--card-foreground); font-size: var(--text-sm); }
 [data-slot=tip] > p { margin: 0; flex: 1; color: var(--muted-foreground); }
-[data-slot=tip] > [data-slot=icon] { color: var(--brand); font-size: var(--text-lg); }`, pairs: [['muted-foreground', 'card']] });
+[data-slot=tip] > [data-slot=icon] { color: var(--brand); font-size: var(--text-lg); }
+:root.immersive [data-slot=tip] { background: color-mix(in srgb, var(--card) 80%, transparent); backdrop-filter: blur(16px); }`, pairs: [['muted-foreground', 'card']] });
 def('separator', {
   group: 'layout', elements: ['hr', 'div'], summary: 'A hairline between groups.', variants: { 'aria-orientation': ['horizontal', 'vertical'] },
   a11y: '<hr> is a separator already; a <div> needs role="separator".', example: '<hr data-slot="separator">',
@@ -235,7 +236,9 @@ def('choice', {
 [data-slot=choice]:hover { border-color: var(--input); background: color-mix(in srgb, var(--accent) 40%, var(--card)); }
 [data-slot=choice]:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 6%, var(--card)); box-shadow: 0 0 0 1px var(--primary); }
 [data-slot=choice]:has(input:focus-visible) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent); }
-[data-slot=choice]:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }`,
+[data-slot=choice]:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+:root.immersive [data-slot=choice] { background: color-mix(in srgb, var(--card) 80%, transparent); backdrop-filter: blur(16px); }
+:root.immersive [data-slot=choice]:has(input:checked) { background: color-mix(in srgb, color-mix(in srgb, var(--primary) 12%, var(--card)) 85%, transparent); }`,
   pairs: [['card-foreground', { mix: ['primary', 6, 'card'] }], ['muted-foreground', { mix: ['primary', 6, 'card'] }]],
 });
 def('steps', { group: 'forms', elements: ['ol'], summary: 'Sections of a form or a flow, numbered in order: each step a numbered circle beside its title and its fields.', a11y: 'An ordered list; each step has a heading.', example: '<ol data-slot="steps"><li data-slot="step"><h2 data-slot="step-title">Choose a service</h2>…</li></ol>', css: '[data-slot=steps] { display: grid; gap: var(--space-8); margin: 0; padding: 0; list-style: none; counter-reset: prism-step; }' });
@@ -296,7 +299,7 @@ def('field', {
   css: '[data-slot=field] { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }\n[data-slot=field][data-disabled] { opacity: 0.5; }',
 });
 def('label', {
-  group: 'forms', elements: ['label', 'legend'], summary: "A control's name.", example: '<label data-slot="label" for="what">Description</label>',
+  group: 'forms', elements: ['label', 'legend', 'span', 'p', 'div'], summary: "A control's name, or a group's (give a group's label an id and name the group with aria-labelledby).", example: '<label data-slot="label" for="what">Description</label>',
   css: '[data-slot=label] { display: flex; align-items: center; gap: var(--space-2); padding: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1; user-select: none; }\n[data-invalid] > [data-slot=label] { color: color-mix(in srgb, var(--destructive) 82%, var(--foreground)); }',
   pairs: [[{ mix: ['destructive', 82, 'foreground'] }, 'card'], [{ mix: ['destructive', 82, 'foreground'] }, 'background']],
 });

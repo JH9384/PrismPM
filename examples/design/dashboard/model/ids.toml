@@ -1,0 +1,275 @@
+# model/ids.toml --- the conformance ID register.
+#
+# Every ID this repository claims, in one place, so that nothing is referenced
+# without being defined. `CONFORMANCE.md` is generated from this file, and
+# `prism-code build` writes it; `prism-code check` refuses one that is not that
+# generation byte for byte (R1).
+#
+# `level` is the honesty level (R2):
+#   some-true  a fact reproduced from an authority; not established here
+#   build      constructed here and proved by Lean's kernel
+#   open       measured and reported, never asserted
+#
+# Every row has a scenario in `features/suites/`, tagged with its ID and level
+# (R3). A `build` row names its evidence in `theorems`: each a theorem of the
+# model in `app/src/`, written `Module.name`. `prism-code check` refuses the row
+# unless every theorem it names is stated by the model and proved by Lean's
+# kernel, within its declared axioms, in that same check. There is no "pending"
+# state: a capability that is not built does not get a row.
+#
+# A row that specifies a public failure declares it (R5):
+#
+#   failure   the exact response the application gives when it refuses, as text
+#   negative  the ID of the `build` row whose theorems prove the refusal's
+#             condition; this row's own ID when the row is that claim
+#
+# Its scenario is also tagged `@rejects`, and `prism-code build` refuses the row
+# unless it replays at least one acceptance vector whose response is exactly the
+# `failure` text.
+#
+# A capability starts with a row here, then its scenario, then the theorem and
+# the acceptance vectors that are its evidence, in the order `AGENTS.md` sets out.
+
+spec = "template/2"
+
+[[id]]
+id = "SD-01"
+level = "build"
+suite = "contract"
+statement = "The open pipeline is the sum of the lead, qualified and proposal values, and the revenue is the won value"
+theorems = ["Contract.pipeline_is_sum_of_open_stages"]
+
+[[id]]
+id = "SD-02"
+level = "build"
+suite = "contract"
+statement = "The deal count is the sum of the five stage counts: it starts so, and adding a deal, moving one and setting the target keep it so"
+theorems = ["Contract.empty_pipeline_counts_nothing", "Contract.add_keeps_count", "Contract.advance_keeps_count", "Contract.advance_keeps_worth", "Contract.loss_keeps_count", "Contract.loss_keeps_worth", "Contract.target_keeps_count"]
+
+[[id]]
+id = "SD-03"
+level = "build"
+suite = "contract"
+statement = "A new deal joins the pipeline as a lead: the pipeline rises by exactly its value, and revenue and the target do not change"
+theorems = ["Contract.new_deal_joins_the_pipeline"]
+
+[[id]]
+id = "SD-04"
+level = "build"
+suite = "contract"
+statement = "Advancing an open deal one stage leaves the pipeline and the revenue unchanged"
+theorems = ["Contract.advance_keeps_pipeline"]
+
+[[id]]
+id = "SD-05"
+level = "build"
+suite = "contract"
+statement = "Winning a deal moves exactly its value out of the pipeline and into revenue"
+theorems = ["Contract.win_moves_value_to_revenue"]
+
+[[id]]
+id = "SD-06"
+level = "build"
+suite = "contract"
+statement = "Losing a deal takes exactly its value out of the pipeline and leaves revenue unchanged"
+theorems = ["Contract.loss_leaves_revenue"]
+
+[[id]]
+id = "SD-07"
+level = "build"
+suite = "contract"
+statement = "Won revenue never falls, and it grows only when a proposal is won: no add, no target and no other move changes it"
+theorems = ["Contract.revenue_grows_only_on_a_win", "Contract.add_leaves_revenue", "Contract.target_leaves_revenue"]
+
+[[id]]
+id = "SD-08"
+level = "build"
+suite = "contract"
+statement = "A refused request leaves the ledger unchanged"
+theorems = ["Contract.refused_add_leaves_ledger", "Contract.refused_change_leaves_ledger", "Contract.refused_target_leaves_ledger"]
+
+[[id]]
+id = "SD-09"
+level = "build"
+suite = "contract"
+statement = "The win rate is a whole percentage from 0 to 100: 0 when no deal is closed, 100 when every closed deal is won, 0 when none is"
+theorems = ["Contract.win_rate_at_most_100", "Contract.win_rate_without_closed_deals", "Contract.win_rate_all_won", "Contract.win_rate_none_won"]
+
+[[id]]
+id = "SD-10"
+level = "build"
+suite = "contract"
+statement = "The target is met exactly when revenue reaches it, and the gap is the target less the revenue, or nothing once it is met"
+theorems = ["Contract.target_met_exactly", "Contract.gap_is_target_minus_revenue"]
+
+[[id]]
+id = "SD-11"
+level = "build"
+suite = "contract"
+statement = "The change reported beside a figure is exact: up or down by the difference from the state the request carried, or flat when equal"
+theorems = ["Contract.change_is_exact"]
+
+[[id]]
+id = "SD-12"
+level = "build"
+suite = "contract"
+statement = "An accepted deal has a whole value above zero and under a billion, a known owner and a name of 1 to 24 bytes, and so has every deal line the model reads"
+theorems = ["Contract.accepted_deal_is_well_formed", "Contract.value_reads_as_whole_number", "Contract.stored_deal_is_well_formed"]
+
+[[id]]
+id = "SD-13"
+level = "build"
+suite = "contract"
+statement = "A move is accepted exactly when the deal exists, is open, and goes one stage on or to lost"
+theorems = ["Contract.accepted_move_is_legal", "Contract.legal_move_is_accepted"]
+
+[[id]]
+id = "SD-14"
+level = "build"
+suite = "contract"
+statement = "A filter shows a deal exactly when its stage and its owner are the ones asked for, or all were asked for, and counts only those"
+theorems = ["Contract.filter_matches_exactly", "Contract.tally_counts_only_matches"]
+
+[[id]]
+id = "SD-20"
+level = "build"
+suite = "contract"
+statement = "A deal whose value is zero or negative is refused"
+theorems = ["Contract.non_positive_value_refused"]
+failure = "A deal is worth more than zero."
+negative = "SD-20"
+
+[[id]]
+id = "SD-21"
+level = "build"
+suite = "contract"
+statement = "A value or target that is not a whole number is refused"
+theorems = ["Contract.not_a_number_refused"]
+failure = "Write a whole number, like 12000."
+negative = "SD-21"
+
+[[id]]
+id = "SD-22"
+level = "build"
+suite = "contract"
+statement = "A value or target of ten digits or more is refused"
+theorems = ["Contract.too_large_refused"]
+failure = "Keep it under a billion."
+negative = "SD-22"
+
+[[id]]
+id = "SD-23"
+level = "build"
+suite = "contract"
+statement = "A deal or a filter naming an owner outside the four is refused"
+theorems = ["Contract.unknown_owner_refused"]
+failure = "Unknown owner: choose ana, ben, cleo or dev."
+negative = "SD-23"
+
+[[id]]
+id = "SD-24"
+level = "build"
+suite = "contract"
+statement = "A deal with no name is refused"
+theorems = ["Contract.nameless_deal_refused"]
+failure = "A deal needs a name."
+negative = "SD-24"
+
+[[id]]
+id = "SD-25"
+level = "build"
+suite = "contract"
+statement = "A deal whose name is over 24 bytes is refused"
+theorems = ["Contract.long_name_refused"]
+failure = "The name is too long: keep it to 24 bytes."
+negative = "SD-25"
+
+[[id]]
+id = "SD-26"
+level = "build"
+suite = "contract"
+statement = "A twenty-fifth deal is refused"
+theorems = ["Contract.full_pipeline_refused"]
+failure = "The pipeline is full: it holds 24 deals."
+negative = "SD-26"
+
+[[id]]
+id = "SD-27"
+level = "build"
+suite = "contract"
+statement = "A move of a deal number the pipeline does not hold is refused"
+theorems = ["Contract.missing_deal_refused"]
+failure = "No such deal."
+negative = "SD-27"
+
+[[id]]
+id = "SD-28"
+level = "build"
+suite = "contract"
+statement = "A move or a filter naming a stage outside the five is refused"
+theorems = ["Contract.unknown_stage_refused"]
+failure = "Unknown stage: choose lead, qualified, proposal, won or lost."
+negative = "SD-28"
+
+[[id]]
+id = "SD-29"
+level = "build"
+suite = "contract"
+statement = "A won deal is closed: every move out of won is refused"
+theorems = ["Contract.won_deal_stays_won"]
+failure = "A won deal is closed: it cannot move."
+negative = "SD-29"
+
+[[id]]
+id = "SD-30"
+level = "build"
+suite = "contract"
+statement = "A lost deal is closed: every move out of lost is refused"
+theorems = ["Contract.lost_deal_stays_lost"]
+failure = "A lost deal is closed: it cannot move."
+negative = "SD-30"
+
+[[id]]
+id = "SD-31"
+level = "build"
+suite = "contract"
+statement = "A move to the stage the deal is already at is refused"
+theorems = ["Contract.same_stage_refused"]
+failure = "The deal is already at that stage."
+negative = "SD-31"
+
+[[id]]
+id = "SD-32"
+level = "build"
+suite = "contract"
+statement = "A move back to an earlier stage is refused"
+theorems = ["Contract.backward_move_refused"]
+failure = "A deal does not move back a stage."
+negative = "SD-32"
+
+[[id]]
+id = "SD-33"
+level = "build"
+suite = "contract"
+statement = "A move that skips a stage is refused"
+theorems = ["Contract.skipped_stage_refused"]
+failure = "A deal moves one stage at a time."
+negative = "SD-33"
+
+[[id]]
+id = "SD-34"
+level = "build"
+suite = "contract"
+statement = "A target of zero or less is refused, and an accepted target is a whole number above zero"
+theorems = ["Contract.non_positive_target_refused"]
+failure = "A target is more than zero."
+negative = "SD-34"
+
+[[id]]
+id = "SD-35"
+level = "build"
+suite = "contract"
+statement = "A request over 2,048 bytes is refused, as is a command the model does not read or a state it did not write"
+theorems = ["Contract.oversized_request_refused"]
+failure = "invalid request"
+negative = "SD-35"

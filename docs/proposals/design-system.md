@@ -228,6 +228,10 @@ Direction B (React, Radix and shadcn compiled in process) stays rejected on its 
 
 The compile is too fast for a cache to help, so none was added. `build` reports the BLAKE3 label of `prism.css` and `prism-ui.js`, so a store keeps one copy of an identical sheet and a host can cache by label.
 
+### The owner's decision on merging and publishing
+
+On 2026-11-24, with the build in progress, the owner said: "when done publish and merge". Done was stated back to him as: the Rust gates pass, the reference apps verify on the final catalogue, the full test suite passes on the merged tree, and CI is green on the pull request. He then said "proceed" to the closing list, which ends "Push, open the PR, merge and publish".
+
 ### Not done
 
 - A holospace cannot load fonts, and its View does not see the frame's theme. Both are proposals to holospace-shell (see `FINDINGS.md` in the session notes).

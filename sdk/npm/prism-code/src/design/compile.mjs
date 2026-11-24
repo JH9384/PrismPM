@@ -62,7 +62,9 @@ export function scriptNames(text) {
   for (const m of t.matchAll(/\bclassList\.(?:add|remove|toggle|replace)\(([^)]*)\)/g)) for (const s of m[1].matchAll(/(["'`])([^"'`$]+)\1/g)) push(classes, s[2], m.index);
   for (const m of t.matchAll(/\bdata-slot=["']([\w-]+)["']/g)) slots.push([m[1], m.index]);
   for (const m of t.matchAll(/(?:\bslot\s*:\s*|dataset\.slot\s*=\s*|setAttribute\(\s*["']data-slot["']\s*,\s*)(["'`])([\w-]+)\1/g)) slots.push([m[2], m.index]);
+  for (const m of t.matchAll(/["']data-slot["']\s*:\s*["'`]([\w-]+)/g)) slots.push([m[1], m.index]);
   const icons = [];
+  for (const m of t.matchAll(/["']data-icon["']\s*:\s*["'`]([\w-]+)/g)) icons.push([m[1], m.index]);
   for (const m of t.matchAll(/(?:\bdata-icon=["']|\bicon\s*:\s*["'`]|dataset\.icon\s*=\s*["'`]|setAttribute\(\s*["']data-icon["']\s*,\s*["'`])([\w-]+)/g)) icons.push([m[1], m.index]);
   // Every word of every string, so a class kept in a variable or passed to ui.h is compiled too (as Tailwind reads
   // sources); only the class contexts above are held to the vocabulary.

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Aster</title>
+  <!--
+    Aster, the sales dashboard reference app, built from the Prism design system with the noir preset (app/DESIGN.md).
+    The layout follows shadcn/ui's dashboard block: a sidebar menu, section cards, a chart card with a toggle group, and
+    a table in a container. The model (app/src/Contract.lex.tex) decides every figure, every move and every refusal;
+    this page sends a command with the state the model last answered, and shows the answer.
+  -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="prism.css">
+  <script src="prism-ui.js"></script>
+  <script type="module" src="prism.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div data-slot="app">
+    <div data-slot="split">
+      <nav data-slot="sidebar" aria-label="Sections">
+        <div data-slot="sidebar-header">
+          <div data-slot="brand">
+            <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="sparkles"></span></span>
+            <span data-slot="brand-name">Aster</span>
+          </div>
+        </div>
+        <div data-slot="sidebar-content">
+          <div data-slot="sidebar-group">
+            <div data-slot="sidebar-group-content" class="flex flex-col gap-2">
+              <button data-slot="button" type="button" class="w-full justify-start" data-open="add-dialog"><span data-slot="icon" data-icon="plus" aria-hidden="true"></span>Add deal</button>
+              <ul data-slot="sidebar-menu" class="flex-row md:flex-col">
+                <li data-slot="sidebar-menu-item" class="flex-1 md:flex-none"><button data-slot="sidebar-menu-button" type="button" data-view="overview" aria-current="page"><span data-slot="icon" data-icon="layout-dashboard" aria-hidden="true"></span><span>Overview</span></button></li>
+                <li data-slot="sidebar-menu-item" class="flex-1 md:flex-none"><button data-slot="sidebar-menu-button" type="button" data-view="deals"><span data-slot="icon" data-icon="briefcase" aria-hidden="true"></span><span>Deals</span></button></li>
+                <li data-slot="sidebar-menu-item" class="flex-1 md:flex-none"><button data-slot="sidebar-menu-button" type="button" data-view="settings"><span data-slot="icon" data-icon="settings" aria-hidden="true"></span><span>Settings</span></button></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <main id="main" class="flex flex-col min-w-0 gap-4 px-4 pb-12 lg:px-6" aria-busy="true">
+        <div data-slot="alert" data-variant="destructive" role="alert" id="failure" class="mt-6" hidden>
+          <p data-slot="alert-title">The model could not answer</p>
+          <p data-slot="alert-description" id="failure-text"></p>
+        </div>
+
+        <!-- Overview: the figures the model answers. -->
+        <section id="view-overview" class="flex flex-col gap-4" aria-labelledby="overview-title">
+          <div class="flex items-end justify-between gap-4 flex-wrap">
+            <header data-slot="page-header" class="pb-2">
+              <p data-slot="eyebrow" id="month">This month</p>
+              <h1 id="overview-title">Overview</h1>
+              <p>The pipeline, the revenue won and the month's target.</p>
+            </header>
+            <div class="flex items-center gap-3 pb-2">
+              <span data-slot="badge" data-variant="outline" data-tooltip="Every figure is computed by the app's model, whose rules Lean's kernel proved" tabindex="0"><span data-slot="icon" data-icon="shield-check" aria-hidden="true"></span>Proved model</span>
+            </div>
+          </div>
+
+          <section class="grid gap-4 md:grid-cols-2 lg:grid-cols-4" aria-label="Key figures">
+            <div data-slot="card">
+              <div data-slot="card-header">
+                <div data-slot="card-description">Open pipeline</div>
+                <div data-slot="card-title" class="text-2xl font-semibold tabular-nums" id="pipeline-value"><span data-slot="skeleton" class="block h-8 w-32" aria-hidden="true"></span></div>
+                <div data-slot="card-action"><span data-slot="badge" data-variant="outline" id="pipeline-change" tabindex="0" hidden><span data-slot="icon" data-icon="minus" aria-hidden="true"></span><span></span></span></div>
+              </div>
+              <div data-slot="card-content"><figure data-slot="chart" data-type="spark" data-values="" id="pipeline-spark" aria-label="Open pipeline after each deal"></figure></div>
+              <div data-slot="card-footer" class="flex-col items-start gap-1 text-sm"><div class="font-medium" id="pipeline-line">Open deals</div><div class="text-muted-foreground">Lead, qualified and proposal</div></div>
+            </div>
+            <div data-slot="card">
+              <div data-slot="card-header">
+                <div data-slot="card-description">Won revenue</div>
+                <div data-slot="card-title" class="text-2xl font-semibold tabular-nums" id="revenue-value"><span data-slot="skeleton" class="block h-8 w-32" aria-hidden="true"></span></div>
+                <div data-slot="card-action"><span data-slot="badge" data-variant="outline" id="revenue-change" tabindex="0" hidden><span data-slot="icon" data-icon="minus" aria-hidden="true"></span><span></span></span></div>
+              </div>
+              <div data-slot="card-content"><figure data-slot="chart" data-type="spark" data-values="" id="revenue-spark" aria-label="Won revenue after each deal"></figure></div>
+              <div data-slot="card-footer" class="flex-col items-start gap-1 text-sm"><div class="font-medium" id="revenue-line">Deals won</div><div class="text-muted-foreground">It never falls: a won deal stays won</div></div>
+            </div>
+            <div data-slot="card">
+              <div data-slot="card-header">
+                <div data-slot="card-description">Win rate</div>
+                <div data-slot="card-title" class="text-2xl font-semibold tabular-nums" id="rate-value"><span data-slot="skeleton" class="block h-8 w-20" aria-hidden="true"></span></div>
+                <div data-slot="card-action"><span data-slot="badge" data-variant="outline" id="rate-change" tabindex="0" hidden><span data-slot="icon" data-icon="minus" aria-hidden="true"></span><span></span></span></div>
+              </div>
+              <div data-slot="card-content"><figure data-slot="chart" data-type="spark" data-values="" id="rate-spark" aria-label="Win rate after each deal"></figure></div>
+              <div data-slot="card-footer" class="flex-col items-start gap-1 text-sm"><div class="font-medium" id="rate-line">Won of closed</div><div class="text-muted-foreground">Won deals over closed deals</div></div>
+            </div>
+            <div data-slot="card">
+              <div data-slot="card-header">
+                <div data-slot="card-description">To target</div>
+                <div data-slot="card-title" class="text-2xl font-semibold tabular-nums" id="gap-value"><span data-slot="skeleton" class="block h-8 w-32" aria-hidden="true"></span></div>
+                <div data-slot="card-action"><span data-slot="badge" data-variant="outline" id="gap-change" tabindex="0" hidden><span data-slot="icon" data-icon="minus" aria-hidden="true"></span><span></span></span></div>
+              </div>
+              <div data-slot="card-content"><figure data-slot="chart" data-type="spark" data-values="" id="gap-spark" aria-label="Left to the target after each deal"></figure></div>
+              <div data-slot="card-footer" class="flex-col items-start gap-1 text-sm"><div class="font-medium" id="gap-line">Of the monthly target</div><div class="text-muted-foreground">Revenue still to win this month</div></div>
+            </div>
+          </section>
+
+          <section data-slot="card" aria-labelledby="trend-title">
+            <div data-slot="card-header" class="flex flex-col md:grid">
+              <h2 data-slot="card-title" id="trend-title">Revenue</h2>
+              <div data-slot="card-description" id="trend-description">Deal by deal, oldest first</div>
+              <div data-slot="card-action">
+                <div data-slot="toggle-group" data-variant="outline" role="group" aria-label="Figure to chart" id="trend-toggle">
+                  <button data-slot="toggle-group-item" data-variant="outline" data-state="on" aria-pressed="true" type="button" value="revenue">Revenue</button>
+                  <button data-slot="toggle-group-item" data-variant="outline" type="button" value="pipeline">Pipeline</button>
+                  <button data-slot="toggle-group-item" data-variant="outline" type="button" value="rate">Win rate</button>
+                </div>
+              </div>
+            </div>
+            <div data-slot="card-content"><figure data-slot="chart" data-type="line" data-currency="USD" data-values="" id="trend-chart" aria-label="Won revenue after each deal"></figure></div>
+          </section>
+
+          <section class="flex flex-col gap-3" aria-labelledby="stages-title">
+            <div class="flex items-center justify-between gap-4 flex-wrap">
+              <div>
+                <h2 class="text-base font-semibold" id="stages-title">Pipeline by stage</h2>
+                <p class="text-sm text-muted-foreground" id="stages-description">Deals and their value in each stage</p>
+              </div>
+              <button data-slot="button" data-variant="outline" data-size="sm" type="button" id="view-all">View all deals<span data-slot="icon" data-icon="arrow-right" aria-hidden="true"></span></button>
+            </div>
+            <div data-slot="table-container" class="rounded-lg border">
+              <table data-slot="table" aria-labelledby="stages-title">
+                <thead class="bg-muted"><tr><th scope="col">Stage</th><th scope="col" data-align="end">Deals</th><th scope="col" data-align="end">Value</th></tr></thead>
+                <tbody id="stage-rows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <aside data-slot="tip"><span data-slot="icon" data-icon="shield-check" aria-hidden="true"></span><strong>Proved</strong><p>Won revenue never falls, and a closed deal never moves: Lean's kernel proved both of the model.</p></aside>
+        </section>
+
+        <!-- Deals: every deal, searched, filtered and moved. -->
+        <section id="view-deals" class="flex flex-col gap-4" aria-labelledby="deals-title" hidden>
+          <header data-slot="page-header" class="pb-2">
+            <p data-slot="eyebrow">Pipeline</p>
+            <h1 id="deals-title">Deals</h1>
+            <p id="list-description" aria-live="polite">Every deal, its owner and its stage.</p>
+          </header>
+
+          <div class="grid gap-3 md:grid-cols-4">
+            <div data-slot="input-group" class="md:col-span-2">
+              <input data-slot="input-group-control" id="search" type="search" aria-label="Search deals by name" placeholder="Search deals…" autocomplete="off">
+              <div data-slot="input-group-addon"><span data-slot="icon" data-icon="search" aria-hidden="true"></span></div>
+              <div data-slot="input-group-addon" data-align="inline-end"><kbd data-slot="kbd">/</kbd></div>
+            </div>
+            <div data-slot="native-select-wrapper" class="w-full">
+              <select data-slot="native-select" id="filter-stage" aria-label="Stage">
+                <option value="all">All stages</option><option value="lead">Lead</option><option value="qualified">Qualified</option><option value="proposal">Proposal</option><option value="won">Won</option><option value="lost">Lost</option>
+              </select>
+              <span data-slot="native-select-icon" aria-hidden="true"><span data-slot="icon" data-icon="chevron-down"></span></span>
+            </div>
+            <div data-slot="native-select-wrapper" class="w-full">
+              <select data-slot="native-select" id="filter-owner" aria-label="Owner">
+                <option value="all">All owners</option><option value="ana">Ana Ruiz</option><option value="ben">Ben Okafor</option><option value="cleo">Cleo Marchetti</option><option value="dev">Dev Patel</option>
+              </select>
+              <span data-slot="native-select-icon" aria-hidden="true"><span data-slot="icon" data-icon="chevron-down"></span></span>
+            </div>
+          </div>
+
+          <div data-slot="alert" data-variant="destructive" role="alert" id="move-alert" hidden>
+            <p data-slot="alert-title">The model refused the move</p>
+            <p data-slot="alert-description" id="move-alert-text"></p>
+          </div>
+
+          <div data-slot="table-container" class="rounded-lg border" id="table-box">
+            <table data-slot="table" aria-labelledby="deals-title">
+              <thead class="bg-muted"><tr><th scope="col">Deal</th><th scope="col">Owner</th><th scope="col">Stage</th><th scope="col" data-align="end">Value</th><th scope="col">Move</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+
+          <div data-slot="empty" class="border border-dashed" id="list-empty" hidden>
+            <div data-slot="empty-header">
+              <div data-slot="empty-icon" data-variant="icon"><span data-slot="icon" data-icon="search" aria-hidden="true"></span></div>
+              <h2 data-slot="empty-title" id="empty-title">No deals match</h2>
+              <div data-slot="empty-description" id="empty-text">Nothing in the pipeline fits this search and these filters.</div>
+            </div>
+            <div data-slot="empty-content"><button data-slot="button" data-variant="outline" type="button" id="clear-filters">Clear filters</button></div>
+          </div>
+        </section>
+
+        <!-- Settings: the target, saved through the model. -->
+        <section id="view-settings" class="flex flex-col gap-4" aria-labelledby="settings-title" hidden>
+          <header data-slot="page-header" class="pb-2">
+            <p data-slot="eyebrow">Workspace</p>
+            <h1 id="settings-title">Settings</h1>
+            <p>The monthly target the team sells towards.</p>
+          </header>
+          <div class="grid gap-4 lg:grid-cols-2 items-start">
+            <form data-slot="card" id="target-form" aria-labelledby="target-title" novalidate autocomplete="off">
+              <div data-slot="card-header">
+                <h2 data-slot="card-title" id="target-title">Monthly target</h2>
+                <p data-slot="card-description">Won revenue is measured against it.</p>
+              </div>
+              <div data-slot="card-content">
+                <div data-slot="field" id="target-field">
+                  <label data-slot="label" for="target">Target</label>
+                  <div data-slot="input-group">
+                    <input data-slot="input-group-control" id="target" inputmode="numeric" placeholder="150000" aria-describedby="target-hint">
+                    <div data-slot="input-group-addon"><span data-slot="icon" data-icon="dollar-sign" aria-hidden="true"></span></div>
+                  </div>
+                  <p data-slot="field-description" id="target-hint">A whole number of dollars.</p>
+                  <p data-slot="field-error" id="target-error" hidden></p>
+                </div>
+              </div>
+              <div data-slot="card-footer"><button data-slot="button" type="submit" id="target-save">Save target</button></div>
+            </form>
+            <section data-slot="card" aria-labelledby="sample-title">
+              <div data-slot="card-header">
+                <h2 data-slot="card-title" id="sample-title">Sample pipeline</h2>
+                <p data-slot="card-description">Twelve deals and a target, to explore the dashboard with.</p>
+              </div>
+              <div data-slot="card-footer"><button data-slot="button" data-variant="outline" type="button" data-open="restore-dialog"><span data-slot="icon" data-icon="rotate-ccw" aria-hidden="true"></span>Restore the sample</button></div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog data-slot="dialog" id="add-dialog" aria-labelledby="add-title">
+    <form id="add-form" class="grid gap-4" novalidate autocomplete="off">
+      <div data-slot="dialog-header">
+        <h2 data-slot="dialog-title" id="add-title">Add a deal</h2>
+        <p data-slot="dialog-description">It joins the pipeline as a lead.</p>
+      </div>
+      <div data-slot="field" id="deal-name-field">
+        <label data-slot="label" for="deal-name">Name</label>
+        <input data-slot="input" id="deal-name" placeholder="Acme expansion">
+        <p data-slot="field-error" id="deal-name-error" hidden></p>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2 items-start">
+        <div data-slot="field" id="deal-owner-field">
+          <label data-slot="label" for="deal-owner">Owner</label>
+          <div data-slot="native-select-wrapper" class="w-full">
+            <select data-slot="native-select" id="deal-owner">
+              <option value="ana">Ana Ruiz</option><option value="ben">Ben Okafor</option><option value="cleo">Cleo Marchetti</option><option value="dev">Dev Patel</option>
+            </select>
+            <span data-slot="native-select-icon" aria-hidden="true"><span data-slot="icon" data-icon="chevron-down"></span></span>
+          </div>
+          <p data-slot="field-error" id="deal-owner-error" hidden></p>
+        </div>
+        <div data-slot="field" id="deal-value-field">
+          <label data-slot="label" for="deal-value">Value</label>
+          <div data-slot="input-group">
+            <input data-slot="input-group-control" id="deal-value" inputmode="numeric" placeholder="12000">
+            <div data-slot="input-group-addon"><span data-slot="icon" data-icon="dollar-sign" aria-hidden="true"></span></div>
+          </div>
+          <p data-slot="field-error" id="deal-value-error" hidden></p>
+        </div>
+      </div>
+      <div data-slot="alert" data-variant="destructive" role="alert" id="add-alert" hidden>
+        <p data-slot="alert-title">The model refused the deal</p>
+        <p data-slot="alert-description" id="add-alert-text"></p>
+      </div>
+      <div data-slot="dialog-footer">
+        <button data-slot="button" data-variant="outline" type="button" data-close>Cancel</button>
+        <button data-slot="button" type="submit" id="add-button">Add deal</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog data-slot="dialog" id="restore-dialog" aria-labelledby="restore-title">
+    <div data-slot="dialog-header">
+      <h2 data-slot="dialog-title" id="restore-title">Restore the sample pipeline?</h2>
+      <p data-slot="dialog-description">Your deals and your target are replaced by the sample's.</p>
+    </div>
+    <div data-slot="dialog-footer">
+      <button data-slot="button" data-variant="outline" type="button" data-close>Cancel</button>
+      <button data-slot="button" type="button" id="restore-confirm">Restore</button>
+    </div>
+  </dialog>
+</body>
+</html>

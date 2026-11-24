@@ -38,7 +38,7 @@ const EXTENSIONS = {
 [data-slot=badge] > [data-slot=icon] { width: 0.75rem; height: 0.75rem; }`,
   card: `[data-slot=card][data-variant=muted] { background: var(--muted); --tw-shadow: 0 0 #0000; ${BOX} }
 :root.immersive [data-slot=card] { background: color-mix(in srgb, var(--card) 80%, transparent); backdrop-filter: blur(16px); }`,
-  'card-title': '[data-slot=card-title] { margin: 0; font-size: var(--text-base); }',
+  'card-title': '[data-slot=card-title] { margin: 0; font-size: var(--text-base); font-family: var(--font-display); font-weight: var(--weight-display); }',
   'card-description': '[data-slot=card-description] { margin: 0; }',
   alert: `[data-slot=alert][data-variant=destructive] { color: ${ERR}; border-color: var(--destructive-border); }
 [data-slot=alert][data-variant=destructive] > [data-slot=alert-description] { color: inherit; }
@@ -63,7 +63,7 @@ const EXTENSIONS = {
   'field-description': '[data-slot=field-description] { margin: 0; }',
   label: `[data-invalid]:not([data-invalid=false]) > [data-slot=label] { color: ${ERR}; }`,
   separator: `[data-slot=separator] { margin: 0; border: 0; }
-[data-slot=separator]:where(:not([data-orientation])) { height: 1px; width: 100%; }
+[data-slot=separator]:where(:not([data-orientation])) { height: 1px; width: auto; align-self: stretch; }
 [data-slot=separator]:where([aria-orientation=vertical]) { width: 1px; height: auto; align-self: stretch; }`,
   skeleton: '[data-slot=skeleton] { display: block; min-height: calc(var(--spacing) * 4); }',
   textarea: '[data-slot=textarea][data-autosize] { resize: none; max-height: 12rem; }',

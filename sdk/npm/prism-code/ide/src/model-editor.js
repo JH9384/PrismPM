@@ -255,12 +255,28 @@ async function holoModel() {
   const holo = new Uint8Array(given.buffer.slice(given.byteOffset, given.byteOffset + given.byteLength));
   try {
     const { parseArchive, readSources } = await import(/* @vite-ignore */ EDIT + 'prism-code/archive.mjs');
-    const sources = parseArchive(holo).sections?.find((section) => section.kind === 'sources')?.body ?? null;
+    const sections = parseArchive(holo).sections ?? [];
+    const sources = sections.find((section) => section.kind === 'sources')?.body ?? null;
     if (!sources) return null;
     const decoder = new TextDecoder('utf-8', { fatal: true });
     const held = {};
     const paths = [];
     for (const file of readSources(sources)) { held['/' + file.path] = decoder.decode(file.bytes); paths.push(file.path); }
+    // The app's own page, when it has one (DK-52): its View holds prism.js, which the build writes beside an authored
+    // page and never beside the text page a model's view generates. Its files come back as view/, without prism.js,
+    // which the build writes again, so the page is edited here and the in-tab build carries it as prism-code build
+    // does. A file that is not text (an image) is left out: the editor holds text.
+    const view = sections.find((section) => section.kind === 'view')?.body ?? null;
+    if (view) {
+      const { decodeHoloview } = await import(/* @vite-ignore */ EDIT + 'prism-code/view.mjs');
+      const page = decodeHoloview(view).files;
+      if (page.has('prism.js')) {
+        for (const [name, value] of page) {
+          if (name === 'prism.js') continue;
+          try { held['/view/' + name] = decoder.decode(value?.content ?? value); paths.push('view/' + name); } catch { state.pageSkipped = [...(state.pageSkipped ?? []), name]; }
+        }
+      }
+    }
     const named = /entrypoints\s*=\s*\[\s*"([^"]+)"/.exec(held['/lexlean.toml'] ?? '')?.[1];
     const modules = paths.filter((path) => path.endsWith('.lex.tex')).sort();
     const entry = named && paths.includes(named) ? named : (modules.find((path) => /name:\s*application/.test(held['/' + path])) ?? modules[0]);

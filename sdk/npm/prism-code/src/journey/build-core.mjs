@@ -36,9 +36,9 @@ const refused = (error, reason) => ({ ok: false, code: error.code, message: erro
  * prover accepted the theorems first, and only then does a refusal say so. `sources` and `proof` are what the
  * holo carries of its model and of its proof, as `buildHolo` takes them.
  */
-export async function holoFromSnapshot(snapshot, { evaluator, snapshotBytes = null, proved = true, sources = null, proof = null, page = null } = {}) {
+export async function holoFromSnapshot(snapshot, { evaluator, snapshotBytes = null, proved = true, sources = null, proof = null, page = null, agreement = null } = {}) {
   try {
-    return { ok: true, built: await buildHolo(snapshot, { evaluator, snapshotBytes, sources, proof, page }) };
+    return { ok: true, built: await buildHolo(snapshot, { evaluator, snapshotBytes, sources, proof, page, agreement }) };
   } catch (error) {
     if (error.code === 'guest.uncovered' || error.code === 'eval.uncovered' || error.code === 'holo.profile' || error.code === 'holo.capabilities' || error.code === 'holo.facets') {
       return refused(new PrismCodeError('build.guest-uncovered', `${proved ? "Lean's kernel proved every theorem, and the holo is not built" : 'The holo is not built'}: ${error.message}. Nothing is compiled on this path, and it does not run this yet. This is a limit of the builder, not a verdict on the app. ${NO_SERVER_BUILD}`), error.code);

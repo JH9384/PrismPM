@@ -14,7 +14,7 @@ import { decodeHoloview } from '../src/view.mjs';
 import { PAGE_CLIENT, PAGE_LIMITS, appViewBundle, pageClient, pageFiles, pageKind } from '../src/journey/app-view.mjs';
 import { holoFromSnapshot } from '../src/journey/build-core.mjs';
 import { EVALUATOR_GUEST } from '../src/journey/model-guest.mjs';
-import { buildHolo } from '../src/journey/model-holo.mjs';
+import { agreementKey, buildHolo } from '../src/journey/model-holo.mjs';
 import { pageDigest } from '../src/journey/project.mjs';
 import { textViewBundle } from '../src/journey/text-view.mjs';
 import { writeStarterPage } from '../src/init-cli.mjs';
@@ -122,6 +122,27 @@ test("a holo built with the app's page carries it, answers its vectors, and is s
     assert.deepEqual((await intent.json()).outputs, [dec.decode(vector.response)]);
   } finally {
     await served.close();
+  }
+});
+
+test('a rebuild of the same guest and model reuses their agreement and writes the same bytes; only a full agreement is reused', { skip }, async () => {
+  const kept = new Map();
+  const store = { get: (key) => kept.get(key) ?? null, set: (key, value) => kept.set(key, value) };
+  const fresh = await buildHolo(snapshot(), { evaluator: evaluator(), agreement: store });
+  assert.equal(fresh.compared.reused, false);
+  assert.equal(kept.size, 1);
+  const [key, value] = [...kept][0];
+  assert.equal(key, agreementKey(fresh.guest, snapshot()));
+  assert.ok(key.includes(snapshot().semantic_id));
+  assert.deepEqual(value, { total: fresh.compared.total, agreed: fresh.compared.total });
+  const edited = page({ 'view/index.html': 'edited' });
+  const again = await buildHolo(snapshot(), { evaluator: evaluator(), agreement: store, page: edited });
+  assert.equal(again.compared.reused, true);
+  const compared = await buildHolo(snapshot(), { evaluator: evaluator(), page: edited });
+  assert.deepEqual(again.bytes, compared.bytes, 'a reused agreement writes the bytes a fresh comparison does');
+  for (const partial of [{ total: value.total, agreed: value.total - 1 }, { total: 0, agreed: 0 }, { total: 'x', agreed: 'x' }]) {
+    const built = await buildHolo(snapshot(), { evaluator: evaluator(), agreement: { get: () => partial, set: () => {} } });
+    assert.equal(built.compared.reused, false, JSON.stringify(partial));
   }
 });
 

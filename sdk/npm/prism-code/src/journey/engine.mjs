@@ -266,6 +266,36 @@ async function buildUnheld(dir, session, { log = () => {}, env = process.env, sn
  * `lakefile.toml`, `lean-toolchain` and `lake-manifest.json`. Their bytes are kept as they are on disk: they are
  * what LexLean read. `prism.toml` is the project's and is not carried (model-holo.mjs).
  */
+/**
+ * Where a project keeps the comparisons of its guest with its model (model-holo.mjs, `agreementKey`): the last few,
+ * in .prism/cache, which build owns. An entry that is not a full agreement is never answered.
+ */
+function agreementStore(dir) {
+  const file = join(dir, '.prism', 'cache', 'guest-agreement.json');
+  const read = () => {
+    try {
+      const all = JSON.parse(readFileSync(file, 'utf8'));
+      return all && typeof all === 'object' && !Array.isArray(all) ? all : {};
+    } catch {
+      return {};
+    }
+  };
+  return {
+    get: (key) => {
+      const v = read()[key];
+      return v && Number.isSafeInteger(v.total) && v.total > 0 && v.agreed === v.total ? { total: v.total, agreed: v.agreed } : null;
+    },
+    set: (key, { total, agreed }) => {
+      if (agreed !== total) return;
+      const all = read();
+      delete all[key];
+      all[key] = { total, agreed };
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, `${JSON.stringify(Object.fromEntries(Object.entries(all).slice(-8)))}\n`);
+    },
+  };
+}
+
 function carriedSources(dir) {
   return [...projectFiles(dir)].map(([path, bytes]) => ({ path: path.slice(1), bytes })).filter((file) => isSourcePath(file.path));
 }
@@ -310,7 +340,7 @@ async function buildModelApp(dir, session, { log, env, snapshot, gaps, kernel, w
   const { EVALUATOR_GUEST } = await import('./model-guest.mjs');
   log("Writing the app's holo: the evaluator guest with the model's program. Nothing is compiled.");
   // The same function a browser build calls (build-core.mjs), so the two build the same bytes.
-  const made = await holoFromSnapshot(taken.snapshot, { evaluator: readFileSync(new URL(EVALUATOR_GUEST.file, import.meta.url)), snapshotBytes: taken.bytes, sources: sources ? carriedSources(dir) : null, proof, page: projectFiles(dir) });
+  const made = await holoFromSnapshot(taken.snapshot, { evaluator: readFileSync(new URL(EVALUATOR_GUEST.file, import.meta.url)), snapshotBytes: taken.bytes, sources: sources ? carriedSources(dir) : null, proof, page: projectFiles(dir), agreement: agreementStore(dir) });
   if (!made.ok) return made;
   const { built } = made;
   const path = join(dir, '.prism', 'build', `${built.name.toLowerCase().match(/[a-z0-9]+/g)?.join('-') ?? 'app'}.holo`);
@@ -355,7 +385,7 @@ async function buildModelApp(dir, session, { log, env, snapshot, gaps, kernel, w
     // What the holo holds of its model and its proof: its snapshot, its sources, and the kernel's recorded verdict.
     carries: built.carries,
     message: ok
-      ? `Built in ${seconds} s with nothing compiled: the holo ${relative(process.cwd(), path) || path}, ${built.bytes.length} bytes, named ${built.label}, for the model sha256:${built.semanticId}. Proved: Lean's kernel accepted every one of the model's ${provedNow.theorems.length} theorems. Tested, not proved: the holo's guest is the evaluator guest running the model's program, and it answers ${acceptance.passed} of ${acceptance.total} acceptance vectors and ${built.compared.agreed} of ${built.compared.total} requests made from them as the model's own definitions do. The holo carries ${[built.carries.snapshot && "the model's semantic snapshot", built.carries.sources && 'its sources', built.carries.proof && "the record of the kernel's verdict"].filter(Boolean).join(', ') || 'no snapshot, sources or proof record'}${built.carries.proof ? ', so prism-code verify proves it again from the holo alone' : ''}. ${built.page === 'authored' ? "Its page is the app's own, from view/: authored, not proved; it reaches the model only through prism.js." : "Its page is the text page the model's view gives."}`
+      ? `Built in ${seconds} s with nothing compiled: the holo ${relative(process.cwd(), path) || path}, ${built.bytes.length} bytes, named ${built.label}, for the model sha256:${built.semanticId}. Proved: Lean's kernel accepted every one of the model's ${provedNow.theorems.length} theorems. Tested, not proved: the holo's guest is the evaluator guest running the model's program, and it answers ${acceptance.passed} of ${acceptance.total} acceptance vectors and ${built.compared.agreed} of ${built.compared.total} requests made from them as the model's own definitions do${built.compared.reused ? ', the second as an earlier build of this same guest and model compared them' : ''}. The holo carries ${[built.carries.snapshot && "the model's semantic snapshot", built.carries.sources && 'its sources', built.carries.proof && "the record of the kernel's verdict"].filter(Boolean).join(', ') || 'no snapshot, sources or proof record'}${built.carries.proof ? ', so prism-code verify proves it again from the holo alone' : ''}. ${built.page === 'authored' ? "Its page is the app's own, from view/: authored, not proved; it reaches the model only through prism.js." : "Its page is the text page the model's view gives."}`
       : `Written, but the holo does not verify or ${acceptance.failed.length} of ${acceptance.total} acceptance vectors fail through it. Nothing is recorded as built.`,
   };
 }

@@ -374,6 +374,7 @@ async function buildModelApp(dir, session, { log, env, snapshot, gaps, kernel, w
     site,
     address: built.label,
     page: built.page,
+    design: built.design ?? null,
     semanticId: `sha256:${built.semanticId}`,
     bytes: built.bytes.length,
     theorems: provedNow.theorems,

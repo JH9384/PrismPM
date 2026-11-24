@@ -5,6 +5,8 @@
  * to. Imports nothing of Node.
  */
 import { COMPONENTS } from './catalogue.mjs';
+import { shadcnParity } from './adopt.mjs';
+import { SHADCN_SOURCE } from './shadcn.mjs';
 import { DESIGN_RUNTIME, DESIGN_SCHEMA, DESIGN_SHEET } from './compile.mjs';
 import { CONTRAST_MINIMUM } from './gate.mjs';
 import { BRAND_SCALE } from './tokens.mjs';
@@ -43,10 +45,11 @@ const UTILITY_FAMILIES = Object.freeze([
 /** The design system for an app, from its theme's bytes (or the brand's). */
 export function designCatalogue(themeBytes = null) {
   const theme = resolveTheme(themeBytes);
-  const components = Object.values(COMPONENTS).map((c) => ({ slot: c.slot, group: c.group, elements: c.elements, summary: c.summary, variants: c.variants, states: c.states, a11y: c.a11y ?? null, example: c.example, runtime: c.runtime }));
+  const components = Object.values(COMPONENTS).map((c) => ({ slot: c.slot, group: c.group, elements: c.elements, summary: c.summary, variants: c.variants, states: c.states, a11y: c.a11y ?? null, example: c.example, runtime: c.runtime, origin: c.origin, source: c.source }));
   return {
     schema: DESIGN_SCHEMA,
-    source: { brand: BRAND_SOURCE, components: 'shadcn/ui new-york-v4 anatomy and metrics (MIT), written again on the brand tokens' },
+    source: { brand: BRAND_SOURCE, components: { repository: SHADCN_SOURCE.repository, commit: SHADCN_SOURCE.commit, style: SHADCN_SOURCE.style, license: SHADCN_SOURCE.license, tailwind: SHADCN_SOURCE.tailwind, how: "shadcn/ui's own classes, compiled per data-slot by Tailwind; Prism's additions are kept apart" } },
+    shadcn: shadcnParity(),
     theme: { name: theme.name, file: THEME_FILE, schema: THEME_SCHEMA, modes: theme.modes, colors: { light: theme.light, dark: theme.dark }, radius: theme.radius, font: theme.font },
     tokens: { space: BRAND_SCALE.space, radius: theme.radius, text: BRAND_SCALE.text, leading: PRISM_ADDITIONS.leading, weight: BRAND_SCALE.weight, tracking: BRAND_SCALE.tracking, motion: { duration: BRAND_SCALE.duration, ease: BRAND_SCALE.ease }, shadow: PRISM_ADDITIONS.shadow, z: PRISM_ADDITIONS.z, size: PRISM_ADDITIONS.size, control: PRISM_ADDITIONS.control, breakpoint: PRISM_ADDITIONS.breakpoint, print: PRISM_ADDITIONS.print, colorRoles: COLOR_ROLES, modes: MODES },
     presets: Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [k, { name: p.name, modes: p.modes ?? ['light', 'dark'], display: p.font?.display === 'serif' ? 'serif' : 'brand', primary: { light: resolveTheme(new TextEncoder().encode(JSON.stringify({ schema: THEME_SCHEMA, preset: k }))).light.primary, dark: resolveTheme(new TextEncoder().encode(JSON.stringify({ schema: THEME_SCHEMA, preset: k }))).dark.primary } }])),
@@ -88,9 +91,13 @@ export function designMarkdown(themeBytes = null) {
   for (const c of d.components) {
     if (c.group !== group) { group = c.group; lines.push(`### ${group[0].toUpperCase()}${group.slice(1)}`, ''); }
     const variants = Object.entries(c.variants).map(([k, v]) => `${k}: ${v.filter(Boolean).join(', ') || 'set'}`).join('; ');
-    lines.push(`- **${c.slot}** on ${c.elements.map((e) => `\`<${e}>\``).join(' or ')}. ${c.summary}${variants ? ` Variants: ${variants}.` : ''}${c.a11y ? ` ${c.a11y}` : ''}`);
+    // A part of a shadcn component with nothing of its own to say is listed with its family, in prism.design/1.
+    if (c.origin === 'shadcn' && !c.example.startsWith('<') && c.summary.startsWith('A part of')) continue;
+    lines.push(`- **${c.slot}**${c.origin === 'shadcn' ? ' (shadcn/ui)' : ''} on ${c.elements.map((e) => (e === '*' ? 'any element' : `\`<${e}>\``)).join(' or ')}.${c.summary}${variants ? ` Variants: ${variants}.` : ''}${c.a11y ? ` ${c.a11y}` : ''}`);
     lines.push(`  \`${c.example.replace(/`/g, "'")}\``);
   }
+  lines.push('', '## shadcn/ui', '', `The components marked (shadcn/ui) take their styles from shadcn's own source (${d.source.components.repository} at ${d.source.components.commit.slice(0, 12)}, ${d.source.components.style}, ${d.source.components.license}), compiled per data-slot. Write the markup its components render: the same data-slot names, data-variant and data-size. Every part of a shadcn component is a slot too (card-header, item-media, field-label, sidebar-menu-button…); prism-code design --json lists them all.`, '');
+  for (const row of d.shadcn) lines.push(`- ${row.component}: ${row.status}.`);
   lines.push('', '## Icons', '', `${d.icons.names.length} icons from ${d.icons.source.package} ${d.icons.source.version} (${d.icons.source.license}), named by \`data-icon\` on \`<span data-slot="icon">\`: ${d.icons.names.join(', ')}.`);
   lines.push('', '## Utilities', '', `Prefixes: ${d.utilities.prefixes.map((p) => `\`${p}:\``).join(', ')}. ${d.utilities.count} names in all.`, '');
   for (const f of d.utilities.families) lines.push(`- **${f.family}**: ${f.names}${f.steps ? `. Steps: ${f.steps.join(', ')}` : ''}.`);

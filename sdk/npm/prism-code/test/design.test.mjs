@@ -9,6 +9,9 @@ import { join } from 'node:path';
 import { tokensModule } from '../scripts/design-tokens.mjs';
 import { iconsModule } from '../scripts/design-icons.mjs';
 import { ICONS } from '../src/design/icons.mjs';
+import { ADOPTED_FILES, shadcnParity } from '../src/design/adopt.mjs';
+import { SHADCN_CSS, SHADCN_SLOTS, SHADCN_SOURCE } from '../src/design/shadcn.mjs';
+import { kappa } from '../src/blake3.mjs';
 import { COMPONENTS, CONTRAST_PAIRS } from '../src/design/catalogue.mjs';
 import { DESIGN_RUNTIME, DESIGN_SHEET, compileDesign, usesDesign } from '../src/design/compile.mjs';
 import { designCatalogue, designMarkdown, DESIGN_RULES } from '../src/design/describe.mjs';
@@ -213,4 +216,38 @@ test('a class kept in a script string is compiled, and toasts are found however 
   const made = compileDesign(new Map([['index.html', enc.encode(HEAD)], ['app.js', enc.encode("const { toast } = ui; const wide = 'gap-24 md:grid-cols-5'; ui.h('div', { class: wide }); toast('Saved');")]]));
   assert.ok(made.utilities.includes('gap-24') && made.utilities.includes('md:grid-cols-5'));
   assert.ok(made.parts.includes('toast'));
+});
+
+test("the shadcn/ui components are shadcn's own: compiled from its pinned source, each file held to its label, with Prism's additions apart", () => {
+  assert.equal(SHADCN_SOURCE.repository, 'shadcn-ui/ui');
+  assert.equal(SHADCN_SOURCE.license, 'MIT');
+  assert.match(SHADCN_SOURCE.commit, /^[0-9a-f]{40}$/);
+  assert.deepEqual(Object.keys(SHADCN_SOURCE.files).sort(), [...ADOPTED_FILES].sort());
+  for (const file of ADOPTED_FILES) {
+    const bytes = new Uint8Array(readFileSync(new URL(`../design-source/shadcn-ui/ui/${file}`, import.meta.url)));
+    assert.equal(SHADCN_SOURCE.files[file], kappa(bytes), `${file} is not the source shadcn.mjs was written from; run scripts/design-shadcn.mjs`);
+  }
+  // Every slot the source marks is in the catalogue under shadcn's own name, with shadcn's rules first.
+  const taken = Object.values(COMPONENTS).filter((c) => c.origin === 'shadcn');
+  assert.ok(taken.length >= 100, String(taken.length));
+  for (const c of taken) {
+    assert.ok(SHADCN_SLOTS[c.slot] && c.source === SHADCN_SLOTS[c.slot].file, c.slot);
+    assert.ok(c.css.startsWith(SHADCN_CSS[c.slot]), c.slot);
+  }
+  for (const slot of ['card', 'card-header', 'card-action', 'button', 'badge', 'item', 'item-media', 'field', 'field-label', 'empty', 'input-group', 'input-group-addon', 'sidebar-menu-button', 'tabs-trigger', 'toggle-group-item', 'breadcrumb', 'native-select', 'kbd', 'table']) assert.equal(COMPONENTS[slot]?.origin, 'shadcn', slot);
+  assert.deepEqual(COMPONENTS.button.variants['data-variant'].slice(0, 6), ['default', 'destructive', 'outline', 'secondary', 'ghost', 'link']);
+  // No variable of the sheet names itself, and the parity table says where every shadcn component stands.
+  assert.doesNotMatch(tokenSheet(), /(--[\w-]+):\s*var\(\1\)/);
+  const parity = shadcnParity();
+  assert.equal(parity.filter((p) => p.status === 'shadcn source').length, ADOPTED_FILES.length);
+  assert.ok(parity.some((p) => p.component === 'dialog' && p.status.startsWith('Prism, on a native element')));
+});
+
+test("a page's sheet and runtime are named by their κ-labels, the same for the same page", () => {
+  const files = page('<main class="p-4"><button data-slot="button">Go</button></main>');
+  const a = appViewBundle(VIEW, LIMITS, files).design;
+  const b = appViewBundle(VIEW, LIMITS, new Map(files)).design;
+  assert.match(a.sheet, /^blake3:[0-9a-f]{64}$/);
+  assert.match(a.runtime, /^blake3:[0-9a-f]{64}$/);
+  assert.deepEqual(a, b);
 });

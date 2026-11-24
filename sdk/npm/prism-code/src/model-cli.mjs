@@ -264,7 +264,7 @@ export async function modelBuild(path, { project: explicit = null, out = null, s
   const built = await build(project.dir, session, { env, log, sources, root: project.root });
   if (built.ok) session.status.lastBuild = { source: sourceDigest(project.dir), result: { ok: true, address: built.address } };
   writeSession(project.dir, session);
-  const summary = { ...gated.summary, vectorsPassed: built.vectors?.passed ?? 0, vectorsTotal: built.vectors?.total ?? 0, ...(built.carries ? { carries: built.carries } : {}), ...(built.page ? { page: built.page } : {}) };
+  const summary = { ...gated.summary, vectorsPassed: built.vectors?.passed ?? 0, vectorsTotal: built.vectors?.total ?? 0, ...(built.carries ? { carries: built.carries } : {}), ...(built.page ? { page: built.page } : {}), ...(built.design ? { design: { components: built.design.components.length, sheet: built.design.sheet, runtime: built.design.runtime } } : {}) };
   if (!built.ok) return answer('build', started, EXIT.FAILED, summary, [...gated.diagnostics, ...stepDiagnostics(built, new PrismCodeError('build.failed', ''))]);
   const written = built.holo ?? built.app;
   let artifact = written;

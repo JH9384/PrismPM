@@ -7,6 +7,7 @@
  * and anything else is refused by the gate (gate.mjs), so the scale is the only scale.
  */
 import { BRAND_SCALE, BRAND_SOURCE, BRAND_THEMES } from './tokens.mjs';
+import { SHADCN_BASE } from './shadcn.mjs';
 
 export { BRAND_SOURCE };
 
@@ -134,6 +135,7 @@ export function tokenSheet(theme = resolveTheme()) {
     ['font-serif', a.serif],
     ['weight-display', /(^|[^-])\bserif\s*$/.test(theme.font.display) ? '400' : '600'],
     ...Object.entries(theme.radius).map(([k, v]) => [`radius-${k}`, v]),
+    ['radius', theme.radius.lg],
     ['radius-none', '0'], ['radius-full', '9999px'],
     ...Object.entries(s.text).map(([k, v]) => [`text-${k}`, v]),
     ...Object.entries(a.leading).map(([k, v]) => [`leading-${k}`, v]),
@@ -151,7 +153,7 @@ export function tokenSheet(theme = resolveTheme()) {
   const dark = Object.entries(theme.dark);
   const lightOnly = !theme.modes.includes('dark');
   const darkOnly = !theme.modes.includes('light');
-  const parts = [`:root {\n${props(shared)}\n}`];
+  const parts = [SHADCN_BASE, `:root {\n${props(shared)}\n}`];
   if (darkOnly) {
     parts.push(`:root {\n  color-scheme: dark;\n${props(dark)}\n}`);
   } else {

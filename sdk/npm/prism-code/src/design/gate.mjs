@@ -44,6 +44,8 @@ const TOKENS = (() => {
   for (const k of Object.keys(PRISM_ADDITIONS.print)) names.add(k);
   for (const k of Object.keys(PRISM_ADDITIONS.space)) names.add(`space-${k}`);
   names.add('font-serif');
+  names.add('radius');
+  names.add('spacing');
   names.add('weight-display');
   return names;
 })();
@@ -193,7 +195,7 @@ export function checkDesign(projectFiles) {
       continue;
     }
     if (component.runtime) runtimeNeeded.push(s.name);
-    if (s.tag && !component.elements.includes(s.tag)) {
+    if (s.tag && !component.elements.includes('*') && !component.elements.includes(s.tag)) {
       out.push(fail('design.slot', at(s.file), s.line, `${s.name} is put on <${s.tag}>`, `Put it on <${component.elements[0]}>${component.elements.length > 1 ? ` (or ${component.elements.slice(1).map((e) => `<${e}>`).join(', ')})` : ''}, which gives it the right role and keyboard behaviour.`));
     }
     if (s.attrs) {

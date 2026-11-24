@@ -49,3 +49,6 @@ sdk/npm/prism-code/skill/references/design.md text eol=lf
 skills/prism/references/design.md text eol=lf
 sdk/npm/prism-code/design-source/lucide-icons.json text eol=lf
 sdk/npm/prism-code/src/design/icons.mjs text eol=lf
+# shadcn/ui's sources are held to their labels, and the styles compiled from them are compared byte for byte (DK-54).
+sdk/npm/prism-code/design-source/shadcn-ui/** text eol=lf
+sdk/npm/prism-code/src/design/shadcn.mjs text eol=lf

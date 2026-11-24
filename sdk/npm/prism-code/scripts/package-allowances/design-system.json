@@ -1,4 +1,4 @@
 {
-  "kib": 360,
-  "reason": "The design system (DK-54): src/design/, the catalogue of components with their CSS (about 85 KiB), the runtime, compiler, gate, tokens and utilities (about 95 KiB), 156 lucide icons (about 28 KiB, ISC), and the skill references written from them: design.md (about 33 KiB) and one page per reference app, six apps at about 20 KiB each."
+  "kib": 470,
+  "reason": "The design system (DK-54): src/design/, shadcn/ui's own component styles compiled from its source (about 100 KiB, MIT), Prism's components (about 75 KiB), the runtime, compiler, gate, tokens and utilities (about 100 KiB), 156 lucide icons (about 28 KiB, ISC), and the skill references written from them: design.md (about 40 KiB) and one page per reference app, six apps at about 20 KiB each."
 }

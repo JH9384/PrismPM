@@ -2,7 +2,7 @@
 
 Written by scripts/design-reference.mjs from examples/design/ in the PrismPM repository. Imitate its structure; take the model's protocol from your own model.
 
-A reference app for Prism's design system (DK-54). It shows how to build a conversation app: three conversations with
+A reference app for Prism's design system (DK-54). The product is called Hearth. It shows how to build a conversation app: three conversations with
 unread counts, message validation, a slash command and a demo contact who replies, all decided by a LexLean model.
 The page is built only from the catalogue, and the model works without a network.
 
@@ -13,8 +13,32 @@ node examples/design/build.mjs messenger <out-dir>
 ```
 
 This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/Contract.lex.tex`), the
-page (`app/view/`), the register (`model/ids.toml`), its scenarios (`features/suites/contract.feature`) and the
+page (`app/view/`), its look (`app/design/theme.json` and the words in `app/DESIGN.md`), the register (`model/ids.toml`), its scenarios (`features/suites/contract.feature`) and the
 `CONFORMANCE.md` that `build` generates from them. `lexlean.toml` and `lexlean.lock` are the template's, unchanged.
+
+## app/DESIGN.md
+
+```markdown
+# Hearth, the look
+
+Hearth is a warm messenger, set on paper rather than white, with one accent.
+
+- Theme: the `terracotta` preset (`app/design/theme.json`), unchanged. That is warm paper, a terracotta accent (#a2462a in light, #f0a487 in dark) and larger radii on surfaces.
+- Type: the display face is the preset's serif, a stack that every system has: Iowan Old Style, Palatino Linotype, Palatino, URW Palladio L, P052, Book Antiqua, Georgia, then the generic serif. It sets the wordmark, the conversation's name and the empty state's title at regular weight. Everything else is the brand's sans.
+- One accent: terracotta marks the send button, the wordmark's mark, unread counts, my own bubbles and the tint behind contacts' initials. Everything else is ink and paper.
+- Icons: few, each with a job. They are the wordmark's mark (message-circle), search, send, the proof mark (shield-check) and the empty conversation.
+- Rhythm: 16 px of space around the sidebar, 24 px of padding in the conversation's header, larger avatars (48 px) in the list, and a centred column for the thread and the composer.
+- Modes: light, dark and immersive, all from the preset and the catalogue. The page has no colour of its own.
+```
+
+## app/design/theme.json
+
+```json
+{
+  "schema": "prism/theme/1",
+  "preset": "terracotta"
+}
+```
 
 ## app/view/app.js
 
@@ -94,27 +118,31 @@ function lastLine(k) {
   return last.from === 'me' ? `You: ${last.text}` : last.text;
 }
 
+// The search box narrows the list the page draws; it changes nothing in the model.
+const search = $('search');
+const matches = (name) => name.toLowerCase().includes(search.value.trim().toLowerCase());
+
 function drawList() {
-  list.replaceChildren(...names.map((name, k) => {
+  const shown = names.map((name, k) => [name, k]).filter(([name]) => matches(name));
+  $('no-match').hidden = shown.length > 0;
+  list.replaceChildren(...shown.map(([name, k]) => {
     const { unread } = state.conversations[k];
     const open = state.open === k;
     return h('li', null, h('button', {
       slot: 'list-item', type: 'button', 'aria-current': open ? 'true' : false, onclick: () => choose(k),
     },
-    h('span', { slot: 'avatar', 'data-name': name, 'aria-hidden': 'true' }),
+    h('span', { slot: 'avatar', size: 'lg', class: 'bg-primary/20 text-foreground', 'data-name': name, 'aria-hidden': 'true' }),
     h('span', { class: 'grid flex-1 min-w-0' },
       h('span', { class: unread ? 'font-semibold truncate' : 'font-medium truncate' }, name),
-      // On the chosen row's accent the muted colour is under 4.5:1, so that row's last line keeps the row's own colour.
-      h('span', { class: `text-xs truncate${open ? '' : ' text-muted-foreground'}${waiting(k) ? ' italic' : ''}` }, lastLine(k))),
+      h('span', { class: waiting(k) ? 'italic text-primary truncate' : 'text-muted-foreground truncate' }, lastLine(k))),
     unread ? h('span', { slot: 'badge' }, h('span', { 'aria-hidden': 'true' }, String(unread)), h('span', { class: 'sr-only' }, `${unread} unread`)) : null));
   }));
 }
 
 function bubble(m, k) {
   const who = h('span', { class: 'sr-only' }, m.from === 'me' ? 'You: ' : `${names[k]}: `);
-  // The refusal in the model's words. A plain line, not the bubble's <small>, whose faded colour is under 4.5:1 on a
-  // failed bubble.
-  const note = m.failed ? h('span', { class: 'block mt-1 text-xs font-medium' }, `Not sent: ${m.failed}`) : m.pending ? h('span', { class: 'sr-only' }, 'Sending') : null;
+  // The refusal, in the model's words.
+  const note = m.failed ? h('small', null, `Not sent: ${m.failed}`) : m.pending ? h('span', { class: 'sr-only' }, 'Sending') : null;
   return h('li', { slot: 'bubble', from: m.from, 'data-pending': Boolean(m.pending), 'data-failed': Boolean(m.failed) }, who, m.text, note);
 }
 
@@ -129,7 +157,6 @@ function drawThread() {
   $('empty').hidden = !empty;
   thread.hidden = empty;
   if (empty) {
-    $('empty-avatar').textContent = names[k].split(' ').map((w) => w[0]).join('');
     $('empty-title').textContent = `No messages with ${firstName(k)} yet`;
   }
 }
@@ -138,7 +165,7 @@ function drawHeader() {
   const k = state.open;
   $('pane-title').textContent = names[k];
   $('pane-avatar').textContent = names[k].split(' ').map((w) => w[0]).join('');
-  $('pane-status').textContent = waiting(k) ? 'typing…' : 'Replies come from the model';
+  $('pane-status').textContent = waiting(k) ? 'typing…' : 'Demo contact · replies come from the model';
   input.placeholder = `Message ${firstName(k)}`;
 }
 
@@ -219,6 +246,8 @@ async function start() {
     $('sidebar').removeAttribute('aria-busy');
     $('loading').remove();
     input.disabled = false;
+    search.disabled = false;
+    search.addEventListener('input', drawList);
     send.disabled = false;
     draw();
     drain();
@@ -239,14 +268,15 @@ start();
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Messenger</title>
+  <title>Hearth</title>
   <!--
     The messenger's page, built from the Prism design system: components named with data-slot and utilities with
-    Tailwind's names, bound to the brand's tokens (prism-code design lists them all; check refuses anything else).
+    Tailwind's names, bound to the theme's tokens (prism-code design lists them all; check refuses anything else).
     Every rule is the model's (app/src/Contract.lex.tex). The build writes prism.css, prism-ui.js and prism.js beside
     these files; the page asks the model with
     const { invoke } = globalThis.prism;  const answer = await invoke(text);
   -->
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="prism.css">
   <script src="prism-ui.js"></script>
   <script type="module" src="prism.js"></script>
@@ -254,61 +284,71 @@ start();
 </head>
 <body>
   <div data-slot="app" class="h-screen">
-    <header data-slot="toolbar">
-      <div class="flex items-center gap-3 min-w-0">
-        <span data-slot="avatar" data-size="sm" class="bg-primary text-primary-foreground" aria-hidden="true">M</span>
-        <h1 class="text-base font-semibold truncate">Messenger</h1>
-      </div>
-      <span data-slot="badge" data-variant="success" data-tooltip="Every rule and every reply is the app's model, whose guarantees Lean's kernel proved">Proved model</span>
-    </header>
-
     <div data-slot="split">
-      <aside data-slot="sidebar" aria-label="Conversations" id="sidebar" aria-busy="true">
-        <p class="px-3 pt-1 text-xs font-medium uppercase tracking-caps text-muted-foreground">Chats</p>
-        <ul data-slot="list" id="conversations">
-          <li class="flex items-center gap-3 px-3 py-2" aria-hidden="true"><span data-slot="skeleton" class="size-8 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
-          <li class="flex items-center gap-3 px-3 py-2" aria-hidden="true"><span data-slot="skeleton" class="size-8 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
-          <li class="flex items-center gap-3 px-3 py-2" aria-hidden="true"><span data-slot="skeleton" class="size-8 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
-        </ul>
-        <p class="sr-only" id="loading">Loading conversations</p>
+      <aside data-slot="sidebar" aria-label="Conversations" class="gap-4 p-4" id="sidebar" aria-busy="true">
+        <div data-slot="brand" class="px-2 pt-1">
+          <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="message-circle"></span></span>
+          <h1 data-slot="brand-name">Hearth</h1>
+        </div>
+
+        <div class="relative">
+          <label class="sr-only" for="search">Search conversations</label>
+          <span data-slot="icon" data-icon="search" class="absolute left-3 top-3 text-muted-foreground" aria-hidden="true"></span>
+          <input data-slot="input" id="search" type="search" placeholder="Search" autocomplete="off" class="pl-10" disabled>
+        </div>
+
+        <div class="grid gap-1">
+          <p data-slot="eyebrow" class="px-3 text-xs font-medium uppercase tracking-caps text-muted-foreground">Chats</p>
+          <ul data-slot="list" id="conversations">
+            <li class="flex items-center gap-3 px-3 py-3" aria-hidden="true"><span data-slot="skeleton" class="size-10 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
+            <li class="flex items-center gap-3 px-3 py-3" aria-hidden="true"><span data-slot="skeleton" class="size-10 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
+            <li class="flex items-center gap-3 px-3 py-3" aria-hidden="true"><span data-slot="skeleton" class="size-10 rounded-full"></span><span class="grid flex-1 gap-2"><span data-slot="skeleton" class="h-3 w-16"></span><span data-slot="skeleton" class="h-3 w-full"></span></span></li>
+          </ul>
+          <p class="px-3 py-2 text-sm text-muted-foreground" id="no-match" hidden>No conversation matches.</p>
+          <p class="sr-only" id="loading">Loading conversations</p>
+        </div>
+
+        <p class="hidden md:flex items-center gap-2 mt-auto px-3 text-xs text-muted-foreground">
+          <span data-slot="icon" data-icon="shield-check" aria-hidden="true"></span>
+          Every rule and reply is the app's proved model.
+        </p>
       </aside>
 
       <main class="flex flex-col min-h-0 min-w-0">
-        <div data-slot="toolbar" id="pane-header">
+        <div data-slot="toolbar" class="px-6" id="pane-header">
           <div class="flex items-center gap-3 min-w-0">
-            <span data-slot="avatar" id="pane-avatar" aria-hidden="true"></span>
+            <span data-slot="avatar" class="bg-primary/20 text-foreground" id="pane-avatar" aria-hidden="true"></span>
             <div class="grid min-w-0">
-              <h2 class="text-sm font-semibold truncate" id="pane-title">Conversation</h2>
+              <h2 class="font-display text-xl font-normal leading-tight truncate" id="pane-title">Conversation</h2>
               <p class="text-xs text-muted-foreground truncate" id="pane-status">Loading</p>
             </div>
           </div>
+          <span data-slot="badge" data-variant="outline" data-tooltip="Every answer is computed by the app's model, whose rules Lean's kernel proved"><span data-slot="icon" data-icon="shield-check" aria-hidden="true"></span>Proved</span>
         </div>
 
         <div data-slot="scroll-area" data-stick="bottom" class="flex-1" tabindex="0" aria-label="Messages" id="messages">
-          <div class="flex flex-col w-full max-w-3xl mx-auto">
+          <div class="flex flex-col w-full max-w-3xl mx-auto px-2 py-4">
             <div data-slot="alert" data-variant="destructive" role="alert" class="m-4" id="error" hidden>
               <p data-slot="alert-title">The model did not answer</p>
               <p data-slot="alert-description" id="error-text"></p>
             </div>
-            <div data-slot="empty" class="m-4" id="empty" hidden>
-              <span data-slot="avatar" data-size="lg" id="empty-avatar" aria-hidden="true"></span>
-              <h3 id="empty-title">No messages yet</h3>
-              <p id="empty-text">Say hello. Every reply comes from the app's model, on this machine.</p>
-              <button data-slot="button" data-variant="outline" data-size="sm" type="button" id="empty-action">Write the first message</button>
+            <div data-slot="empty" class="m-4 gap-3 py-16" id="empty" hidden>
+              <span data-slot="icon" data-icon="message-circle" data-size="xl" class="text-primary" aria-hidden="true"></span>
+              <h3 class="font-display text-2xl font-normal" id="empty-title">No messages yet</h3>
+              <p>Say hello. Every reply comes from the app's model, on this machine.</p>
+              <button data-slot="button" type="button" id="empty-action">Write the first message</button>
             </div>
             <ol data-slot="thread" aria-live="polite" aria-label="Messages" id="thread"></ol>
           </div>
         </div>
 
-        <div class="w-full max-w-3xl mx-auto">
+        <div class="w-full max-w-3xl mx-auto px-2">
           <form data-slot="composer" id="composer" autocomplete="off">
             <label class="sr-only" for="message">Message</label>
             <textarea data-slot="textarea" data-autosize id="message" rows="1" placeholder="Write a message" disabled></textarea>
-            <button data-slot="button" data-size="icon" id="send" type="submit" aria-label="Send" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
+            <button data-slot="button" data-size="icon" id="send" type="submit" aria-label="Send" disabled><span data-slot="icon" data-icon="send" aria-hidden="true"></span></button>
           </form>
-          <p class="px-4 pb-3 text-center text-xs text-muted-foreground">Enter sends, Shift+Enter starts a line. Try /shrug. The model's rules are proved; this page only shows its answers.</p>
+          <p class="px-4 pb-4 text-center text-xs text-muted-foreground">Enter sends, Shift+Enter starts a line. Try /shrug.</p>
         </div>
       </main>
     </div>

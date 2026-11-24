@@ -614,6 +614,9 @@ An authored page is held to the Prism design system (`prism.design/1`, DK-54).
 Its look is said only in the catalogue's words: components named by
 `data-slot` (with `data-variant` and `data-size`) on the elements each is
 made for, and utilities with Tailwind's names, each bound to a token. The
+components shadcn/ui has are styled by shadcn/ui's own classes, compiled per
+slot from its source at a pinned commit and never rewritten by hand; what
+Prism adds to one is kept apart from it. The
 tokens are generated from the Hologram brand kit's DTCG file at a pinned
 commit, never copied by hand; an app may set its colour roles, radii, families
 and modes in `design/theme.json` (`prism/theme/1`) beside the model, outside

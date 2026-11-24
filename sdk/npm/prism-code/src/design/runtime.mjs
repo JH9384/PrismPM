@@ -16,11 +16,18 @@ function core(ui) {
     if (event.source !== parent || event.source === window) return;
     const mode = event.data && event.data.holospaceTheme;
     if (mode !== 'light' && mode !== 'dark' && mode !== 'immersive') return;
+    root.dataset.themed = 'frame';
     root.classList.toggle('light', mode === 'light');
     root.classList.toggle('dark', mode !== 'light');
     root.classList.toggle('immersive', mode === 'immersive');
     dispatchEvent(new CustomEvent('ui:theme', { detail: mode }));
   });
+  if (!root.classList.contains('light') && !root.classList.contains('dark')) {
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    const follow = () => { if (!root.classList.contains('light') && !root.dataset.themed) root.classList.toggle('dark', dark.matches); };
+    follow();
+    dark.addEventListener('change', follow);
+  }
   ui.token = (name) => getComputedStyle(root).getPropertyValue(`--${String(name).replace(/^--/, '')}`).trim();
   ui.h = (tag, attrs, ...children) => {
     const el = document.createElement(tag);
@@ -88,11 +95,13 @@ function tabs(ui) {
     const list = box.querySelector('[data-slot=tabs-list]');
     if (!list) return;
     list.setAttribute('role', 'tablist');
+    if (!box.dataset.orientation) box.dataset.orientation = 'horizontal';
     const triggers = () => [...list.querySelectorAll('[data-slot=tabs-trigger]')];
     const select = (trigger, focus) => {
       for (const t of triggers()) {
         const on = t === trigger;
         t.setAttribute('aria-selected', String(on));
+        t.dataset.state = on ? 'active' : 'inactive';
         t.tabIndex = on ? 0 : -1;
         const panel = document.getElementById(t.getAttribute('aria-controls'));
         if (panel) { panel.hidden = !on; panel.setAttribute('role', 'tabpanel'); panel.tabIndex = 0; if (t.id) panel.setAttribute('aria-labelledby', t.id); }
@@ -112,6 +121,20 @@ function tabs(ui) {
       e.preventDefault();
       select(all[(next + all.length) % all.length], true);
     });
+  });
+}
+
+function toggle(ui) {
+  const set = (el, on) => { el.dataset.state = on ? 'on' : 'off'; el.setAttribute('aria-pressed', String(on)); };
+  ui.each('[data-slot=toggle], [data-slot=toggle-group-item]', (el) => set(el, el.dataset.state === 'on' || el.getAttribute('aria-pressed') === 'true'));
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-slot=toggle], [data-slot=toggle-group-item]');
+    if (!el || el.disabled) return;
+    const group = el.closest('[data-slot=toggle-group]');
+    if (group && group.dataset.type !== 'multiple') {
+      for (const other of group.querySelectorAll('[data-slot=toggle-group-item]')) set(other, other === el);
+    } else set(el, el.dataset.state !== 'on');
+    (group || el).dispatchEvent(new CustomEvent('ui:toggle', { bubbles: true, detail: { value: el.value || el.dataset.value || null, on: el.dataset.state === 'on' } }));
   });
 }
 
@@ -397,7 +420,7 @@ function popover(ui) {
 }
 
 /** Every part, by name; `core` is in every page's script. */
-export const RUNTIME_PARTS = Object.freeze({ core, avatar, dialog, tabs, tooltip, toast, chart, board, pile, scroll, autosize, composer, popover });
+export const RUNTIME_PARTS = Object.freeze({ core, avatar, dialog, tabs, toggle, tooltip, toast, chart, board, pile, scroll, autosize, composer, popover });
 
 /**
  * The text of `prism-ui.js` for the named parts: core first, then the rest in RUNTIME_PARTS order, so the same set

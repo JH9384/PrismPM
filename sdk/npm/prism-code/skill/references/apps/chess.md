@@ -2,7 +2,7 @@
 
 Written by scripts/design-reference.mjs from examples/design/ in the PrismPM repository. Imitate its structure; take the model's protocol from your own model.
 
-Chess by the full rules, in the Deep Space theme. The model in `app/src/Contract.lex.tex` decides every rule: legal moves, check, checkmate, stalemate, castling, en passant and promotion. Lean's kernel proves its 26 theorems, and the build replays its 40 acceptance vectors. The page in `app/view/` is built only from the catalogue. It holds the position the model last answered, sends it back with a square or a move, and draws the answer. The page is authored, not proved.
+Starboard is chess by the full rules, in the Deep Space theme. The model in `app/src/Contract.lex.tex` decides every rule: legal moves, check, checkmate, stalemate, castling, en passant and promotion. Lean's kernel proves its 26 theorems, and the build replays its 40 acceptance vectors. The page in `app/view/` is built only from the catalogue. It holds the position the model last answered, sends it back with a square or a move, and draws the answer. The page is authored, not proved.
 
 This folder holds only what differs from `prism-code init`. To rebuild it from nothing:
 
@@ -15,16 +15,23 @@ That runs `init`, lays these files over the result, then runs `lock`, `check`, `
 ## app/DESIGN.md
 
 ```markdown
-# Design: Deep Space
+# Design: Starboard, in Deep Space
 
-The look of this app, in words. Its tokens are in `design/theme.json`; re-read this before changing the page.
+This file describes the look of the app in words. Its tokens are in `design/theme.json`. Re-read this before changing the page.
 
-- **Ground.** Dark only: a deep navy ground (`#050a17`) with slightly lifted navy surfaces for cards and the toolbar. There is no light mode; immersive mode keeps the navy surfaces over the frame's photo.
-- **Accents.** Cyan (`primary`, `#3ddcff`) for the one default action and focus rings; amber (`brand`, `#ffb547`) for the side to move when it is black, and for black's pieces. White's pieces are the foreground ice (`#e4eeff`).
-- **Type.** The display family is a squared, technical face: Orbitron where installed, then Bahnschrift, Eurostile, DIN Alternate, Segoe UI. Body text keeps the brand's sans. The app's name is set in capitals with wide tracking.
-- **Shape.** Tighter radii than the brand (0.25 to 0.75 rem): instrument panels, not pillows.
-- **Density.** Comfortable: the board is the largest thing on every screen; the game card and the move list sit beside it on a desktop and under it on a phone.
-- **Restraint.** No glow, no gradients and no colour outside the theme's roles. Every pair of text and surface passes 4.5:1, which `prism-code check` confirms.
+- **Product.** Starboard. The toolbar holds the wordmark: a crown icon on the accent, then the name in the display face.
+- **Theme.** Deep Space, written by hand rather than from the `midnight` preset. Midnight's navy, gold and serif read as a club room. The brief asked for a sci-fi look, and the cool navy with one cyan accent does that better.
+- **Ground.** Dark only. The ground is deep navy (`#050a17`); cards and the toolbar sit on slightly lifted navy. There is no light mode. In immersive mode the navy surfaces stay and the frame's photo shows through.
+- **One accent.** Cyan (`#3ddcff`), as both `primary` and `brand`. It marks the wordmark, the one default button, focus, the selected square and the last move, and nothing else. Status colour is semantic: green for "to move" and play, red for check and mate, amber for stalemate.
+- **Pieces.** These are the catalogue's paper and ink (`data-piece`), each outlined in the other, so they read the same in every theme.
+- **Type.** The display face is squared and technical: Orbitron where installed, then Bahnschrift, Eurostile, DIN Alternate, Segoe UI. It is used for the wordmark and the large status line ("White to move"), with a small uppercase eyebrow above that line. Body text keeps the brand's sans.
+- **Icons.** There are four, each with a job:
+  - crown, the mark;
+  - undo-2, Undo;
+  - rotate-ccw, New game;
+  - trophy, the result.
+- **Shape and rhythm.** Radii are tighter than the brand's (0.25 to 0.75 rem). Spacing is generous (gaps of 1.5 to 2 rem). The board is the largest thing on every screen. Its coordinates sit beside it on the ground, not inside the squares, where they could not reach 4.5:1.
+- **Restraint.** No glow, no gradients and no colour outside the theme's roles. Every pair of text and surface passes 4.5:1.
 ```
 
 ## app/design/theme.json
@@ -33,7 +40,9 @@ The look of this app, in words. Its tokens are in `design/theme.json`; re-read t
 {
   "schema": "prism/theme/1",
   "name": "Deep Space",
-  "modes": ["dark"],
+  "modes": [
+    "dark"
+  ],
   "dark": {
     "background": "#050a17",
     "foreground": "#e4eeff",
@@ -49,8 +58,8 @@ The look of this app, in words. Its tokens are in `design/theme.json`; re-read t
     "muted-foreground": "#94a8c9",
     "accent": "#15264a",
     "accent-foreground": "#e4eeff",
-    "brand": "#ffb547",
-    "brand-foreground": "#1d1200",
+    "brand": "#3ddcff",
+    "brand-foreground": "#03111d",
     "destructive": "#ff6b7d",
     "destructive-foreground": "#1d0207",
     "success": "#4fe0a5",
@@ -132,10 +141,10 @@ const GLYPH = { p: '\u265F', n: '\u265E', b: '\u265D', r: '\u265C', q: '\u265B',
 const glyph = (letter) => `${GLYPH[letter.toLowerCase()]}\uFE0E`;
 const sideOf = (letter) => (letter === letter.toUpperCase() ? 'white' : 'black');
 const STATUS = {
-  play: { badge: 'In play', variant: 'secondary' },
-  check: { badge: 'Check', variant: 'destructive' },
-  mate: { badge: 'Checkmate', variant: 'brand' },
-  stalemate: { badge: 'Stalemate', variant: 'outline' },
+  play: { badge: 'In play', tone: 'success' },
+  check: { badge: 'Check', tone: 'destructive' },
+  mate: { badge: 'Checkmate', tone: 'destructive' },
+  stalemate: { badge: 'Stalemate', tone: 'warning' },
 };
 const REFUSALS = {
   'illegal move': ['The model refused the move', 'That piece cannot move there under the rules of chess.'],
@@ -180,21 +189,15 @@ function draw() {
     const name = squareName(row, col);
     const letter = board[row][col];
     const words = [name];
-    const mark = [];
-    if (row === 7) mark.push(FILES[col]);
-    if (col === 0) mark.push(String(8 - row));
     cell.replaceChildren();
     if (letter !== '.') {
-      // The two sides are coloured by the theme's roles: white in the foreground, black in the brand amber.
-      // (The catalogue's data-piece draws white pieces in --card, which is dark in a dark-only theme.)
-      cell.className = sideOf(letter) === 'white' ? 'text-foreground' : 'text-brand';
+      cell.dataset.piece = sideOf(letter);
       cell.append(glyph(letter));
       words.push(`${sideOf(letter)} ${NAMES[letter.toLowerCase()]}`);
     } else {
-      cell.className = '';
+      delete cell.dataset.piece;
       words.push('empty');
     }
-    if (mark.length) cell.append(h('small', { 'aria-hidden': 'true' }, mark.join('')));
     cell.toggleAttribute('data-selected', name === selected);
     cell.toggleAttribute('data-target', targets.has(name));
     cell.toggleAttribute('data-last', Boolean(game.last && game.last.includes(name)));
@@ -208,19 +211,24 @@ function draw() {
   const status = STATUS[game.status];
   const badge = $('status-badge');
   badge.textContent = status.badge;
-  badge.dataset.variant = status.variant;
+  badge.dataset.tone = status.tone;
   const over = game.status === 'mate' || game.status === 'stalemate';
   const side = turn === 'white' ? 'White' : 'Black';
   const other = turn === 'white' ? 'Black' : 'White';
   $('status-line').textContent = over ? (game.status === 'mate' ? `${other} wins` : 'Draw') : `${side} to move${game.status === 'check' ? ', in check' : ''}`;
   $('hint').textContent = over ? 'The game is over. Start a new one, or take back a move.' : selected ? `${selected} is chosen: pick a marked square, or another piece.` : 'Choose a piece to see where it can go.';
+  $('eyebrow').textContent = over ? `Game over after ${game.moves.length} moves` : `Move ${Math.floor(game.moves.length / 2) + 1}`;
   $('outcome').hidden = !over;
   if (over) {
     $('outcome-title').textContent = game.status === 'mate' ? `Checkmate. ${other} wins.` : 'Stalemate. The game is drawn.';
     $('outcome-text').textContent = game.status === 'mate' ? `${side}'s king is in check and has no legal move.` : `${side} is not in check and has no legal move.`;
   }
-  $('white-turn').hidden = over || turn !== 'white';
-  $('black-turn').hidden = over || turn !== 'black';
+  for (const who of ['white', 'black']) {
+    const mark = $(`${who}-turn`);
+    mark.hidden = over || turn !== who;
+    mark.textContent = game.status === 'check' ? 'In check' : 'To move';
+    mark.dataset.tone = game.status === 'check' ? 'destructive' : 'success';
+  }
   for (const who of ['white', 'black']) {
     const taken = game.taken[who];
     $(`${who}-taken`).textContent = taken.map(glyph).join('');
@@ -306,7 +314,7 @@ function promote(choices) {
   const white = turnOf(game.position) === 'white';
   box.replaceChildren(...choices.map((move) => {
     const letter = move[4];
-    return h('button', { slot: 'button', variant: 'outline', type: 'submit', value: move, class: `h-16 text-4xl ${white ? 'text-foreground' : 'text-brand'}`, 'aria-label': `Promote to a ${NAMES[letter]}` }, glyph(white ? letter.toUpperCase() : letter));
+    return h('button', { slot: 'button', variant: 'outline', type: 'submit', value: move, class: `h-16 text-4xl ${white ? 'text-foreground' : 'text-muted-foreground'}`, 'aria-label': `Promote to a ${NAMES[letter]}` }, glyph(white ? letter.toUpperCase() : letter));
   }));
   $('promotion-text').textContent = `The pawn reaches ${choices[0].slice(2, 4)}. Choose the piece it becomes.`;
   return new Promise((resolve) => {
@@ -391,12 +399,13 @@ newGame();
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Chess</title>
+  <title>Starboard</title>
   <!--
-    The chess app's page, built only from the Prism design system: components named with data-slot and utilities
-    with Tailwind's names, bound to the Deep Space theme in design/theme.json. Every rule is the model's
+    Starboard, the chess app's page, built only from the Prism design system: components named with data-slot and
+    utilities with Tailwind's names, bound to the Deep Space theme in design/theme.json. Every rule is the model's
     (app/src/Contract.lex.tex): this page sends the position it was given and draws what the model answers.
   -->
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="prism.css">
   <script src="prism-ui.js"></script>
   <script type="module" src="prism.js"></script>
@@ -406,68 +415,77 @@ newGame();
   <div data-slot="app">
     <header data-slot="toolbar">
       <div class="flex items-center gap-3 min-w-0">
-        <span data-slot="avatar" data-size="sm" class="bg-primary/10 text-primary text-base" aria-hidden="true">&#x265E;&#xFE0E;</span>
-        <h1 class="font-display text-base font-semibold uppercase tracking-caps truncate">Chess</h1>
+        <div data-slot="brand">
+          <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="crown"></span></span>
+          <h1 data-slot="brand-name">Starboard</h1>
+        </div>
         <span data-slot="badge" data-variant="outline" class="hidden sm:inline-flex" data-tooltip="Every rule is decided by the app's model, whose theorems Lean's kernel proved">Proved rules</span>
       </div>
       <div class="flex items-center gap-2">
-        <button data-slot="button" data-variant="outline" data-size="sm" type="button" id="undo" disabled data-tooltip="Take back the last move">Undo</button>
-        <button data-slot="button" data-size="sm" type="button" id="new-game">New game</button>
+        <button data-slot="button" data-variant="ghost" data-size="sm" type="button" id="undo" disabled data-tooltip="Take back the last move">
+          <span data-slot="icon" data-icon="undo-2" aria-hidden="true"></span>Undo
+        </button>
+        <button data-slot="button" data-size="sm" type="button" id="new-game">
+          <span data-slot="icon" data-icon="rotate-ccw" aria-hidden="true"></span>New game
+        </button>
       </div>
     </header>
 
-    <main class="flex-1 w-full max-w-6xl mx-auto grid gap-6 p-4 md:p-6 lg:grid-cols-12">
-      <section class="lg:col-span-7 flex flex-col items-center gap-3 min-w-0" aria-labelledby="board-title">
+    <main class="flex-1 w-full max-w-6xl mx-auto grid gap-8 px-4 py-6 md:px-8 md:py-10 lg:grid-cols-12">
+      <section class="lg:col-span-7 flex flex-col items-center gap-4 min-w-0" aria-labelledby="board-title">
         <h2 id="board-title" class="sr-only">Board</h2>
-        <div class="flex items-center justify-between gap-3 w-full max-w-2xl" id="black-bar">
+        <div class="flex items-center justify-between gap-3 w-full max-w-2xl">
           <div class="flex items-center gap-3 min-w-0">
-            <span data-slot="avatar" class="bg-accent text-brand text-lg" aria-hidden="true">&#x265A;&#xFE0E;</span>
+            <span data-slot="avatar" class="bg-card text-foreground border text-lg" aria-hidden="true">&#x265A;&#xFE0E;</span>
             <div class="grid min-w-0">
               <span class="text-sm font-medium">Black</span>
               <span class="text-xs text-muted-foreground truncate" id="black-taken-text">Nothing taken</span>
             </div>
-            <span data-slot="badge" data-variant="brand" id="black-turn" hidden>To move</span>
           </div>
-          <p class="flex flex-wrap justify-end text-xl leading-none text-foreground" id="black-taken" aria-hidden="true"></p>
+          <div class="flex items-center gap-3">
+            <p class="flex flex-wrap justify-end text-xl leading-none text-muted-foreground" id="black-taken" aria-hidden="true"></p>
+            <span data-slot="status" data-tone="success" id="black-turn" hidden>To move</span>
+          </div>
         </div>
 
-        <div class="w-full max-w-2xl" id="board-frame" aria-busy="true">
-          <div data-slot="board" data-size="8" data-pattern="checker" id="board" aria-label="Chess board" aria-describedby="hint"></div>
+        <div class="grid gap-2 w-full max-w-2xl" id="board-frame" aria-busy="true">
+          <div class="flex gap-2">
+            <div class="flex flex-col w-4 text-xs font-medium text-muted-foreground select-none" aria-hidden="true"><span class="flex flex-1 items-center justify-center">8</span><span class="flex flex-1 items-center justify-center">7</span><span class="flex flex-1 items-center justify-center">6</span><span class="flex flex-1 items-center justify-center">5</span><span class="flex flex-1 items-center justify-center">4</span><span class="flex flex-1 items-center justify-center">3</span><span class="flex flex-1 items-center justify-center">2</span><span class="flex flex-1 items-center justify-center">1</span></div>
+            <div data-slot="board" data-size="8" data-pattern="checker" class="flex-1" id="board" aria-label="Chess board" aria-describedby="hint"></div>
+          </div>
+          <div class="flex pl-6 text-xs font-medium text-muted-foreground select-none" aria-hidden="true"><span class="flex-1 text-center">a</span><span class="flex-1 text-center">b</span><span class="flex-1 text-center">c</span><span class="flex-1 text-center">d</span><span class="flex-1 text-center">e</span><span class="flex-1 text-center">f</span><span class="flex-1 text-center">g</span><span class="flex-1 text-center">h</span></div>
         </div>
 
-        <div class="flex items-center justify-between gap-3 w-full max-w-2xl" id="white-bar">
+        <div class="flex items-center justify-between gap-3 w-full max-w-2xl">
           <div class="flex items-center gap-3 min-w-0">
-            <span data-slot="avatar" class="bg-accent text-foreground text-lg" aria-hidden="true">&#x265A;&#xFE0E;</span>
+            <span data-slot="avatar" class="bg-foreground text-card text-lg" aria-hidden="true">&#x265A;&#xFE0E;</span>
             <div class="grid min-w-0">
               <span class="text-sm font-medium">White</span>
               <span class="text-xs text-muted-foreground truncate" id="white-taken-text">Nothing taken</span>
             </div>
-            <span data-slot="badge" id="white-turn" hidden>To move</span>
           </div>
-          <p class="flex flex-wrap justify-end text-xl leading-none text-brand" id="white-taken" aria-hidden="true"></p>
+          <div class="flex items-center gap-3">
+            <p class="flex flex-wrap justify-end text-xl leading-none text-muted-foreground" id="white-taken" aria-hidden="true"></p>
+            <span data-slot="status" data-tone="success" id="white-turn" hidden>To move</span>
+          </div>
         </div>
       </section>
 
       <aside class="lg:col-span-5 relative min-w-0" aria-label="Game">
-        <div class="flex flex-col gap-4 lg:absolute lg:inset-0">
-          <section data-slot="card" aria-labelledby="status-title">
-            <div data-slot="card-header">
-              <h2 data-slot="card-title" id="status-title">Game</h2>
-              <p data-slot="card-description" id="hint">Choose a piece to see where it can go.</p>
-              <div data-slot="card-action"><span data-slot="badge" data-variant="secondary" id="status-badge">Setting up</span></div>
+        <div class="flex flex-col gap-6 lg:absolute lg:inset-0">
+          <section class="grid gap-2" aria-labelledby="status-line">
+            <p data-slot="eyebrow" id="eyebrow">Move 1</p>
+            <h2 class="font-display text-4xl font-semibold tracking-tight text-balance" id="status-line" aria-live="polite">
+              <span class="sr-only">Setting up the board</span><span data-slot="skeleton" class="h-10 w-full" aria-hidden="true"></span>
+            </h2>
+            <p class="text-sm text-muted-foreground text-pretty" id="hint">Choose a piece to see where it can go.</p>
+            <div data-slot="alert" data-variant="destructive" role="alert" class="mt-2" id="refusal" hidden>
+              <p data-slot="alert-title" id="refusal-title">The model refused the move</p>
+              <p data-slot="alert-description" id="refusal-text"></p>
             </div>
-            <div data-slot="card-content" class="grid gap-4">
-              <p class="font-display text-2xl font-semibold tracking-tight" id="status-line" aria-live="polite">
-                <span data-slot="skeleton" class="h-8 w-full" aria-hidden="true"></span>
-              </p>
-              <div data-slot="alert" data-variant="destructive" role="alert" id="refusal" hidden>
-                <p data-slot="alert-title" id="refusal-title">The model refused the move</p>
-                <p data-slot="alert-description" id="refusal-text"></p>
-              </div>
-              <div data-slot="alert" data-variant="success" role="status" id="outcome" hidden>
-                <p data-slot="alert-title" id="outcome-title"></p>
-                <p data-slot="alert-description" id="outcome-text"></p>
-              </div>
+            <div data-slot="alert" data-variant="success" role="status" class="mt-2" id="outcome" hidden>
+              <p data-slot="alert-title" class="flex items-center gap-2"><span data-slot="icon" data-icon="trophy" aria-hidden="true"></span><span id="outcome-title"></span></p>
+              <p data-slot="alert-description" id="outcome-text"></p>
             </div>
           </section>
 
@@ -475,6 +493,7 @@ newGame();
             <div data-slot="card-header">
               <h2 data-slot="card-title" id="moves-title">Moves</h2>
               <p data-slot="card-description" id="moves-count">None yet</p>
+              <div data-slot="card-action"><span data-slot="status" id="status-badge">Setting up</span></div>
             </div>
             <div data-slot="card-content" class="flex flex-col flex-1 min-h-0">
               <div data-slot="empty" id="moves-empty">
@@ -491,7 +510,7 @@ newGame();
             </div>
           </section>
 
-          <p class="text-xs text-muted-foreground text-pretty">The rules are proved by Lean's kernel. This page is authored, not proved: it only draws what the model answers. Keys: arrows move between squares, <kbd data-slot="kbd">Enter</kbd> picks, <kbd data-slot="kbd">Esc</kbd> lets go.</p>
+          <p class="text-xs text-muted-foreground text-pretty">The rules are proved by Lean's kernel. This page is authored, not proved: it only draws what the model answers. Arrows move between squares, <kbd data-slot="kbd">Enter</kbd> picks, <kbd data-slot="kbd">Esc</kbd> lets go.</p>
         </div>
       </aside>
     </main>

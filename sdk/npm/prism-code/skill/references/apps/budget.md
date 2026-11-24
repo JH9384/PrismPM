@@ -8,7 +8,14 @@ A month's budget with expenses in four categories. It is the design system's ref
 node examples/design/build.mjs budget <out-dir>   # init, lay these files over it, lock, check, build, verify
 ```
 
-This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/Contract.lex.tex`), the page (`app/view/`), the ledgers (`model/ids.toml`, `features/suites/contract.feature`), the `CONFORMANCE.md` the build generates from them, and `prism.toml`.
+This folder holds only the files that differ from a fresh `prism-code init`:
+
+- the model, `app/src/Contract.lex.tex`;
+- the page, `app/view/`;
+- its look: `app/design/theme.json`, the `evergreen` preset, explained in `app/DESIGN.md`;
+- the ledgers, `model/ids.toml` and `features/suites/contract.feature`;
+- the `CONFORMANCE.md` the build generates from them;
+- `prism.toml`.
 
 ## app/DESIGN.md
 

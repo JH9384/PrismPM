@@ -5,3 +5,13 @@
 That file is under the Mozilla Public License 2.0, the brand kit repository's licence: "This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/." It is not modified here. Change it in the brand kit, then copy it again.
 
 `scripts/design-tokens.mjs` reads it and writes `src/design/tokens.mjs`, the token values prism-code ships. `test/design.test.mjs` refuses a `tokens.mjs` that is not what the script writes from this file. This folder is not part of the npm package.
+
+## shadcn-ui
+
+`shadcn-ui/ui/*.tsx` are shadcn/ui's components, style new-york-v4, copied byte for byte from the brand kit's vendored registry (`brand/vendor/shadcn-ui/registry/new-york-v4/ui`), which pins shadcn-ui/ui at `683a5a9b370acdb7785a0529434e6a3b8c7e0441`. They are under the MIT License, (c) shadcn; `shadcn-ui/LICENSE.md` is the licence and `shadcn-ui/VENDOR.md` the kit's record. They are not modified here.
+
+`scripts/design-shadcn.mjs` reads the classes each `data-slot` carries and has Tailwind compile them into `src/design/shadcn.mjs`, which prism-code ships with the same notice. Tailwind is that script's tool only. `src/design/adopted.mjs` lists the files taken; `test/design.test.mjs` holds each to the label it was compiled from.
+
+## lucide
+
+`lucide-icons.json` is a subset of lucide-static 1.66.0 (ISC License, (c) Lucide Icons and Contributors), written by `scripts/design-icons.mjs --from`. `src/design/icons.mjs` is generated from it and carries the licence text.

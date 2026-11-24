@@ -16,6 +16,7 @@ import { encodeHoloview } from '../view.mjs';
 import { textViewFiles } from './text-view.mjs';
 import { DESIGN_RUNTIME, DESIGN_SHEET, compileDesign, usesDesign } from '../design/compile.mjs';
 import { THEME_FILE } from '../design/system.mjs';
+import { kappa } from '../blake3.mjs';
 
 /** The folder of the model root that holds the page. */
 export const PAGE_FOLDER = 'view';
@@ -111,9 +112,12 @@ export function appViewBundle(view, limits, files = null) {
     let theme = null;
     for (const [given, bytes] of files) if ((given.startsWith('/') ? given.slice(1) : given) === THEME_FILE) theme = bytes;
     const compiled = compileDesign(page, theme);
-    all.set(DESIGN_SHEET, enc.encode(compiled.css));
-    all.set(DESIGN_RUNTIME, enc.encode(compiled.js));
-    design = { components: compiled.slots, parts: compiled.parts };
+    const sheet = enc.encode(compiled.css);
+    const runtime = enc.encode(compiled.js);
+    all.set(DESIGN_SHEET, sheet);
+    all.set(DESIGN_RUNTIME, runtime);
+    // Each by its κ-label (BLAKE3): the same components and theme give the same sheet, in any app, on any machine.
+    design = { components: compiled.slots, parts: compiled.parts, sheet: kappa(sheet), runtime: kappa(runtime) };
   }
   return { bytes: encodeHoloview({ entry: 'index.html', files: all }), kind: 'authored', design };
 }

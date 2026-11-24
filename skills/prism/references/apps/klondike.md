@@ -10,7 +10,25 @@ Rebuild it from nothing but prism-code:
 node examples/design/build.mjs klondike <out-dir>
 ```
 
-That runs `init`, lays these files over the fresh template, then `lock`, `check`, `build` and `verify`. The files here are only those that differ from a fresh `init`: the model, the page, the two ledgers and `CONFORMANCE.md`. `CONFORMANCE.md` is what `build` writes from `model/ids.toml`; it is here because `build.mjs` runs `check` first, and `check` refuses a stale one.
+That runs `init`, lays these files over the fresh template, then `lock`, `check`, `build` and `verify`. The files here are only those that differ from a fresh `init`: the model, the page, its look (`app/design/theme.json` and `app/DESIGN.md`), the two ledgers and `CONFORMANCE.md`. `CONFORMANCE.md` is what `build` writes from `model/ids.toml`; it is here because `build.mjs` runs `check` first, and `check` refuses a stale one.
+
+## app/DESIGN.md
+
+```markdown
+# Klondike's look
+
+Evergreen: warm paper, one green accent and a serif display, the look of a card table. The felt is the catalogue's table-top; the cards are its printed paper and ink. Icons only where they mean something: the spade in the wordmark, undo, new game, the recycle mark on an empty stock and the trophy of a win.
+```
+
+## app/design/theme.json
+
+```json
+{
+  "schema": "prism/theme/1",
+  "name": "Klondike",
+  "preset": "evergreen"
+}
+```
 
 ## app/view/app.js
 
@@ -46,8 +64,6 @@ const statusEl = $('status');
 
 const cardOf = (letter) => { const n = LETTERS.indexOf(letter); return { rank: RANKS[n % 13], suit: SUITS[Math.floor(n / 13)] }; };
 const nameOf = (letter) => { const c = cardOf(letter); return `${WORDS[c.rank] || c.rank} of ${c.suit}`; };
-// A card's accessible name starts with the rank its corner shows (WCAG 2.5.3, label in name): "K, King of hearts".
-const labelOf = (letter) => { const c = cardOf(letter); return WORDS[c.rank] ? `${c.rank}, ${nameOf(letter)}` : nameOf(letter); };
 const pileName = (code) => (code === 's' ? 'the stock' : code === 'w' ? 'the waste' : FOUNDATIONS.includes(code) ? `foundation ${FOUNDATIONS.indexOf(code) + 1}` : `column ${code}`);
 const cardsIn = (pile) => [...pile.querySelectorAll(':scope > [data-slot=playing-card]')];
 
@@ -65,14 +81,14 @@ let seed = null;
 let busy = false;
 const history = []; // the tables before it, for undo
 
-// ---- Drawing the table
+// ---- Drawing the table. The runtime draws each card's corner and names it from that ("Q, Queen of hearts").
 
 const faceDown = () => ui.h('div', { slot: 'playing-card', face: 'down', 'aria-hidden': 'true' });
 const faceUp = (letter, covered) => {
   const c = cardOf(letter);
   return covered
     ? ui.h('div', { slot: 'playing-card', face: 'up', rank: c.rank, suit: c.suit, 'aria-hidden': 'true' })
-    : ui.h('button', { slot: 'playing-card', face: 'up', rank: c.rank, suit: c.suit, type: 'button', 'aria-label': labelOf(letter), 'data-letter': letter });
+    : ui.h('button', { slot: 'playing-card', face: 'up', rank: c.rank, suit: c.suit, type: 'button', 'data-letter': letter });
 };
 /** An empty pile a picked card can be dropped on is itself a control, so the keyboard can reach it. */
 const target = (pile, label, droppable) => {
@@ -104,8 +120,6 @@ function draw() {
     const { hidden, shown } = piles[k];
     const pile = pileEl(k);
     pile.replaceChildren(...[...hidden].map(faceDown), ...[...shown].map((l) => faceUp(l, false)));
-    // A fanned pile's rows are 1.6rem, so its last card overhangs it; spanning rows keeps that card on the felt.
-    cardsIn(pile).at(-1)?.classList.add('row-span-4', 'sm:row-span-5', 'lg:row-span-6');
     const label = shown.length ? `Column ${k}${hidden.length ? `, ${hidden.length} face down` : ''}` : `Column ${k}, empty`;
     target(pile, label, shown.length === 0);
   }
@@ -114,7 +128,7 @@ function draw() {
   $('moves').textContent = String(moves);
   $('home').textContent = `${home}/52`;
   $('progress').value = home;
-  $('seed').textContent = `#${seed}`;
+  $('title').textContent = `Deal ${seed}`;
   $('undo').disabled = history.length === 0;
   tableEl.removeAttribute('aria-busy');
 }
@@ -135,7 +149,7 @@ function failed(error) {
   say('The model did not answer.');
 }
 /** The runtime's pick, dropped: the page redraws the cards it pointed at. */
-const unpick = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+const unpick = () => ui.unpick();
 
 /** Ask the model; on ok or won, keep the table it answers (and the one before, for undo) and draw it. */
 async function ask(line, { keep = true } = {}) {
@@ -167,7 +181,7 @@ async function deal(next) {
   seed = next;
   history.length = 0;
   table = null;
-  if (await ask(`deal ${seed}`, { keep: false })) say(`Deal #${seed}. Drag a card, or pick one and then where it goes.`);
+  if (await ask(`deal ${seed}`, { keep: false })) say(`Deal ${seed} is on the table. Drag a card, or pick one and then where it goes.`);
 }
 const newSeed = () => Math.floor(Math.random() * 1e9);
 
@@ -227,13 +241,7 @@ document.addEventListener('ui:move', (event) => {
   const { from, to, count } = event.detail;
   move(from.slice(5), to.slice(5), count);
 });
-document.addEventListener('ui:pick', (event) => {
-  const pile = $(event.detail.from);
-  const cards = cardsIn(pile);
-  const card = cards[event.detail.index];
-  const more = cards.length - event.detail.index - 1;
-  say(`Picked the ${nameOf(card.dataset.letter)}${more ? ` and ${more} more` : ''} from ${pileName(codeOf(pile))}. Choose where it goes, or press Escape.`);
-});
+// The runtime lifts a picked card and announces the pick; the page has nothing to add.
 document.addEventListener('dblclick', (event) => {
   const card = event.target.closest('[data-slot=playing-card][data-face=up]');
   if (card && card.tagName === 'BUTTON') sendHome(card);
@@ -317,9 +325,10 @@ deal(named ? Number(named[1]) : newSeed());
   <title>Klondike</title>
   <!--
     Klondike, draw one. The model (app/src) deals every table from a seed and judges every draw and move; this page
-    only draws the table it answers. Built from the Prism design system alone: table-top, pile and playing-card for
-    the game, with the runtime's drag and drop (ui:move), and stat, dialog, toast and tooltip around it.
+    only draws the table it answers. Built from the Prism design system alone, in the Evergreen look (app/design):
+    a wordmark, a serif title, one green accent, table-top, pile and playing-card with the runtime's drag and drop.
   -->
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="prism.css">
   <script src="prism-ui.js"></script>
   <script type="module" src="prism.js"></script>
@@ -328,62 +337,69 @@ deal(named ? Number(named[1]) : newSeed());
 <body>
   <div data-slot="app">
     <header data-slot="toolbar">
-      <div class="flex items-center gap-3 min-w-0">
-        <span data-slot="avatar" data-size="sm" class="bg-primary text-primary-foreground" aria-hidden="true">♠</span>
-        <h1 class="text-base font-semibold truncate">Klondike</h1>
-        <span data-slot="badge" data-variant="secondary" class="hidden sm:inline-flex" tabindex="0" data-tooltip="Every deal, draw and move is decided by the app's model, whose rules Lean's kernel proved">Proved rules</span>
+      <div data-slot="brand">
+        <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="spade"></span></span>
+        <h1 data-slot="brand-name">Klondike</h1>
       </div>
       <div class="flex items-center gap-2">
         <button data-slot="button" data-variant="ghost" data-size="sm" id="undo" type="button" aria-keyshortcuts="U" data-tooltip="Undo the last move (U)" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span data-slot="icon" data-icon="undo-2" aria-hidden="true"></span>
           Undo
         </button>
-        <button data-slot="button" data-size="sm" id="new" type="button" aria-keyshortcuts="N" data-tooltip="Deal a new game (N)">New game</button>
+        <button data-slot="button" data-size="sm" id="new" type="button" aria-keyshortcuts="N" data-tooltip="Deal a new game (N)">
+          <span data-slot="icon" data-icon="sparkles" aria-hidden="true"></span>
+          New game
+        </button>
       </div>
     </header>
 
-    <main class="flex flex-col flex-1 gap-4 w-full max-w-3xl lg:max-w-4xl mx-auto px-4 py-4 md:py-6">
-      <dl class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div data-slot="stat" class="px-4 py-3"><dt data-slot="stat-label">Moves</dt><dd data-slot="stat-value" class="text-xl" id="moves">0</dd></div>
-        <div data-slot="stat" class="px-4 py-3">
-          <dt data-slot="stat-label">Cards home</dt>
-          <dd data-slot="stat-value" class="grid gap-2 text-xl"><span id="home">0/52</span><progress data-slot="progress" id="progress" value="0" max="52" aria-label="Cards on the foundations"></progress></dd>
+    <main class="flex flex-col flex-1 gap-6 w-full max-w-3xl lg:max-w-4xl mx-auto px-4 py-8 md:py-12">
+      <div class="flex flex-wrap items-end justify-between gap-6">
+        <div class="grid gap-2 min-w-0">
+          <h2 class="font-display text-4xl font-normal tracking-tight" id="title">Deal</h2>
+          <p class="text-sm text-muted-foreground text-pretty">Solitaire, draw one. Every deal and move is judged by the app's model, whose rules Lean's kernel proved.</p>
         </div>
-        <div data-slot="stat" class="hidden sm:grid px-4 py-3"><dt data-slot="stat-label">Deal</dt><dd data-slot="stat-value" class="text-xl truncate" id="seed">–</dd></div>
-      </dl>
+        <dl class="grid grid-cols-2 gap-4 w-full sm:w-auto">
+          <div data-slot="stat" class="px-5 py-3"><dt data-slot="stat-label">Moves</dt><dd data-slot="stat-value" class="text-xl" id="moves">0</dd></div>
+          <div data-slot="stat" class="px-5 py-3">
+            <dt data-slot="stat-label">Cards home</dt>
+            <dd data-slot="stat-value" class="grid gap-2 text-xl"><span id="home">0/52</span><progress data-slot="progress" id="progress" value="0" max="52" aria-label="Cards on the foundations"></progress></dd>
+          </div>
+        </dl>
+      </div>
 
       <div data-slot="alert" data-variant="destructive" role="alert" id="failure" hidden>
         <p data-slot="alert-title">The model did not answer</p>
         <p data-slot="alert-description" id="failure-text">Try dealing again.</p>
       </div>
 
-      <section data-slot="table-top" id="table" class="grid gap-4 md:gap-6 p-2 md:p-4 select-none" aria-label="Klondike table" aria-busy="true">
+      <section data-slot="table-top" id="table" class="grid gap-4 md:gap-6 p-2 md:p-6 select-none" aria-label="Klondike table" aria-busy="true">
         <div class="grid grid-cols-7 gap-2 md:gap-4">
           <div class="relative grid">
-            <div data-slot="pile" id="pile-s" class="grid-cols-1 min-h-12" role="button" tabindex="0" aria-keyshortcuts="D" aria-label="Stock"></div>
+            <div data-slot="pile" id="pile-s" role="button" tabindex="0" aria-keyshortcuts="D" aria-label="Stock"></div>
             <span data-slot="badge" data-variant="secondary" class="hidden sm:inline-flex absolute bottom-1 right-1 tabular-nums pointer-events-none" id="stock-count" aria-hidden="true" hidden></span>
-            <svg id="recycle" class="absolute inset-0 m-auto w-6 h-6 text-muted-foreground pointer-events-none" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-5v5h5m-5 5a8 8 0 0 0 14.3 4.9L20 16m0 5v-5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="absolute inset-0 grid place-items-center text-muted-foreground pointer-events-none" id="recycle" aria-hidden="true" hidden><span data-slot="icon" data-icon="rotate-ccw" data-size="lg"></span></span>
           </div>
-          <div data-slot="pile" id="pile-w" role="group" class="grid-cols-1 min-h-12" aria-label="Waste"></div>
+          <div data-slot="pile" id="pile-w" role="group" aria-label="Waste"></div>
           <div aria-hidden="true"></div>
-          <div data-slot="pile" id="pile-a" role="group" class="grid-cols-1 min-h-12" aria-label="Foundation 1"></div>
-          <div data-slot="pile" id="pile-b" role="group" class="grid-cols-1 min-h-12" aria-label="Foundation 2"></div>
-          <div data-slot="pile" id="pile-c" role="group" class="grid-cols-1 min-h-12" aria-label="Foundation 3"></div>
-          <div data-slot="pile" id="pile-d" role="group" class="grid-cols-1 min-h-12" aria-label="Foundation 4"></div>
+          <div data-slot="pile" id="pile-a" role="group" aria-label="Foundation 1"></div>
+          <div data-slot="pile" id="pile-b" role="group" aria-label="Foundation 2"></div>
+          <div data-slot="pile" id="pile-c" role="group" aria-label="Foundation 3"></div>
+          <div data-slot="pile" id="pile-d" role="group" aria-label="Foundation 4"></div>
         </div>
         <div class="grid grid-cols-7 gap-2 md:gap-4 items-start">
-          <div data-slot="pile" id="pile-1" role="group" class="grid-cols-1" data-fan="down" aria-label="Column 1"><div data-slot="skeleton" class="h-full w-full" aria-hidden="true"></div></div>
-          <div data-slot="pile" id="pile-2" role="group" class="grid-cols-1" data-fan="down" aria-label="Column 2"><div data-slot="skeleton" class="h-full w-full" aria-hidden="true"></div></div>
-          <div data-slot="pile" id="pile-3" role="group" class="grid-cols-1" data-fan="down" aria-label="Column 3"><div data-slot="skeleton" class="h-full w-full" aria-hidden="true"></div></div>
-          <div data-slot="pile" id="pile-4" role="group" class="grid-cols-1" data-fan="down" aria-label="Column 4"><div data-slot="skeleton" class="h-full w-full" aria-hidden="true"></div></div>
-          <div data-slot="pile" id="pile-5" role="group" class="grid-cols-1" data-fan="down" aria-label="Column 5"><div data-slot="skeleton" class="h-full w-full" aria-hidden="true"></div></div>
-          <div data-slot="pile" id="pile-6" role="group" class="grid-cols-1" data-fan="down" aria-label="Column 6"><div data-slot="skeleton" class="h-full w-full" aria-hidden="true"></div></div>
-          <div data-slot="pile" id="pile-7" role="group" class="grid-cols-1" data-fan="down" aria-label="Column 7"><div data-slot="skeleton" class="h-full w-full" aria-hidden="true"></div></div>
+          <div data-slot="pile" id="pile-1" role="group" data-fan="down" aria-label="Column 1"></div>
+          <div data-slot="pile" id="pile-2" role="group" data-fan="down" aria-label="Column 2"></div>
+          <div data-slot="pile" id="pile-3" role="group" data-fan="down" aria-label="Column 3"></div>
+          <div data-slot="pile" id="pile-4" role="group" data-fan="down" aria-label="Column 4"></div>
+          <div data-slot="pile" id="pile-5" role="group" data-fan="down" aria-label="Column 5"></div>
+          <div data-slot="pile" id="pile-6" role="group" data-fan="down" aria-label="Column 6"></div>
+          <div data-slot="pile" id="pile-7" role="group" data-fan="down" aria-label="Column 7"></div>
         </div>
       </section>
 
       <p class="text-sm text-muted-foreground min-h-5" id="status" role="status" aria-live="polite">Dealing…</p>
-      <p class="hidden md:block text-xs text-muted-foreground">
+      <p class="hidden md:block text-xs text-muted-foreground leading-relaxed">
         Drag a card, or click it and then where it goes. Double-click sends a card home.
         Keys: <kbd data-slot="kbd">Enter</kbd> picks and drops, <kbd data-slot="kbd">←</kbd> <kbd data-slot="kbd">→</kbd> move between piles,
         <kbd data-slot="kbd">F</kbd> sends home, <kbd data-slot="kbd">D</kbd> draws, <kbd data-slot="kbd">U</kbd> undoes, <kbd data-slot="kbd">N</kbd> deals.
@@ -393,7 +409,8 @@ deal(named ? Number(named[1]) : newSeed());
 
   <dialog data-slot="dialog" id="won" aria-labelledby="won-title">
     <div data-slot="dialog-header">
-      <h2 data-slot="dialog-title" id="won-title">You won</h2>
+      <span class="grid place-items-center size-12 rounded-full bg-primary/10 text-primary" aria-hidden="true"><span data-slot="icon" data-icon="trophy" data-size="lg"></span></span>
+      <h2 data-slot="dialog-title" class="font-display text-2xl font-normal" id="won-title">You won</h2>
       <p data-slot="dialog-description" id="won-text">Every card is home.</p>
     </div>
     <div data-slot="dialog-footer">
@@ -404,7 +421,7 @@ deal(named ? Number(named[1]) : newSeed());
 
   <dialog data-slot="dialog" id="confirm-new" aria-labelledby="confirm-title">
     <div data-slot="dialog-header">
-      <h2 data-slot="dialog-title" id="confirm-title">Deal a new game?</h2>
+      <h2 data-slot="dialog-title" class="font-display text-2xl font-normal" id="confirm-title">Deal a new game?</h2>
       <p data-slot="dialog-description">This game ends, and its moves cannot be undone after.</p>
     </div>
     <div data-slot="dialog-footer">

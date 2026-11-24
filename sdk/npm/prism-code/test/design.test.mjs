@@ -7,12 +7,14 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tokensModule } from '../scripts/design-tokens.mjs';
+import { iconsModule } from '../scripts/design-icons.mjs';
+import { ICONS } from '../src/design/icons.mjs';
 import { COMPONENTS, CONTRAST_PAIRS } from '../src/design/catalogue.mjs';
 import { DESIGN_RUNTIME, DESIGN_SHEET, compileDesign, usesDesign } from '../src/design/compile.mjs';
 import { designCatalogue, designMarkdown, DESIGN_RULES } from '../src/design/describe.mjs';
 import { CONTRAST_MINIMUM, checkDesign } from '../src/design/gate.mjs';
 import { RUNTIME_PARTS, runtimeScript } from '../src/design/runtime.mjs';
-import { COLOR_ROLES, contrastOf, resolveTheme, tokenSheet } from '../src/design/system.mjs';
+import { COLOR_ROLES, PRESETS, contrastOf, resolveTheme, tokenSheet } from '../src/design/system.mjs';
 import { known, nearest } from '../src/design/utilities.mjs';
 import { PAGE_CLIENT, appViewBundle, pageFiles } from '../src/journey/app-view.mjs';
 import { pageDigest } from '../src/journey/project.mjs';
@@ -180,4 +182,35 @@ test('the catalogue: every component has its elements, a summary and an example 
   for (const slot of ['button', 'input', 'textarea', 'select', 'checkbox', 'switch', 'slider', 'card', 'list', 'table', 'tabs', 'dialog', 'sheet', 'popover', 'tooltip', 'toast', 'badge', 'avatar', 'skeleton', 'empty', 'alert', 'field', 'field-error', 'chart', 'board', 'pile', 'playing-card']) assert.ok(COMPONENTS[slot], slot);
   assert.match(designMarkdown(), /^# The Prism design system/);
   assert.equal(readFileSync(new URL('../skill/references/design.md', import.meta.url), 'utf8'), designMarkdown());
+});
+
+test('the icons are a pinned lucide subset, written by scripts/design-icons.mjs byte for byte, and a page carries only those it names', () => {
+  const subset = readFileSync(new URL('../design-source/lucide-icons.json', import.meta.url));
+  assert.equal(readFileSync(new URL('../src/design/icons.mjs', import.meta.url), 'utf8'), iconsModule(subset));
+  assert.ok(Object.keys(ICONS).length >= 150);
+  const made = compileDesign(new Map([['index.html', enc.encode(`${HEAD}<span data-slot="icon" data-icon="trash-2" aria-hidden="true"></span>`)]]));
+  assert.deepEqual(made.icons, ['trash-2']);
+  assert.ok(made.css.includes('[data-icon="trash-2"] { --icon: url("data:image/svg+xml,'));
+  assert.doesNotMatch(made.css, /data-icon="scissors"/);
+  const refused = checkDesign(page('<span data-slot="icon" data-icon="trash"></span>'));
+  assert.deepEqual(refused.map((d) => d.code), ['design.icon']);
+  assert.match(refused[0].remediation, /"trash-2"/);
+});
+
+test('every preset is a theme that passes the contrast gate in each of its modes, and a theme may start from one', () => {
+  for (const name of Object.keys(PRESETS)) {
+    const theme = enc.encode(JSON.stringify({ schema: 'prism/theme/1', preset: name }));
+    assert.deepEqual(checkDesign(page('<main></main>', { 'design/theme.json': new TextDecoder().decode(theme) })), [], name);
+  }
+  const mine = resolveTheme(enc.encode(JSON.stringify({ schema: 'prism/theme/1', preset: 'terracotta', light: { primary: '#8a3a22' } })));
+  assert.equal(mine.name, 'Terracotta');
+  assert.equal(mine.light.primary, '#8a3a22');
+  assert.match(mine.font.display, /Iowan Old Style/);
+  assert.throws(() => resolveTheme(enc.encode('{"schema":"prism/theme/1","preset":"neon"}')), (e) => e.code === 'design.theme');
+});
+
+test('a class kept in a script string is compiled, and toasts are found however they are called', () => {
+  const made = compileDesign(new Map([['index.html', enc.encode(HEAD)], ['app.js', enc.encode("const { toast } = ui; const wide = 'gap-24 md:grid-cols-5'; ui.h('div', { class: wide }); toast('Saved');")]]));
+  assert.ok(made.utilities.includes('gap-24') && made.utilities.includes('md:grid-cols-5'));
+  assert.ok(made.parts.includes('toast'));
 });

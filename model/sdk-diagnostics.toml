@@ -443,6 +443,11 @@ capability = "DK-54"
 statement = "A rule of an app's own stylesheet targets a catalogue component's data-slot: a local copy of a component."
 
 [[error]]
+code = "design.icon"
+capability = "DK-54"
+statement = "A data-icon on an app's page names no icon of the catalogue (a pinned lucide subset); check names the nearest ones."
+
+[[error]]
 code = "design.import"
 capability = "DK-54"
 statement = "A script of an app's page imports another of its files, which a holospace cannot follow because it inlines each file."

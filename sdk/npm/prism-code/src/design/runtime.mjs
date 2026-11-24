@@ -143,8 +143,8 @@ function toast(ui) {
   let box = null;
   ui.toast = (message, options) => {
     const { variant = 'default', duration = 4000 } = options || {};
-    if (!box) { box = ui.h('ol', { slot: 'toaster', 'aria-live': 'polite', 'aria-label': 'Notifications' }); document.body.append(box); }
-    const item = ui.h('li', { slot: 'toast', variant, role: variant === 'destructive' ? 'alert' : 'status', text: String(message) });
+    if (!box) { box = ui.h('div', { slot: 'toaster', role: 'region', 'aria-live': 'polite', 'aria-label': 'Notifications' }); document.body.append(box); }
+    const item = ui.h('div', { slot: 'toast', variant, text: String(message) });
     box.append(item);
     setTimeout(() => item.remove(), duration);
     return item;
@@ -155,14 +155,28 @@ function chart(ui) {
   const NS = 'http://www.w3.org/2000/svg';
   const s = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
   const parse = (text) => String(text || '').split(',').map((p) => { const i = p.lastIndexOf(':'); return [p.slice(0, i).trim(), Number(p.slice(i + 1))]; }).filter(([k, v]) => k && Number.isFinite(v));
-  const short = (v) => (Math.abs(v) >= 10000 ? `${Math.round(v / 1000)}k` : String(Math.round(v * 100) / 100));
   const draw = (fig) => {
     const data = parse(fig.dataset.values);
+    // Numbers as the page asks: data-currency="EUR" for money, data-suffix for a unit; compact past 10,000.
+    const money = fig.dataset.currency ? new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'currency', currency: fig.dataset.currency, maximumFractionDigits: 0, notation: 'compact' }) : null;
+    const short = (v) => (money ? money.format(v) : (Math.abs(v) >= 10000 ? `${Math.round(v / 1000)}k` : String(Math.round(v * 100) / 100))) + (fig.dataset.suffix || '');
     fig.setAttribute('role', 'img');
     const out = [];
     if (data.length === 0) { fig.replaceChildren(); return; }
     const type = fig.dataset.type || 'bar';
-    if (type === 'donut') {
+    if (type === 'spark') {
+      const w = Math.max(80, Math.round(fig.clientWidth || 240)), h = 48;
+      const vals = data.map((d) => d[1]);
+      const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+      const pts = vals.map((v, i) => [(w * i) / Math.max(1, vals.length - 1), 4 + (h - 8) * (1 - (v - lo) / span)]);
+      const svg = s('svg', { viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true', preserveAspectRatio: 'none' });
+      const defs = s('defs', {});
+      const grad = s('linearGradient', { id: 'prism-spark-fade', x1: 0, y1: 0, x2: 0, y2: 1 });
+      grad.append(s('stop', { offset: '0', class: 'fade-top' }), s('stop', { offset: '1', class: 'fade-bottom' }));
+      defs.append(grad);
+      svg.append(defs, s('path', { class: 'area', d: `M 0 ${h} ${pts.map((p) => `L ${p[0]} ${p[1]}`).join(' ')} L ${w} ${h} Z` }), s('path', { class: 'line', d: pts.map((p, i) => `${i ? 'L' : 'M'} ${p[0]} ${p[1]}`).join(' ') }));
+      out.push(svg);
+    } else if (type === 'donut') {
       const total = data.reduce((n, d) => n + Math.max(0, d[1]), 0) || 1;
       const svg = s('svg', { viewBox: '0 0 120 120', 'aria-hidden': 'true' });
       let angle = -Math.PI / 2;
@@ -181,7 +195,8 @@ function chart(ui) {
       data.forEach(([k, v], i) => { const item = document.createElement('span'); const dot = document.createElement('i'); dot.className = `s${i % 5}`; dot.style.background = `var(--chart-${(i % 5) + 1})`; item.append(dot, `${k} ${short(v)}`); legend.append(item); });
       out.push(svg, legend);
     } else {
-      const w = 360, h = 200, padX = 8, padTop = 20, padBottom = 24;
+      // One unit of the drawing is one pixel of the figure, so labels keep their size at every width.
+      const w = Math.max(160, Math.round(fig.clientWidth || 360)), h = Math.round(Math.min(260, Math.max(160, w * 0.5))), padX = 8, padTop = 20, padBottom = 24;
       const max = Math.max(...data.map((d) => d[1]), 0) || 1;
       const svg = s('svg', { viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' });
       const y = (v) => padTop + (h - padTop - padBottom) * (1 - v / max);
@@ -191,7 +206,8 @@ function chart(ui) {
         const pts = data.map(([, v], i) => [padX + step * i + step / 2, y(v)]);
         svg.append(s('path', { class: 'area', d: `M ${pts[0][0]} ${y(0)} ${pts.map((p) => `L ${p[0]} ${p[1]}`).join(' ')} L ${pts[pts.length - 1][0]} ${y(0)} Z` }));
         svg.append(s('path', { class: 'line', d: pts.map((p, i) => `${i ? 'L' : 'M'} ${p[0]} ${p[1]}`).join(' ') }));
-        pts.forEach((p, i) => { svg.append(s('circle', { class: 'mark top', cx: p[0], cy: p[1], r: 3 })); svg.append(s('text', { x: p[0], y: h - 6, 'text-anchor': 'middle' }, data[i][0])); });
+        const every = Math.max(1, Math.ceil((Math.max(...data.map((d) => d[0].length)) * 7) / step));
+        pts.forEach((p, i) => { svg.append(s('circle', { class: 'mark top', cx: p[0], cy: p[1], r: 3 })); if (i % every === 0) svg.append(s('text', { x: p[0], y: h - 6, 'text-anchor': 'middle' }, data[i][0])); });
       } else {
         const bw = Math.min(48, step * 0.6);
         data.forEach(([k, v], i) => {
@@ -207,7 +223,9 @@ function chart(ui) {
   };
   ui.each('[data-slot=chart]', (fig) => {
     draw(fig);
-    new MutationObserver(() => draw(fig)).observe(fig, { attributes: true, attributeFilter: ['data-values', 'data-type'] });
+    new MutationObserver(() => draw(fig)).observe(fig, { attributes: true, attributeFilter: ['data-values', 'data-type', 'data-currency'] });
+    let width = fig.clientWidth;
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (Math.abs(fig.clientWidth - width) > 4) { width = fig.clientWidth; draw(fig); } }).observe(fig);
   });
 }
 
@@ -250,15 +268,14 @@ function pile(ui) {
     if (card.dataset.face !== 'up') {
       card.replaceChildren();
       card.setAttribute('aria-label', 'Face-down card');
-      if (card.tagName === 'BUTTON') card.disabled = true;
       return;
     }
-    if (card.tagName === 'BUTTON') card.disabled = false;
     const suit = SUITS[card.dataset.suit] || '';
     const rank = card.dataset.rank || '';
     const corner = ui.h('span', { class: 'corner', 'aria-hidden': 'true' }, ui.h('span', null, rank), ui.h('span', null, suit));
     card.replaceChildren(corner, ui.h('span', { class: 'pip', 'aria-hidden': 'true' }, suit));
-    if (!card.hasAttribute('aria-label')) card.setAttribute('aria-label', `${NAMES[rank] || rank} of ${card.dataset.suit}`);
+    // The name starts with what the corner shows, so the visible text is in it (WCAG 2.5.3).
+    card.setAttribute('aria-label', `${rank}, ${NAMES[rank] || rank} of ${card.dataset.suit}`);
   };
   ui.each('[data-slot=playing-card]', (card) => {
     face(card);
@@ -274,7 +291,10 @@ function pile(ui) {
   };
   // Keyboard and click: Enter or a click picks a face-up card (and the cards on it); the next on another pile drops them.
   let picked = null;
+  let say = null;
+  const announce = (text) => { if (!say) { say = ui.h('div', { class: 'sr-only', 'aria-live': 'polite' }); say.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap'; document.body.append(say); } say.textContent = text; };
   const unpick = () => { if (picked) delete picked.dataset.picked; picked = null; };
+  ui.unpick = unpick;
   document.addEventListener('click', (e) => {
     if (dragged) return;
     const card = e.target.closest('[data-slot=playing-card]');
@@ -285,6 +305,7 @@ function pile(ui) {
       unpick();
       picked = card;
       card.dataset.picked = '';
+      announce(`${card.getAttribute('aria-label')} picked. Choose where it goes, or press Escape.`);
       document.dispatchEvent(new CustomEvent('ui:pick', { detail: { from: pileOf(card).id, index: indexIn(card) } }));
     } else if (!target) unpick();
   });

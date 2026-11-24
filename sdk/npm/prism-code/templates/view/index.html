@@ -11,6 +11,7 @@
     prism.css, prism-ui.js and prism.js beside these files; the page asks the model with
     const { invoke } = globalThis.prism;  const answer = await invoke(text);
   -->
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="prism.css">
   <script src="prism-ui.js"></script>
   <script type="module" src="prism.js"></script>
@@ -19,9 +20,9 @@
 <body>
   <div data-slot="app">
     <header data-slot="toolbar">
-      <div class="flex items-center gap-3 min-w-0">
-        <span data-slot="avatar" data-size="sm" class="bg-primary text-primary-foreground" aria-hidden="true">P</span>
-        <h1 class="text-base font-semibold truncate">Prism app</h1>
+      <div data-slot="brand" class="min-w-0">
+        <span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="sparkles"></span></span>
+        <h1 data-slot="brand-name" class="truncate">Prism app</h1>
       </div>
       <span data-slot="badge" data-variant="success" data-tooltip="Every answer is computed by the app's model, whose rules Lean's kernel proved">Proved model</span>
     </header>

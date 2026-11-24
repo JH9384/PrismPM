@@ -8,13 +8,15 @@ import { COMPONENTS } from './catalogue.mjs';
 import { DESIGN_RUNTIME, DESIGN_SCHEMA, DESIGN_SHEET } from './compile.mjs';
 import { CONTRAST_MINIMUM } from './gate.mjs';
 import { BRAND_SCALE } from './tokens.mjs';
-import { BRAND_SOURCE, COLOR_ROLES, MODES, PRISM_ADDITIONS, THEME_FILE, THEME_SCHEMA, resolveTheme } from './system.mjs';
+import { ICON_SOURCE, ICONS } from './icons.mjs';
+import { BRAND_SOURCE, COLOR_ROLES, MODES, PRESETS, PRISM_ADDITIONS, THEME_FILE, THEME_SCHEMA, resolveTheme } from './system.mjs';
 import { PREFIXES, utilityNames } from './utilities.mjs';
 
 /** The rules of the gate, by code: what each refuses. The same words as model/sdk-diagnostics.toml. */
 export const DESIGN_RULES = Object.freeze({
   'design.system': `The page's index.html does not link ${DESIGN_SHEET}, or uses a component that needs ${DESIGN_RUNTIME} without loading it.`,
   'design.class': 'A class that is not in the vocabulary: an arbitrary value such as p-[13px], a palette colour such as bg-red-500, or a name that does not exist.',
+  'design.icon': 'A data-icon that is not one of the catalogue\'s icons.',
   'design.slot': 'A data-slot that is not a catalogue component, one put on an element it is not made for, or a variant it does not have.',
   'design.color': "A colour written as a value (hex, rgb(), hsl(), oklch(), a named colour) in the page's HTML, CSS or script.",
   'design.value': "A size, space, radius or duration written as a value in the page's own CSS, or var() of something that is not a token.",
@@ -47,6 +49,8 @@ export function designCatalogue(themeBytes = null) {
     source: { brand: BRAND_SOURCE, components: 'shadcn/ui new-york-v4 anatomy and metrics (MIT), written again on the brand tokens' },
     theme: { name: theme.name, file: THEME_FILE, schema: THEME_SCHEMA, modes: theme.modes, colors: { light: theme.light, dark: theme.dark }, radius: theme.radius, font: theme.font },
     tokens: { space: BRAND_SCALE.space, radius: theme.radius, text: BRAND_SCALE.text, leading: PRISM_ADDITIONS.leading, weight: BRAND_SCALE.weight, tracking: BRAND_SCALE.tracking, motion: { duration: BRAND_SCALE.duration, ease: BRAND_SCALE.ease }, shadow: PRISM_ADDITIONS.shadow, z: PRISM_ADDITIONS.z, size: PRISM_ADDITIONS.size, control: PRISM_ADDITIONS.control, breakpoint: PRISM_ADDITIONS.breakpoint, print: PRISM_ADDITIONS.print, colorRoles: COLOR_ROLES, modes: MODES },
+    presets: Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [k, { name: p.name, modes: p.modes ?? ['light', 'dark'], display: p.font?.display === 'serif' ? 'serif' : 'brand', primary: { light: resolveTheme(new TextEncoder().encode(JSON.stringify({ schema: THEME_SCHEMA, preset: k }))).light.primary, dark: resolveTheme(new TextEncoder().encode(JSON.stringify({ schema: THEME_SCHEMA, preset: k }))).dark.primary } }])),
+    icons: { source: ICON_SOURCE, names: Object.keys(ICONS) },
     components,
     utilities: { prefixes: Object.keys(PREFIXES), families: UTILITY_FAMILIES, count: utilityNames().length },
     page: {
@@ -87,9 +91,13 @@ export function designMarkdown(themeBytes = null) {
     lines.push(`- **${c.slot}** on ${c.elements.map((e) => `\`<${e}>\``).join(' or ')}. ${c.summary}${variants ? ` Variants: ${variants}.` : ''}${c.a11y ? ` ${c.a11y}` : ''}`);
     lines.push(`  \`${c.example.replace(/`/g, "'")}\``);
   }
+  lines.push('', '## Icons', '', `${d.icons.names.length} icons from ${d.icons.source.package} ${d.icons.source.version} (${d.icons.source.license}), named by \`data-icon\` on \`<span data-slot="icon">\`: ${d.icons.names.join(', ')}.`);
   lines.push('', '## Utilities', '', `Prefixes: ${d.utilities.prefixes.map((p) => `\`${p}:\``).join(', ')}. ${d.utilities.count} names in all.`, '');
   for (const f of d.utilities.families) lines.push(`- **${f.family}**: ${f.names}${f.steps ? `. Steps: ${f.steps.join(', ')}` : ''}.`);
   lines.push('', '## Tokens', '', `Colour roles (light and dark, set per theme): ${d.tokens.colorRoles.join(', ')}.`, '', `Space: ${Object.entries(d.tokens.space).map(([k, v]) => `${k}=${v}`).join(', ')}. Radius: ${Object.entries(d.tokens.radius).map(([k, v]) => `${k}=${v}`).join(', ')}. Text: ${Object.entries(d.tokens.text).map(([k, v]) => `${k}=${v}`).join(', ')}.`, '', 'In a stylesheet of the page\'s own, every value is `var(--token)`: `--space-4`, `--radius-lg`, `--text-sm`, `--primary`, `--muted-foreground`, `--duration`, `--size-md`.', '');
+  lines.push('## Presets', '', 'A look to start from, named by "preset" in the theme; change any role beside it. Each passes the contrast gate.', '');
+  for (const [k, p] of Object.entries(d.presets)) lines.push(`- \`${k}\`: ${p.name}, ${p.modes.join(' and ')}, ${p.display === 'serif' ? 'serif display' : 'the brand\'s display'}, primary ${p.primary.light} light and ${p.primary.dark} dark.`);
+  lines.push('');
   lines.push('## A theme of the app\'s own', '', `When a person names a look, write it as tokens in \`app/${THEME_FILE}\` (outside \`view/\`; the build compiles it in) and the words of the choice in \`app/DESIGN.md\`:`, '', '```json', JSON.stringify({ schema: THEME_SCHEMA, name: 'Starfleet', modes: ['dark'], dark: { background: '#05070d', foreground: '#e6f1ff', primary: '#ff9d00', 'primary-foreground': '#05070d', brand: '#ff9d00' }, radius: { md: '0.25rem', lg: '0.375rem', xl: '0.5rem' }, font: { display: 'Orbitron, Archivo' } }, null, 2), '```', '', `\`check\` refuses a theme whose text is under ${CONTRAST_MINIMUM}:1 on its surface.`, '', '## What the gate refuses', '');
   for (const [code, rule] of Object.entries(d.rules)) lines.push(`- \`${code}\`: ${rule}`);
   lines.push('');

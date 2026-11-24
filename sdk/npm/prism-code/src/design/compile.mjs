@@ -6,6 +6,7 @@
  */
 import { COMPONENTS } from './catalogue.mjs';
 import { runtimeScript } from './runtime.mjs';
+import { ICONS } from './icons.mjs';
 import { BRAND_SOURCE, resolveTheme, tokenSheet } from './system.mjs';
 import { PREFIXES, parseClass, utility } from './utilities.mjs';
 
@@ -61,7 +62,13 @@ export function scriptNames(text) {
   for (const m of t.matchAll(/\bclassList\.(?:add|remove|toggle|replace)\(([^)]*)\)/g)) for (const s of m[1].matchAll(/(["'`])([^"'`$]+)\1/g)) push(classes, s[2], m.index);
   for (const m of t.matchAll(/\bdata-slot=["']([\w-]+)["']/g)) slots.push([m[1], m.index]);
   for (const m of t.matchAll(/(?:\bslot\s*:\s*|dataset\.slot\s*=\s*|setAttribute\(\s*["']data-slot["']\s*,\s*)(["'`])([\w-]+)\1/g)) slots.push([m[2], m.index]);
-  return { classes, slots };
+  const icons = [];
+  for (const m of t.matchAll(/(?:\bdata-icon=["']|\bicon\s*:\s*["'`]|dataset\.icon\s*=\s*["'`]|setAttribute\(\s*["']data-icon["']\s*,\s*["'`])([\w-]+)/g)) icons.push([m[1], m.index]);
+  // Every word of every string, so a class kept in a variable or passed to ui.h is compiled too (as Tailwind reads
+  // sources); only the class contexts above are held to the vocabulary.
+  const strings = [];
+  for (const m of t.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n])*)\1/g)) for (const w of words(m[2].replace(/\$\{[^}]*\}/g, ' '))) strings.push(w);
+  return { classes, slots, icons, strings };
 }
 
 /**
@@ -71,8 +78,11 @@ export function scriptNames(text) {
 export function pageUse(files) {
   const classes = [];
   const slots = [];
+  const icons = [];
+  const candidates = new Set();
   let tooltips = false;
   let toasts = false;
+  const TOAST = /\btoast\s*\(/;
   for (const [path, bytes] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     if (!TEXT.test(path) || path === DESIGN_SHEET || path === DESIGN_RUNTIME || path === 'prism.js') continue;
     const text = dec.decode(bytes);
@@ -82,11 +92,14 @@ export function pageUse(files) {
         for (const c of words(tag.attrs.get('class') ?? '')) classes.push({ name: c, file: path, line });
         if (tag.attrs.has('data-slot')) slots.push({ name: tag.attrs.get('data-slot'), tag: tag.tag, attrs: tag.attrs, file: path, line });
         if (tag.attrs.has('data-tooltip')) tooltips = true;
+        if (tag.attrs.has('data-icon')) icons.push({ name: tag.attrs.get('data-icon'), file: path, line });
         if (tag.tag === 'script' && tag.body) {
           const found = scriptNames(tag.body);
           for (const [n, i] of found.classes) classes.push({ name: n, file: path, line: lineAt(text, tag.bodyIndex + i) });
           for (const [n, i] of found.slots) slots.push({ name: n, tag: null, attrs: null, file: path, line: lineAt(text, tag.bodyIndex + i) });
-          if (/\bui\.toast\(/.test(tag.body)) toasts = true;
+          for (const [n, i] of found.icons) icons.push({ name: n, file: path, line: lineAt(text, tag.bodyIndex + i) });
+          for (const w of found.strings) candidates.add(w);
+          if (TOAST.test(tag.body)) toasts = true;
           if (/data-tooltip/.test(tag.body)) tooltips = true;
         }
       }
@@ -94,11 +107,13 @@ export function pageUse(files) {
       const found = scriptNames(text);
       for (const [n, i] of found.classes) classes.push({ name: n, file: path, line: lineAt(text, i) });
       for (const [n, i] of found.slots) slots.push({ name: n, tag: null, attrs: null, file: path, line: lineAt(text, i) });
-      if (/\bui\.toast\(/.test(text)) toasts = true;
+      for (const [n, i] of found.icons) icons.push({ name: n, file: path, line: lineAt(text, i) });
+      for (const w of found.strings) candidates.add(w);
+      if (TOAST.test(text)) toasts = true;
       if (/data-tooltip/.test(text)) tooltips = true;
     }
   }
-  return { classes, slots, tooltips, toasts };
+  return { classes, slots, icons, candidates, tooltips, toasts };
 }
 
 const BASE = `*, ::before, ::after { box-sizing: border-box; border: 0 solid var(--border); }
@@ -117,6 +132,9 @@ a { color: var(--link); text-underline-offset: 4px; }
 :focus-visible { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-offset); }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }`;
+
+/** An icon as a data: URL of its SVG, for a CSS mask: drawn in black, coloured by the element's currentColor. */
+export const iconUrl = (name) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`)}`;
 
 const escapeClass = (c) => c.replace(/[^a-zA-Z0-9_-]/g, (ch) => `\\${ch}`);
 
@@ -149,12 +167,18 @@ export function compileDesign(files, themeBytes = null) {
   if (use.toasts) used.add('toast');
   // A slot that holds another's parts brings them: a composer's textarea, a pile's cards.
   if (used.has('composer')) used.add('textarea');
+  // The text controls share one set of rules (focus, placeholder, invalid, disabled), kept with input.
+  if (used.has('textarea') || used.has('select')) used.add('input');
   if (used.has('pile') || used.has('playing-card')) { used.add('pile'); used.add('playing-card'); }
   const slots = Object.keys(COMPONENTS).filter((s) => used.has(s));
   const parts = [...new Set(slots.map((s) => COMPONENTS[s].runtime).filter(Boolean))];
   if (used.has('textarea')) parts.push('autosize');
   if (used.has('dialog') || used.has('sheet')) parts.push('dialog');
-  const utilities = [...new Set(use.classes.map((c) => c.name).filter((c) => { const p = parseClass(c); return p && utility(p.name); }))].sort();
+  const utilities = [...new Set([...use.classes.map((c) => c.name), ...use.candidates].filter((c) => { const p = parseClass(c); return p && utility(p.name); }))].sort();
+  const icons = [...new Set(use.icons.map((i) => i.name).filter((n) => Object.hasOwn(ICONS, n)))].sort();
+  if (icons.length) used.add('icon');
+  // Icons a component draws itself (a stat-delta's arrows), as --icon-<name> on :root.
+  const drawn = [...new Set([...used].flatMap((s) => COMPONENTS[s]?.icons ?? []))].sort();
   const header = `/* Written by prism-code build: the design system (${DESIGN_SCHEMA}) for this page, theme "${theme.name}". Do not edit; the build writes it again.
    Tokens from ${BRAND_SOURCE.repository} at ${BRAND_SOURCE.commit.slice(0, 12)} (${BRAND_SOURCE.license}); component anatomy after shadcn/ui new-york-v4 (MIT). */`;
   const css = [
@@ -162,10 +186,10 @@ export function compileDesign(files, themeBytes = null) {
     '@layer tokens, base, components, utilities;',
     `@layer tokens {\n${tokenSheet(theme)}}`,
     `@layer base {\n${BASE}\n}`,
-    `@layer components {\n${slots.map((s) => COMPONENTS[s].css).filter(Boolean).join('\n')}\n}`,
+    `@layer components {\n${Object.keys(COMPONENTS).filter((s) => used.has(s)).map((s) => COMPONENTS[s].css).filter(Boolean).join('\n')}${icons.length ? `\n${icons.map((n) => `[data-icon="${n}"] { --icon: url("${iconUrl(n)}"); }`).join('\n')}` : ''}${drawn.length ? `\n:root { ${drawn.map((n) => `--icon-${n}: url("${iconUrl(n)}");`).join(' ')} }` : ''}\n}`,
     `@layer utilities {\n${utilityRules(utilities)}\n}`,
   ].join('\n') + '\n';
-  return { css, js: runtimeScript([...new Set(parts)].sort()), slots, utilities, parts: ['core', ...new Set(parts)].sort() };
+  return { css, js: runtimeScript([...new Set(parts)].sort()), slots: Object.keys(COMPONENTS).filter((s) => used.has(s)), utilities, icons, parts: ['core', ...new Set(parts)].sort() };
 }
 
 /** Whether a page uses the design system: its entry links prism.css. A page that does not keeps its bytes exactly. */

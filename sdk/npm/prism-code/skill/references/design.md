@@ -31,6 +31,30 @@ The build writes `prism.js`, `prism.css`, `prism-ui.js`; a page may not hold its
   `<aside data-slot="sidebar" aria-label="Chats"><ul data-slot="list">…</ul></aside>`
 - **scroll-area** on `<div>` or `<section>` or `<ol>` or `<ul>`. A region that scrolls on its own, with a quiet scrollbar. Give it a height through its layout (flex-1 in a column). Variants: data-stick: top, bottom. Focusable (tabindex="0") when it holds no control, so keyboard users can scroll it; give it a label.
   `<div data-slot="scroll-area" class="flex-1" tabindex="0" aria-label="Messages">…</div>`
+- **brand** on `<a>` or `<div>` or `<span>`. The app's wordmark: a small mark and its name, top left of the toolbar or sidebar. Every app has a name; give it one. The mark is aria-hidden; the name is text.
+  `<a data-slot="brand" href="#"><span data-slot="brand-mark" aria-hidden="true"><span data-slot="icon" data-icon="scissors"></span></span><span data-slot="brand-name">Atelier Rose</span></a>`
+- **brand-mark** on `<span>` or `<div>`. The wordmark's mark: an icon or a letter on the primary colour.
+  `<span data-slot="brand-mark" aria-hidden="true">A</span>`
+- **brand-name** on `<span>` or `<strong>` or `<h1>`. The app's name in the display face.
+  `<span data-slot="brand-name">Ledger</span>`
+- **page-header** on `<header>` or `<div>` or `<section>`. The top of a page: a small eyebrow line, the title in the display face, one line under it, and the page's actions to the right. The title is the page's h1 (or h2 under an app-level h1).
+  `<header data-slot="page-header"><p data-slot="eyebrow">November 2026</p><h1>Sales overview</h1><p>Everything the team closed this month.</p></header>`
+- **eyebrow** on `<p>` or `<span>` or `<div>`. A small uppercase line above a title: a date, a section, a step.
+  `<p data-slot="eyebrow">Step 2 of 3</p>`
+### Content
+
+- **icon** on `<span>` or `<i>`. One of the catalogue's icons (lucide, ISC), named by data-icon, drawn in the current text colour at the current text size. prism-code design --json lists them. Variants: data-size: md, sm, lg, xl. Beside a word, aria-hidden="true". Alone in a button, the button gets the aria-label.
+  `<span data-slot="icon" data-icon="trash-2" aria-hidden="true"></span>`
+### Layout
+
+- **hero** on `<section>` or `<header>` or `<div>`. The opening of a landing or home screen: an eyebrow chip, a large display headline, one paragraph, and the call to action with a quiet second link. Put a card beside it with grid utilities. The headline is the page's h1.
+  `<section data-slot="hero"><span data-slot="badge" data-variant="chip"><span data-slot="icon" data-icon="sparkles" aria-hidden="true"></span>Proved by Lean</span><h1>Budget, settled.</h1><p>Every total is checked by the model before you see it.</p><div class="flex items-center gap-6"><a data-slot="button" data-size="xl" href="#add">Add an expense <span data-slot="icon" data-icon="arrow-right" aria-hidden="true"></span></a><a data-slot="button" data-variant="link" href="#how">How it works</a></div></section>`
+### States
+
+- **tip** on `<aside>` or `<div>`. A one-line hint across the foot of a page: an icon, a short title, one sentence and a link at the end.
+  `<aside data-slot="tip"><span data-slot="icon" data-icon="sun" aria-hidden="true"></span><strong>Tip</strong><p>Drag a card onto a pile, or press Enter twice.</p></aside>`
+### Layout
+
 - **separator** on `<hr>` or `<div>`. A hairline between groups. Variants: aria-orientation: horizontal, vertical. <hr> is a separator already; a <div> needs role="separator".
   `<hr data-slot="separator">`
 ### Content
@@ -51,6 +75,10 @@ The build writes `prism.js`, `prism.css`, `prism-ui.js`; a page may not hold its
   `<div data-slot="card-footer"><button data-slot="button">Save</button></div>`
 - **stat** on `<div>` or `<section>`. One figure with its label, and an optional change under it. For dashboards and totals. Variants: data-tone: default, success, destructive, brand.
   `<div data-slot="stat"><p data-slot="stat-label">Left this month</p><p data-slot="stat-value">€1,885</p></div>`
+- **stat-icon** on `<span>` or `<div>`. A stat's icon, in a bordered tile at its top right.
+  `<span data-slot="stat-icon" aria-hidden="true"><span data-slot="icon" data-icon="dollar-sign"></span></span>`
+- **stat-delta** on `<p>` or `<span>`. How the figure moved: data-trend="up" or "down" draws the arrow; the words say by how much and against what. Variants: data-trend: up, down, flat. Say the direction in words too ("up 12.4% on the last 30 days"), not only by the arrow and its colour.
+  `<p data-slot="stat-delta" data-trend="up"><strong>12.4%</strong> vs last 30 days</p>`
 - **stat-label** on `<p>` or `<dt>` or `<span>`. A stat's label.
   `<p data-slot="stat-label">Spent</p>`
 - **stat-value** on `<p>` or `<dd>` or `<span>` or `<output>`. A stat's figure.
@@ -61,8 +89,10 @@ The build writes `prism.js`, `prism.css`, `prism-ui.js`; a page may not hold its
   `<li><button data-slot="list-item" aria-current="true"><span data-slot="avatar" data-name="Maya Lind"></span><span class="grid flex-1 min-w-0"><span class="font-medium truncate">Maya Lind</span><span class="text-muted-foreground truncate">See you at 7</span></span><span data-slot="badge">2</span></button></li>`
 - **avatar** on `<span>` or `<div>`. A person's picture, or their initials from data-name. Round. Variants: data-size: md, sm, lg. Decorative beside a name: aria-hidden="true". Alone: role="img" and an aria-label.
   `<span data-slot="avatar" data-name="Maya Lind" aria-hidden="true"></span>`
-- **badge** on `<span>` or `<div>` or `<a>`. A small label: a status, a count, a category. Variants: data-variant: default, secondary, outline, success, destructive, brand. A count needs words for a screen reader: aria-label="2 unread".
+- **badge** on `<span>` or `<div>` or `<a>`. A small label: a status, a count, a category. Variants: data-variant: default, secondary, outline, success, destructive, brand, chip. A count needs words for a screen reader: aria-label="2 unread".
   `<span data-slot="badge" data-variant="success">Paid</span>`
+- **status** on `<span>`. A state in a row: a coloured dot and its word (Paid, Pending, Failed). Quieter than a badge, for tables. Variants: data-tone: default, success, warning, destructive. The word carries the meaning; the dot is decoration.
+  `<span data-slot="status" data-tone="success">Paid</span>`
 - **kbd** on `<kbd>`. A key to press.
   `<kbd data-slot="kbd">Enter</kbd>`
 ### States
@@ -77,6 +107,20 @@ The build writes `prism.js`, `prism.css`, `prism-ui.js`; a page may not hold its
   `<p data-slot="alert-title">Saved</p>`
 - **alert-description** on `<p>` or `<div>`. An alert's explanation.
   `<p data-slot="alert-description">Every total is up to date.</p>`
+### Forms
+
+- **choice-group** on `<fieldset>` or `<div>`. A set of choices shown as cards, one per option, laid out with grid utilities: services, plans, stylists, sizes. A <fieldset> with a <legend>; the inputs inside are a radio group (or checkboxes) the keyboard moves through as usual.
+  `<fieldset data-slot="choice-group" class="grid gap-3 md:grid-cols-2"><legend data-slot="label">Service</legend>…choice…</fieldset>`
+- **choice** on `<label>`. One option as a card: a <label> holding its radio or checkbox input, a title and a quiet second line. The card shows it is chosen. The input is real and inside the label, so a click, the keyboard and a screen reader all work; it is hidden from sight, not from them.
+  `<label data-slot="choice"><input type="radio" name="service" value="cut"><span class="font-medium">Haircut &amp; style</span><span class="text-muted-foreground">45 min · £55</span></label>`
+- **steps** on `<ol>`. Sections of a form or a flow, numbered in order: each step a numbered circle beside its title and its fields. An ordered list; each step has a heading.
+  `<ol data-slot="steps"><li data-slot="step"><h2 data-slot="step-title">Choose a service</h2>…</li></ol>`
+- **step** on `<li>` or `<section>`. One numbered step.
+  `<li data-slot="step"><h2 data-slot="step-title">Your details</h2>…</li>`
+- **step-title** on `<h2>` or `<h3>` or `<legend>`. A step's title, in the display face, level with its number.
+  `<h2 data-slot="step-title">Pick a time</h2>`
+### States
+
 - **progress** on `<progress>`. How far something has got. A native <progress> with a label.
   `<progress data-slot="progress" value="62" max="100" aria-label="Budget used"></progress>`
 ### Content
@@ -85,7 +129,7 @@ The build writes `prism.js`, `prism.css`, `prism-ui.js`; a page may not hold its
   `<table data-slot="table"><thead><tr><th scope="col">Item</th><th scope="col" data-align="end">Amount</th></tr></thead><tbody><tr><td>Rent</td><td data-align="end">€1,100</td></tr></tbody></table>`
 ### Controls
 
-- **button** on `<button>` or `<a>`. An action. One default button per view; the rest outline, secondary or ghost. Variants: data-variant: default, outline, secondary, ghost, destructive, link, brand; data-size: md, sm, lg, icon. A real <button type="button"> (or type="submit" in a form). An icon-only button needs aria-label. The brand variant is the brand accent: at most one per view.
+- **button** on `<button>` or `<a>`. An action. One default button per view; the rest outline, secondary or ghost. Variants: data-variant: default, outline, secondary, ghost, destructive, link, brand; data-size: md, sm, lg, xl, icon. A real <button type="button"> (or type="submit" in a form). An icon-only button needs aria-label. The brand variant is the brand accent: at most one per view.
   `<button data-slot="button" data-variant="outline" data-size="sm" type="button">Export</button>`
 ### Forms
 
@@ -99,6 +143,8 @@ The build writes `prism.js`, `prism.css`, `prism-ui.js`; a page may not hold its
   `<p data-slot="field-error" id="e">An expense is more than zero.</p>`
 - **input** on `<input>`. A one-line text control. Named by a <label for>. Not autofocused on load: a View may not take focus without a gesture.
   `<input data-slot="input" id="what" placeholder="Groceries">`
+- **input-group** on `<div>` or `<label>`. An input with an icon before it and a key hint or a button after it: search, an amount with its currency. The input keeps its own label (sr-only when the icon says it).
+  `<div data-slot="input-group"><span data-slot="icon" data-icon="search" aria-hidden="true"></span><label class="sr-only" for="q">Search</label><input data-slot="input" id="q" placeholder="Search…"><kbd data-slot="kbd">⌘K</kbd></div>`
 - **textarea** on `<textarea>`. A text control for more than one line; grows with what is typed when data-autosize is set. Variants: data-autosize: set. Named by a <label for>.
   `<textarea data-slot="textarea" id="note" rows="3"></textarea>`
 - **select** on `<select>`. A choice of one from a list. Named by a <label for>.
@@ -149,7 +195,7 @@ The build writes `prism.js`, `prism.css`, `prism-ui.js`; a page may not hold its
   `<form data-slot="composer"><label class="sr-only" for="m">Message</label><textarea data-slot="textarea" data-autosize id="m" rows="1" placeholder="Write a message"></textarea><button data-slot="button" data-size="icon" type="submit" aria-label="Send">↑</button></form>`
 ### Data
 
-- **chart** on `<figure>`. A chart the runtime draws from data-values, in the theme's chart colours: data-type="bar", "line" or "donut", data-values="Food:820,Home:1100". Set data-values again and it redraws. Variants: data-type: bar, line, donut. An aria-label that says the numbers; the runtime gives the figure role="img".
+- **chart** on `<figure>`. A chart the runtime draws from data-values, in the theme's chart colours: data-type="bar", "line" or "donut", data-values="Food:820,Home:1100". Set data-values again and it redraws. Variants: data-type: bar, line, donut, spark. An aria-label that says the numbers; the runtime gives the figure role="img".
   `<figure data-slot="chart" data-type="bar" data-values="Food:820,Home:1100" aria-label="Spending by category: Food 820, Home 1100"></figure>`
 ### Games
 
@@ -161,12 +207,16 @@ The build writes `prism.js`, `prism.css`, `prism-ui.js`; a page may not hold its
   `<section data-slot="table-top" class="grid grid-cols-7 gap-3" aria-label="Table">…piles…</section>`
 - **pile** on `<div>` or `<ol>`. A place cards are stacked: stock, waste, foundation or a tableau column. data-fan="down" spreads them so each shows its top. Cards can be dragged from one pile to another, or picked and dropped with Enter; the runtime then sends a ui:move event and the page asks the model. Variants: data-fan: none, down. aria-label naming the pile; the runtime makes each face-up card focusable and announces a pick.
   `<div data-slot="pile" id="t3" data-fan="down" aria-label="Column 3">…playing-card…</div>`
-- **playing-card** on `<button>` or `<div>` or `<li>`. A playing card: data-rank (A, 2–10, J, Q, K), data-suit (spades, hearts, diamonds, clubs) and data-face (up or down). The runtime draws its corners from those. Variants: data-face: up, down. aria-label, for example "Queen of hearts"; a face-down card is "Face-down card".
-  `<button data-slot="playing-card" data-rank="Q" data-suit="hearts" data-face="up" aria-label="Queen of hearts"></button>`
+- **playing-card** on `<button>` or `<div>` or `<li>`. A playing card: data-rank (A, 2–10, J, Q, K), data-suit (spades, hearts, diamonds, clubs) and data-face (up or down). The runtime draws its corners from those. Variants: data-face: up, down. The runtime names each card from what its corner shows, so the visible text is in the name ("Q, Queen of hearts"); a face-down card is "Face-down card".
+  `<button data-slot="playing-card" data-rank="Q" data-suit="hearts" data-face="up"></button>`
+
+## Icons
+
+156 icons from lucide-static 1.66.0 (ISC), named by `data-icon` on `<span data-slot="icon">`: archive, arrow-down, arrow-down-right, arrow-left, arrow-right, arrow-up, arrow-up-right, at-sign, bell, book-open, bookmark, box, briefcase, brush, building-2, calendar, camera, car, chart-column, chart-line, chart-pie, check, check-check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-up-down, circle, circle-alert, circle-check, circle-help, circle-x, clock, cloud, club, code, coffee, copy, cpu, credit-card, crown, database, diamond, dice-5, dollar-sign, download, dumbbell, ellipsis, ellipsis-vertical, euro, external-link, eye, eye-off, file, file-text, filter, flag, folder, gamepad-2, gift, git-branch, globe, graduation-cap, grid-3x3, hash, heart, hourglass, house, image, inbox, info, layers, layout-dashboard, link, list, loader-circle, lock, lock-open, log-in, log-out, mail, map-pin, maximize-2, menu, message-circle, message-square, mic, minimize-2, minus, moon, music, package, palette, panel-left, paperclip, pause, pencil, percent, phone, piggy-bank, pin, plane, play, plus, pound-sterling, power, puzzle, receipt, redo-2, refresh-cw, rotate-ccw, rotate-cw, save, scissors, search, send, settings, share-2, shield, shield-check, shopping-cart, sliders-horizontal, smile, spade, sparkle, sparkles, square, star, store, sun, swords, table, tag, target, terminal, thumbs-up, timer, trash-2, trending-down, trending-up, triangle-alert, trophy, truck, undo-2, upload, user, user-plus, users, utensils, video, volume-2, wallet, wifi, x, zap.
 
 ## Utilities
 
-Prefixes: `sm:`, `md:`, `lg:`, `hover:`, `focus-visible:`, `disabled:`. 2369 names in all.
+Prefixes: `sm:`, `md:`, `lg:`, `hover:`, `focus-visible:`, `disabled:`. 2538 names in all.
 
 - **layout**: block inline inline-block flex inline-flex grid inline-grid contents hidden sr-only flex-row flex-col flex-wrap flex-1 flex-auto flex-none grow shrink-0 items-{start,center,end,baseline,stretch} self-{…} justify-{start,center,end,between,around,evenly} place-items-center grid-cols-{1..12} col-span-{1..12,full} grid-rows-{1..6} row-span-{1..6}.
 - **space**: gap gap-x gap-y p px py pt pr pb pl m mx my mt mr mb ml, each -{space}; m*-auto. Steps: 0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16.
@@ -184,6 +234,17 @@ Colour roles (light and dark, set per theme): background, foreground, card, card
 Space: 0=0, 1=0.25rem, 2=0.5rem, 3=0.75rem, 4=1rem, 5=1.25rem, 6=1.5rem, 8=2rem, 10=2.5rem, 12=3rem, 16=4rem. Radius: sm=0.375rem, md=0.5rem, lg=0.625rem, xl=0.875rem. Text: xs=0.75rem, sm=0.875rem, base=1rem, lg=1.125rem, xl=1.25rem, 2xl=1.5rem, 3xl=1.875rem, 4xl=2.25rem, 5xl=3rem, 6xl=4rem.
 
 In a stylesheet of the page's own, every value is `var(--token)`: `--space-4`, `--radius-lg`, `--text-sm`, `--primary`, `--muted-foreground`, `--duration`, `--size-md`.
+
+## Presets
+
+A look to start from, named by "preset" in the theme; change any role beside it. Each passes the contrast gate.
+
+- `hologram`: Hologram, light and dark, the brand's display, primary #302b28 light and #e7e5e3 dark.
+- `evergreen`: Evergreen, light and dark, serif display, primary #1f5e44 light and #8fd0ae dark.
+- `terracotta`: Terracotta, light and dark, serif display, primary #a2462a light and #f0a487 dark.
+- `paper`: Paper, light and dark, serif display, primary #1c1c1c light and #f2efe8 dark.
+- `noir`: Noir, dark, the brand's display, primary #302b28 light and #f1ede4 dark.
+- `midnight`: Midnight, dark, serif display, primary #302b28 light and #e8b04b dark.
 
 ## A theme of the app's own
 
@@ -220,6 +281,7 @@ When a person names a look, write it as tokens in `app/design/theme.json` (outsi
 
 - `design.system`: The page's index.html does not link prism.css, or uses a component that needs prism-ui.js without loading it.
 - `design.class`: A class that is not in the vocabulary: an arbitrary value such as p-[13px], a palette colour such as bg-red-500, or a name that does not exist.
+- `design.icon`: A data-icon that is not one of the catalogue's icons.
 - `design.slot`: A data-slot that is not a catalogue component, one put on an element it is not made for, or a variant it does not have.
 - `design.color`: A colour written as a value (hex, rgb(), hsl(), oklch(), a named colour) in the page's HTML, CSS or script.
 - `design.value`: A size, space, radius or duration written as a value in the page's own CSS, or var() of something that is not a token.

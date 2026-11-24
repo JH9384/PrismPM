@@ -6,7 +6,7 @@
 import { BRAND_SCALE } from './tokens.mjs';
 import { COLOR_ROLES, PRISM_ADDITIONS } from './system.mjs';
 
-const SPACE = Object.keys(BRAND_SCALE.space);
+const SPACE = [...Object.keys(BRAND_SCALE.space), ...Object.keys(PRISM_ADDITIONS.space)];
 const TEXT = Object.keys(BRAND_SCALE.text);
 const RADIUS = ['none', ...Object.keys(BRAND_SCALE.radius), 'full'];
 const SIZES = Object.keys(PRISM_ADDITIONS.size);
@@ -24,6 +24,7 @@ add('not-sr-only', 'position: static; width: auto; height: auto; margin: 0; over
 for (const [n, v] of Object.entries({ 'flex-row': 'flex-direction: row', 'flex-col': 'flex-direction: column', 'flex-row-reverse': 'flex-direction: row-reverse', 'flex-col-reverse': 'flex-direction: column-reverse', 'flex-wrap': 'flex-wrap: wrap', 'flex-nowrap': 'flex-wrap: nowrap', 'flex-1': 'flex: 1 1 0%', 'flex-auto': 'flex: 1 1 auto', 'flex-none': 'flex: none', grow: 'flex-grow: 1', 'shrink-0': 'flex-shrink: 0' })) add(n, v);
 for (const [k, v] of Object.entries({ start: 'flex-start', center: 'center', end: 'flex-end', baseline: 'baseline', stretch: 'stretch' })) { add(`items-${k}`, `align-items: ${v}`); add(`self-${k}`, `align-self: ${v}`); }
 for (const [k, v] of Object.entries({ start: 'flex-start', center: 'center', end: 'flex-end', between: 'space-between', around: 'space-around', evenly: 'space-evenly' })) add(`justify-${k}`, `justify-content: ${v}`);
+for (const [k, v] of Object.entries({ start: 'start', center: 'center', end: 'end', between: 'space-between' })) add(`content-${k}`, `align-content: ${v}`);
 add('place-items-center', 'place-items: center'); add('place-content-center', 'place-content: center'); add('justify-items-center', 'justify-items: center'); add('justify-self-end', 'justify-self: end'); add('justify-self-center', 'justify-self: center');
 for (let n = 1; n <= 12; n++) { add(`grid-cols-${n}`, `grid-template-columns: repeat(${n}, minmax(0, 1fr))`); add(`col-span-${n}`, `grid-column: span ${n} / span ${n}`); }
 for (let n = 1; n <= 6; n++) { add(`grid-rows-${n}`, `grid-template-rows: repeat(${n}, minmax(0, 1fr))`); add(`row-span-${n}`, `grid-row: span ${n} / span ${n}`); }
@@ -42,7 +43,7 @@ for (const [n, v] of Object.entries({ relative: 'position: relative', absolute: 
 for (const k of Object.keys(PRISM_ADDITIONS.z)) add(`z-${k}`, `z-index: var(--z-${k})`);
 for (const k of TEXT) add(`text-${k}`, `font-size: var(--text-${k}); line-height: var(--leading-${k})`);
 for (const k of Object.keys(BRAND_SCALE.weight)) add(`font-${k}`, `font-weight: var(--weight-${k})`);
-add('font-sans', 'font-family: var(--font-sans)'); add('font-mono', 'font-family: var(--font-mono)'); add('font-display', 'font-family: var(--font-display); letter-spacing: var(--tracking-display)');
+add('font-sans', 'font-family: var(--font-sans)'); add('font-serif', 'font-family: var(--font-serif)'); add('font-mono', 'font-family: var(--font-mono)'); add('font-display', 'font-family: var(--font-display); letter-spacing: var(--tracking-display)');
 for (const [n, v] of Object.entries({ 'tracking-tight': 'letter-spacing: -0.025em', 'tracking-tighter': 'letter-spacing: -0.05em', 'tracking-normal': 'letter-spacing: 0', 'tracking-wide': 'letter-spacing: 0.025em', 'tracking-display': 'letter-spacing: var(--tracking-display)', 'tracking-caps': 'letter-spacing: var(--tracking-caps)', 'leading-none': 'line-height: 1', 'leading-tight': 'line-height: 1.25', 'leading-snug': 'line-height: 1.375', 'leading-normal': 'line-height: 1.5', 'leading-relaxed': 'line-height: 1.625', 'text-left': 'text-align: left', 'text-center': 'text-align: center', 'text-right': 'text-align: right', 'text-start': 'text-align: start', 'text-end': 'text-align: end', uppercase: 'text-transform: uppercase', capitalize: 'text-transform: capitalize', 'normal-case': 'text-transform: none', italic: 'font-style: italic', underline: 'text-decoration-line: underline; text-underline-offset: 4px', 'no-underline': 'text-decoration-line: none', truncate: 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap', 'whitespace-nowrap': 'white-space: nowrap', 'whitespace-pre-wrap': 'white-space: pre-wrap', 'break-words': 'overflow-wrap: anywhere', 'tabular-nums': 'font-variant-numeric: tabular-nums', 'text-balance': 'text-wrap: balance', 'text-pretty': 'text-wrap: pretty', 'line-clamp-2': 'overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2', 'line-clamp-3': 'overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3' })) add(n, v);
 const tint = (role, a) => (a ? `color-mix(in srgb, var(--${role}) ${a}%, transparent)` : `var(--${role})`);
 for (const role of COLOR_ROLES) {
@@ -86,7 +87,8 @@ export function utilityNames() {
 }
 
 const PX = (v) => (v.endsWith('rem') ? parseFloat(v) * 16 : parseFloat(v));
-const nearestOf = (keys, px) => keys.reduce((best, k) => (Math.abs(PX(BRAND_SCALE.space[k]) - px) < Math.abs(PX(BRAND_SCALE.space[best]) - px) ? k : best), keys[0]);
+const SPACE_VALUES = { ...BRAND_SCALE.space, ...PRISM_ADDITIONS.space };
+const nearestOf = (keys, px) => keys.reduce((best, k) => (Math.abs(PX(SPACE_VALUES[k]) - px) < Math.abs(PX(SPACE_VALUES[best]) - px) ? k : best), keys[0]);
 const PALETTE = { red: 'destructive', rose: 'destructive', orange: 'brand', amber: 'warning', yellow: 'warning', green: 'success', emerald: 'success', lime: 'success', teal: 'success', blue: 'primary', sky: 'info', indigo: 'primary', violet: 'primary', purple: 'primary', gray: 'muted-foreground', slate: 'muted-foreground', zinc: 'muted-foreground', neutral: 'muted-foreground', stone: 'muted-foreground', white: 'background', black: 'foreground' };
 
 /**

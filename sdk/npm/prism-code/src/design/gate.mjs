@@ -10,6 +10,7 @@
  */
 import { COMPONENTS, CONTRAST_PAIRS } from './catalogue.mjs';
 import { DESIGN_RUNTIME, DESIGN_SHEET, htmlTags, pageUse, scriptNames, usesDesign, withoutCssComments, withoutJsComments } from './compile.mjs';
+import { ICONS } from './icons.mjs';
 import { BRAND_SCALE } from './tokens.mjs';
 import { PRISM_ADDITIONS, THEME_FILE, contrastOf, resolveTheme } from './system.mjs';
 import { known, nearest } from './utilities.mjs';
@@ -41,6 +42,9 @@ const TOKENS = (() => {
   for (const k of ['duration', 'ease', 'ring-width', 'ring-offset', 'border-width']) names.add(k);
   for (const [group, prefix] of [['shadow', 'shadow'], ['z', 'z'], ['size', 'size'], ['control', 'control']]) for (const k of Object.keys(PRISM_ADDITIONS[group])) names.add(`${prefix}-${k}`);
   for (const k of Object.keys(PRISM_ADDITIONS.print)) names.add(k);
+  for (const k of Object.keys(PRISM_ADDITIONS.space)) names.add(`space-${k}`);
+  names.add('font-serif');
+  names.add('weight-display');
   return names;
 })();
 
@@ -54,7 +58,7 @@ function nearestToken(prop, n, unit) {
   if (/radius/.test(prop)) return `var(--radius-${closest(scalePx(BRAND_SCALE.radius), value)[0]})`;
   if (/(^|-)(width|height)$/.test(prop) && value > 64) return `var(--size-${closest(scalePx(Object.fromEntries(Object.entries(PRISM_ADDITIONS.size).filter(([, v]) => v.endsWith('rem')))), value)[0]})`;
   if (/^border(-\w+)?-width$|^outline-width$/.test(prop) || (/^border/.test(prop) && value <= 2)) return 'var(--border-width)';
-  return `var(--space-${closest(scalePx(BRAND_SCALE.space), value)[0]})`;
+  return `var(--space-${closest(scalePx({ ...BRAND_SCALE.space, ...PRISM_ADDITIONS.space }), value)[0]})`;
 }
 
 const LENGTH = /(?<![\w#.-])(-?\d*\.?\d+)(px|rem|em|pt|pc|cm|mm|in|q|ex|ch|vh|vw|vmin|vmax|dvh|svh|lvh|dvw|svw|lvw|s|ms)\b/gi;
@@ -173,6 +177,13 @@ export function checkDesign(projectFiles) {
     if (known(c.name)) continue;
     const near = nearest(c.name);
     out.push(fail('design.class', at(c.file), c.line, `class "${c.name}" is not in the design system's vocabulary`, near ? `Use "${near}".` : 'Use a utility from prism-code design --json (Tailwind names bound to the tokens), or a component.'));
+  }
+  const iconNames = Object.keys(ICONS);
+  const distance = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let prev = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } } return d[b.length]; };
+  for (const i of use.icons) {
+    if (Object.hasOwn(ICONS, i.name)) continue;
+    const near = iconNames.filter((n) => n.includes(i.name) || i.name.includes(n)).concat(iconNames.slice().sort((a, b) => distance(i.name, a) - distance(i.name, b))).slice(0, 3);
+    out.push(fail('design.icon', at(i.file), i.line, `data-icon="${i.name}" is not an icon of the catalogue`, `Use ${[...new Set(near)].slice(0, 3).map((n) => `"${n}"`).join(' or ')}; prism-code design --json lists all ${iconNames.length}.`));
   }
   const runtimeNeeded = [];
   for (const s of use.slots) {

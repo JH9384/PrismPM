@@ -1009,6 +1009,7 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `design.contrast` |  | `DK-54` | A pair of text and surface the design system sets is under 4.5:1 in a mode of the app's theme; check names the roles to change. |
 | `design.font` |  | `DK-54` | An app's page names a font family outside its theme, declares @font-face or @import, or links a stylesheet from elsewhere. |
 | `design.fork` |  | `DK-54` | A rule of an app's own stylesheet targets a catalogue component's data-slot: a local copy of a component. |
+| `design.icon` |  | `DK-54` | A data-icon on an app's page names no icon of the catalogue (a pinned lucide subset); check names the nearest ones. |
 | `design.import` |  | `DK-54` | A script of an app's page imports another of its files, which a holospace cannot follow because it inlines each file. |
 | `design.inline-style` |  | `DK-54` | An app's page sets its look with a style attribute, a <style> element, or a script that sets a style to a raw value. |
 | `design.slot` |  | `DK-54` | A data-slot on an app's page is not a catalogue component, is put on an element the component is not made for, or names a variant the component does not have. |

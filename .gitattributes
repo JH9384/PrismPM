@@ -47,3 +47,5 @@ sdk/npm/prism-code/design-source/hologram-tokens.json text eol=lf
 sdk/npm/prism-code/src/design/tokens.mjs text eol=lf
 sdk/npm/prism-code/skill/references/design.md text eol=lf
 skills/prism/references/design.md text eol=lf
+sdk/npm/prism-code/design-source/lucide-icons.json text eol=lf
+sdk/npm/prism-code/src/design/icons.mjs text eol=lf

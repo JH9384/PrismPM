@@ -105,7 +105,7 @@ test('the skill prism-code ships passes the gate, and one changed byte does not'
 test('skill --out copies the skill and its references, byte for byte, and a refused skill is admitted nowhere', async () => {
   const out = join(mkdtempSync(join(tmpdir(), 'prism-skills-')), 'prism');
   const { files } = copySkill(out);
-  assert.deepEqual(files, ['SKILL.md', 'references/design.md', 'references/lexlean-1.2.md', 'references/template-contract.md']);
+  assert.deepEqual(files, ['SKILL.md', 'references/apps/budget.md', 'references/apps/chess.md', 'references/apps/klondike.md', 'references/apps/messenger.md', 'references/design.md', 'references/lexlean-1.2.md', 'references/template-contract.md']);
   for (const f of files) assert.ok(readFileSync(join(out, f)).equals(readFileSync(new URL(`../skill/${f}`, import.meta.url))), f);
   assert.equal(existsSync(join(out, 'gate')), false, 'the gate model stays in the package');
 

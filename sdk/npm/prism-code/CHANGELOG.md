@@ -6,8 +6,27 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
-## [0.11.1](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.0...prism-code-v0.11.1) (2026-11-23)
+## [0.11.2](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.1...prism-code-v0.11.2) (2026-11-24)
 
+### Features Added
+
+* **ide:** the app's preview is an editor tab to the side, as in VS Code ([31fc5a9](https://github.com/UOR-Foundation/prismpm/commit/31fc5a9a673abcd59acb45dd43cfc6f0de683d89))
+* **prism-code:** an app ships its own page from view/, and init starts every app with one ([2a21023](https://github.com/UOR-Foundation/prismpm/commit/2a2102301e37f560c0d230525640b73e019055ea))
+* **prism-code:** an app ships its own page from view/, and init starts every app with one ([6e59c4c](https://github.com/UOR-Foundation/prismpm/commit/6e59c4c17f8772625c6b92cd318cfcc789e288ed))
+
+### Breaking Changes
+
+None.
+
+### Bugs Fixed
+
+* **prism-code:** init writes the same starter page for every app ([1f03318](https://github.com/UOR-Foundation/prismpm/commit/1f033188e9a2d755ae0152dcd9df025fdb3012ae))
+
+### Other Changes
+
+* **prism-code:** a rebuild of the same guest and model reuses their comparison ([4aabb85](https://github.com/UOR-Foundation/prismpm/commit/4aabb8571f76b2a7bfdd7d5d0cdcc7d8fb95ef85))
+
+## [0.11.1](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.0...prism-code-v0.11.1) (2026-11-23)
 
 ### Features Added
 
@@ -61,6 +80,9 @@ To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.m
 * **prism-code:** the model kernel's files by address are in a module a page can load ([0fd8503](https://github.com/UOR-Foundation/prismpm/commit/0fd8503d3ed17fede45b96c7d7f580d354e809cf))
 * **prism-code:** the model kernel's pins are in a module a page can load ([6a6e496](https://github.com/UOR-Foundation/prismpm/commit/6a6e4965e84a0145ada93242ce2988e986d4cc2e))
 
+### Breaking Changes
+
+None.
 
 ### Bugs Fixed
 
@@ -85,7 +107,6 @@ To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.m
 * **prism-code:** under a host the model opens from the app's holospace, with nothing fetched ([d909604](https://github.com/UOR-Foundation/prismpm/commit/d909604d75d6c99fb8545fce80b8c852fc2dbff5))
 * **prism-code:** under a host the model opens from the app's holospace, with nothing fetched ([644f9a9](https://github.com/UOR-Foundation/prismpm/commit/644f9a9cc50f61aec59f2b6d84342b91da593006))
 * **verify:** a holo whose statements are all unsigned is judged without them, by the verifier itself ([c0a4409](https://github.com/UOR-Foundation/prismpm/commit/c0a44096fd2513fea2e7ede4ef2ccc6b896b4505))
-
 
 ### Other Changes
 

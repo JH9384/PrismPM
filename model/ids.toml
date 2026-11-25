@@ -1351,6 +1351,18 @@ level = "build"
 statement = "A holo built in a project made from the canonical template has that project beside it, never in it: prism-code run serves the project's files at /_hologram/workspace.json and build publishes them as workspace.json beside app.holo, as prism/template-workspace/1, every path in byte order with the model's folder named (app). The project is found only where the holo is built, in its model folder at most three folders below the folder that holds model/ids.toml; build and tool output, the build's session record, the Prism skill init copies for an agent and the project's ID file are left out, a file that is not UTF-8 text is named and not carried, and a project past 4000 files or 16 MiB of text is neither served nor published. The IDE, opened in an app's holospace, shows that tree with the model in its own folder, as UOR-Foundation/template keeps it, and checks, builds and runs the model's folder alone, so the holo's sources and its address are what they were."
 
 [[id]]
+id = "DK-57"
+suite = "sdk"
+level = "build"
+statement = "A holo is named anywhere by one link, holo://blake3:<hex>, with ?from=<store> naming the Prism stores that keep it, github:<owner>/<repo>[@<branch>] or an https address. prism-code push github: prints the link beside the holospace link and remembers the store; prism-code run holo://... and the holospace page (space.html#holo://...) resolve it as Hologram's KappaSync fetches: the stores the link names, then those the machine or browser learned, asked in order, and only bytes that are the label are taken, a store that serves other bytes being skipped, and the store they came from is learned. A link that is not holo://blake3:<64 hex> with only from stores is refused with holo.link, one no store asked holds with holo.unresolved, and a store outside the serverless boundary is never asked."
+
+[[id]]
+id = "DK-58"
+suite = "sdk"
+level = "build"
+statement = "A model's proofs are found once and checked everywhere else: a build keeps the proofs it found for every theorem as one bundle, prism/kernel-proofs/1, named by its BLAKE3 label and led to by a derivation key over the model's semantic_id, the kernel, its library and the lowering, and prism-code push github: publishes the bundle and derived/<key> beside the holo. A build, a re-proof and a holospace that meet the same model ask for the bundle by that key, kept here and then in the stores they know, and Lean's kernel judges its lines in that run, each theorem bound to the statement the lowering declared (LexBind.<name> : LexStmt.<name>); a bundle with a line that is not a name, level, expression or theorem, that leaves a theorem out, that the kernel does not accept whole, or under which a theorem would rest on axioms it does not declare, is set aside and the proofs are found again. The verdicts, and the proof record a holo carries, are the same either way."
+
+[[id]]
 id = "OC-01"
 suite = "oci"
 level = "build"

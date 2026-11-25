@@ -1,0 +1,4 @@
+{
+  "kib": 32,
+  "reason": "holo:// links and a model's proofs shared by κ: src/journey/stores.mjs resolves holo links over Prism stores, about 9.6 KiB; src/journey/proof-cache.mjs keys, admits and binds a proof bundle, about 7.4 KiB; prove-core.mjs finds each proof once and judges kept proofs, push-github.mjs publishes them beside the holo, and model-prove.mjs keeps them, about 14 KiB."
+}

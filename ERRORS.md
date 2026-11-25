@@ -1041,6 +1041,8 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `generate.wit` |  | `DK-41` | The WIT file holds something outside the subset generate reads. |
 | `generate.world` |  | `DK-41` | The world has no WIT file, or the writer has no binding for it, such as a world with imports. |
 | `holo.identities` |  | `DK-41` | The identities a holo states are not the identities of its bytes. |
+| `holo.link` |  | `DK-57` | A holo link is not holo://blake3:<64 hex digits> followed only by from=<store>, each store github:<owner>/<repo>[@<branch>] or an https address; nothing is fetched. |
+| `holo.unresolved` |  | `DK-57` | No store a holo link names, and none this machine knows, serves bytes that are the label the link names; bytes that are not that label are never taken, and nothing is run. |
 | `identity_mismatch` | `IdentityMismatchError` | `CT-12` | The attestation was signed by an identity other than the one required. |
 | `image.ambiguous` |  | `OC-12` | An image id prefix names more than one stored image; nothing was read or changed. |
 | `image.corrupt` |  | `OC-12` | The bytes the local image store keeps for an image no longer match its digests, or are missing; they are never served. |

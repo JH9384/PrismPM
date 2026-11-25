@@ -26,6 +26,7 @@ import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { buildFetch } from './hosts.mjs';
 import { admittedLabel, kappaDirectory, keptFile, pinnedFile, writeAtomic } from './kappa-store.mjs';
+import { knownStores, storeSync } from './stores.mjs';
 // The UOR content-addressed label, BLAKE3: what this machine keeps is named by it.
 import { kappa } from '../blake3.mjs';
 import { COVERED } from '../vendor/kernel-path/plan.mjs';
@@ -158,6 +159,54 @@ export function openModelKernel({ env = process.env } = {}) {
 }
 
 /**
+ * Where this machine keeps a model's proofs by their key (proof-cache.mjs), and where it asks for proofs it does not
+ * keep: `{ get(key), put(key, bytes), kept(key), stores, asked }`, `asked` counting the keys asked of a store. Kept
+ * in the κ store as a Prism store is laid out (`$PRISM_HOME/kappa/proofs/`: each bundle named by the hex of its
+ * BLAKE3 label, `derived/<hex of the key>` holding that label), and every read re-derives the label. A key this machine has no proofs for is asked of `stores`,
+ * by default the stores it knows (stores.mjs): the first bundle a store holds under the key is kept here and given.
+ * Nothing a store gives is trusted: the kernel judges every proof before a theorem is proved by it (prove-core.mjs).
+ */
+export function proofsHere({ env = process.env, fetch = globalThis.fetch, stores = knownStores({ env }) } = {}) {
+  const off = env.PRISM_KAPPA === '0';
+  const dir = join(kappaDirectory(env), 'proofs');
+  const fileOf = (label) => join(dir, label.slice(7, 9), label.slice(9));
+  const boundFile = (key) => join(dir, 'derived', key.slice(7));
+  const kept = (key) => {
+    if (off || !LABEL.test(key ?? '') || !existsSync(boundFile(key))) return null;
+    const label = readFileSync(boundFile(key), 'utf8').trim();
+    if (!LABEL.test(label) || !existsSync(fileOf(label))) return null;
+    const bytes = new Uint8Array(readFileSync(fileOf(label)));
+    return kappa(bytes) === label ? { label, bytes } : null;
+  };
+  const keep = (key, bytes) => {
+    if (off) return null;
+    const label = kappa(bytes);
+    writeAtomic(fileOf(label), bytes);
+    writeAtomic(boundFile(key), enc.encode(label));
+    return label;
+  };
+  const sync = stores.length ? storeSync(stores, { fetch }) : null;
+  const proofs = {
+    stores,
+    asked: 0,
+    kept,
+    put: keep,
+    async get(key) {
+      const here = kept(key);
+      if (here) return here.bytes;
+      if (sync) proofs.asked += 1;
+      const bound = sync ? await sync.bound(key) : null;
+      const found = bound ? await sync.fetch(bound.label) : null;
+      if (!found) return null;
+      try { keep(key, found.bytes); } catch { /* not kept: asked again next time */ }
+      return found.bytes;
+    },
+  };
+  return proofs;
+}
+const LABEL = /^blake3:[0-9a-f]{64}$/;
+
+/**
  * Prove every theorem of a model from its semantic snapshot. Resolves
  * `{ ok, theorems: [{ name, proof, declared, axioms, status, remembered }], declarations, judged, remembered, ms, refusal? }`.
  *
@@ -167,13 +216,14 @@ export function openModelKernel({ env = process.env } = {}) {
  * same key is not judged again. When the kernel refuses one theorem's proof, that theorem is set aside as not proved
  * and the rest are judged again, so one false theorem never hides the others.
  */
-export async function modelProve(snapshot, { env = process.env, fetch = globalThis.fetch, log = () => {}, kernel = null } = {}) {
+export async function modelProve(snapshot, { env = process.env, fetch = globalThis.fetch, log = () => {}, kernel = null, proofs = proofsHere({ env, fetch }) } = {}) {
   let k = kernel;
   if (!k) {
     await ensureModelKernel({ env, fetch, log });
     k = await openModelKernel({ env });
   }
-  return proveSnapshot(snapshot, k, { known: knownVerdicts({ env }), keep: (known) => keepVerdicts(env, known) });
+  const result = await proveSnapshot(snapshot, k, { known: knownVerdicts({ env }), keep: (known) => keepVerdicts(env, known), proofs });
+  return { ...result, asked: proofs?.asked ?? 0 };
 }
 
 /**

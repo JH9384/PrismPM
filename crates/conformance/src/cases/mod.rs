@@ -944,6 +944,23 @@ pub fn run_at(root: &Path, id: &str) {
             &[("sdk/npm/prism-code/test/template-workspace.test.mjs", 5)],
             "600000",
         ),
+        // One link names a holo anywhere, resolved over the stores it names and those known, only by its label.
+        "DK-57" => node_suite::verify_exact(
+            root,
+            id,
+            &[
+                ("sdk/npm/prism-code/test/stores.test.mjs", 7),
+                ("sdk/npm/prism-code/test/push-github.test.mjs", 6),
+            ],
+            "600000",
+        ),
+        // A model's proofs found once, published by its key, and judged by Lean's kernel instead of found again.
+        "DK-58" => node_suite::verify_exact(
+            root,
+            id,
+            &[("sdk/npm/prism-code/test/proof-cache.test.mjs", 6)],
+            "600000",
+        ),
         "DK-50" => node_suite::verify_exact(
             root,
             id,

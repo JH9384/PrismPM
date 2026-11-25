@@ -189,7 +189,7 @@ function modelReport(dir, session, result, { started, semanticId, via }) {
   const fewer = result.theorems.filter((t) => t.status !== 'proved').length;
   session.status.proved = { source: sourceDigest(dir), at: new Date().toISOString(), where: 'kernel', seconds, semanticId };
   const from = via ? ` from ${via}${result.produced ? ` (${result.produced} proved as LexLean wrote them${result.setAside ? `, ${result.setAside} of LexLean's set aside and found here` : ''})` : ''}` : '';
-  return { ok: true, where: 'kernel', seconds, theorems, message: `Lean's kernel, in this process, accepted a proof of every one of the model's ${result.theorems.length} theorems over ${result.declarations} declarations${from}, in ${seconds} s, each within its declared axioms${fewer ? ` (${fewer} on fewer than declared)` : ''}. ${result.remembered ? `${result.remembered} were remembered from earlier proofs on this machine, by their content, and ${result.judged} judged now. ` : ''}Nothing was sent anywhere.` };
+  return { ok: true, where: 'kernel', seconds, theorems, message: `Lean's kernel, in this process, accepted a proof of every one of the model's ${result.theorems.length} theorems over ${result.declarations} declarations${from}, in ${seconds} s, each within its declared axioms${fewer ? ` (${fewer} on fewer than declared)` : ''}. ${result.remembered ? `${result.remembered} were remembered from earlier proofs on this machine, by their content, and ${result.judged} judged now. ` : ''}${result.given ? `${result.given} were proved by proofs found before, kept by the model's κ, that Lean's kernel judged now instead of finding them again. ` : ''}${result.asked ? "Only the model's proof key was asked of the stores this machine knows; nothing else was sent." : 'Nothing was sent anywhere.'}` };
 }
 
 /**
@@ -338,7 +338,9 @@ async function buildModelApp(dir, session, { log, env, snapshot, gaps, kernel, w
   if (!reuse && taken.bytes) {
     try {
       const { kernelRecord } = await import('./prove-core.mjs');
-      const record = await kernelRecord(taken.snapshot, kernel ?? (await (await import('./model-prove.mjs')).openModelKernel({ env })));
+      const mp = await import('./model-prove.mjs');
+      // The proofs the theorems were just proved by are kept by the model's key: the record judges them, it does not find them again.
+      const record = await kernelRecord(taken.snapshot, kernel ?? (await mp.openModelKernel({ env })), { proofs: mp.proofsHere({ env }) });
       if (record.kernel && record.library && !record.refusal) proof = record;
     } catch (error) {
       return { ok: false, stage: 'build', where: 'kernel', code: error.code ?? 'kernel.unavailable', message: `Lean's kernel could not run in this process to write the record of the proof (${error.message}). This says nothing about the app.` };

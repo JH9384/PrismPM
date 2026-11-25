@@ -79,6 +79,9 @@ Each step ends in a gate.
 
 1. **Identity derivation.** `archive.mjs` and `crates/prismpm/src/holo` derive the `AppManifest` κ from v4, v5 and v6.
    - *Gate:* shared vectors (`tests/data/holo-app-identity.json`) give the same application κ for each container twin of Calculator and PaymentApproval in JavaScript and Rust. A JSON manifest whose κs disagree with the derived manifest is refused.
+   - *Limit:* `Foundation.Holo.V1.Wire.appManifest` writes one layer shape: a `core-wasm@1` guest entered at `holo_run`, then a portable view. A session-world guest (`core-wasm@2` or `@3`, entered at `holo_step`, format revision 2026-11-18) has no `AppManifest` form yet, so step 1 refuses it with `archive.identity` (JavaScript) and `PP3011` (Rust) instead of naming it.
+1a. **Every layer shape.** `Foundation.Holo` gains a general `AppManifest` encoder over its closed layer kinds and guest-contract selectors (hologram `realizations.rs`), and the Rust wire is regenerated from it. `hologram:guest/core-wasm@3` is appended to hologram's closed selector set, which today stops at `@2`.
+   - *Gate:* the general encoder writes the existing 356 bytes for the `core-wasm@1` shape. A session-world v6 holo gets an application κ in JavaScript and Rust, and the vectors gain such a group.
 2. **Writers.** `compose_application`, `journey/model-holo.mjs` and `upgrade_application` emit canonical v4.
    - *Gate:* JavaScript and Rust emit byte-identical v4 for Calculator and PaymentApproval, and two runs are byte-identical. `tests/holo-codec-oracle` accepts the output through hologram's own loader.
 3. **Verdict and OCI.** The verdict reports the application κ beside `holo`, and the OCI annotation carries it.
@@ -100,6 +103,7 @@ Each step ends in a gate.
 1. For how many releases do readers keep accepting v5 and v6?
 2. Should the application-directory extension, which restates the `AppManifest`, be retired from the application profile? Retiring it changes the bytes of every application holo once.
 3. Which provenance schema does an upgraded v6 holo carry in v4: `prismpm/model-provenance/1`, or `/3` with its `blake3:` labels?
+4. Until step 1a lands, step 2 cannot re-emit a session-world v6 holo as v4. Does step 2 wait for step 1a, or do session-world applications stay v6 for one release?
 
 ## References
 - PrismPM `docs/adr/016-holo-canonical-bytes-and-version-policy.md` §1 to §5, open question 5

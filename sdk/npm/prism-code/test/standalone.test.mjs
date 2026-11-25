@@ -44,7 +44,10 @@ test('nothing shipped names the hosted verifier, a server tool, a cloud build or
     ['the hosted verifier', /mcp\.uor\.foundation/],
     ['a retired server tool', /prism_start/],
     ['a cloud build dispatch', /gh workflow/],
-    ['the URL handler', /holo:\/\//],
+    // The retired handler: links the OS opened to start an agent (holo://build?agent=..., holo://open), and the scheme's
+    // registration with the OS. A holo link, holo://blake3:<hex>, names a holo by its label and is resolved in this
+    // process over Prism stores (journey/stores.mjs): no handler is registered and nothing is started by it.
+    ['the URL handler', /holo:\/\/(?!blake3:|\$\{|'|`|\.\.\.|<)|x-scheme-handler|setAsDefaultProtocolClient|registerProtocolHandler|URL Protocol/],
     ['an agent configuration file', /\.mcp\.json|\.claude\.json/],
   ];
   const found = [];

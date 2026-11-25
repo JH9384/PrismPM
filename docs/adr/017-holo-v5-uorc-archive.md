@@ -1,7 +1,7 @@
 # ADR-017: Holo v5, a Prism Application Is a UORC Archive Named by κ
 
 ## Status
-Proposed, 2026-11-13. Supersedes ADR-015. Amends ADR-016 §2.4, §2.8, §3 and §4.2 to §4.4 for application holos.
+Proposed, 2026-11-13. Supersedes ADR-015. Amends ADR-016 §2.4, §2.8, §3 and §4.2 to §4.4 for application holos. Amended by [ADR-019](019-one-holo-manifest-identity.md) (2026-11-25): §1 and §3 are superseded for writers; v5 is read only as legacy input.
 
 ## Context
 - A v4 `.holo` names its parts with BLAKE3: a 71-byte `blake3:` label on every content blob and a 32-byte BLAKE3 footer over the body. ADR-015 then adds sha256 beside every BLAKE3 digest, because OCI registries, cosign, Kyverno and in-toto tooling know sha256 and not BLAKE3. Every statement, lock row and policy input therefore carries two digests of the same bytes, and every verifier checks both.

@@ -26,6 +26,11 @@ capability = "AL-07"
 statement = "The .holo archive header carries flags other than 0, which this version does not read."
 
 [[error]]
+code = "archive.identity"
+capability = "AL-07"
+statement = "The .holo archive has no application identity: it does not verify, or its layers have no AppManifest form, so no application κ is derived (ADR-019)."
+
+[[error]]
 code = "archive.input"
 capability = "AL-07"
 statement = "The archive was given as something other than bytes (a Uint8Array or an ArrayBuffer)."

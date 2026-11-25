@@ -421,6 +421,50 @@ function blake3HexOf(bytes) {
  */
 export const holoDigest = (parsed) => (parsed.format >= 5 ? parsed.kappa : `blake3:${parsed.fingerprint}`);
 
+/** The guest contract of the one layer shape `Foundation.Holo.V1.Wire.appManifest` writes: entered at `holo_run`. */
+export const CORE_WASM_V1 = 'hologram:guest/core-wasm@1';
+
+/** `Foundation.Holo.V1.Wire.appManifest`: the 57-byte prefix, the requires, guest and view labels, the 86-byte suffix. */
+function appManifestBytes(requires, guest, view) {
+  const prefix = new Uint8Array(MANIFEST_PREFIX_LENGTH);
+  prefix.set(encoder.encode(APP_MANIFEST_URI), 0);
+  new DataView(prefix.buffer).setUint32(MANIFEST_PREFIX_LENGTH - 4, 3, true);
+  const suffix = Uint8Array.from(MANIFEST_SUFFIX_HEX.match(/../g), (pair) => parseInt(pair, 16));
+  const out = new Uint8Array(MANIFEST_LENGTH);
+  out.set(prefix, 0);
+  [requires, guest, view].forEach((label, i) => out.set(encoder.encode(label), MANIFEST_PREFIX_LENGTH + i * LABEL_LENGTH));
+  out.set(suffix, MANIFEST_PREFIX_LENGTH + 3 * LABEL_LENGTH);
+  return out;
+}
+
+/**
+ * The application's identity (ADR-019 §1): the κ of its canonical AppManifest realization
+ * (`https://hologram.foundation/realization/app-manifest`), the same in every container. A v4 holo carries
+ * that manifest. For a v5 or v6 holo it is derived from the JSON manifest: `requires` names the capability
+ * set, the wasm layer the guest and the view layer the view, each by the `blake3:` κ of its bytes. Only a
+ * holo that verifies is named, and only a layer shape the AppManifest can write: a core-Wasm v1 guest
+ * entered at `holo_run` and a portable view entered at `index.html`.
+ *
+ * @param {Uint8Array | ArrayBuffer | object} source the holo's bytes, or a parsed archive
+ * @returns {{ manifest: Uint8Array, kappa: string }} the AppManifest bytes and their κ
+ */
+export function applicationIdentity(source) {
+  const parsed = source && typeof source === 'object' && Array.isArray(source.sections) ? source : parseArchive(source);
+  const resolved = resolveArchive(parsed);
+  if (!resolved.identities.verified) fail('archive.identity', 'only a holo that verifies has an application identity');
+  if (!(parsed.format >= 5)) {
+    const manifest = parsed.sections[parsed.manifest.section].body.slice();
+    return { manifest, kappa: v4Label(manifest) };
+  }
+  const layers = Array.isArray(parsed.holoManifest.layers) ? parsed.holoManifest.layers : [];
+  const [wasm, view] = layers;
+  if (layers.length !== 2 || wasm?.kind !== 'wasm' || view?.kind !== 'view') fail('archive.identity', 'the manifest does not hold one wasm layer then one view layer, the AppManifest layer shape');
+  if (wasm.contract !== CORE_WASM_V1 || wasm.entry !== 'holo_run') fail('archive.identity', `a ${wasm.contract} guest entered at ${wasm.entry} has no AppManifest form yet; only ${CORE_WASM_V1} entered at holo_run does`);
+  if (view.entry !== 'index.html' || view.surface !== 'portable') fail('archive.identity', `a view entered at ${view.entry} on surface ${view.surface} has no AppManifest form; only index.html on portable does`);
+  const manifest = appManifestBytes(v4Label(resolved.capabilities.content), v4Label(resolved.guest.content), v4Label(resolved.view.content));
+  return { manifest, kappa: v4Label(manifest) };
+}
+
 export function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   if (value && typeof value === 'object') {

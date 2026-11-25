@@ -570,3 +570,83 @@ fn an_evaluator_provenance_is_held_to_the_archive_objects() {
         "{refused}"
     );
 }
+
+/// ADR-019 §1: every container twin in `tests/data/holo-app-identity.json`
+/// derives its group's application κ, the one `src/archive.mjs` derives too.
+#[test]
+fn every_container_of_an_application_has_the_one_application_kappa() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let vectors: Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("tests/data/holo-app-identity.json")).unwrap(),
+    )
+    .unwrap();
+    let groups = vectors["groups"].as_array().unwrap();
+    assert!(!groups.is_empty());
+    for group in groups {
+        let expected = group["application_kappa"].as_str().unwrap();
+        for member in group["members"].as_array().unwrap() {
+            let path = member["holo"].as_str().unwrap();
+            let mut bytes = std::fs::read(root.join(path)).unwrap();
+            if member["upgrade"].as_str() == Some("v6") {
+                bytes = upgrade_application_v6(&bytes).unwrap();
+            }
+            assert_eq!(
+                application_identity(&bytes).unwrap(),
+                expected,
+                "{path} {:?}",
+                member.get("upgrade")
+            );
+        }
+    }
+}
+
+#[test]
+fn a_changed_byte_leaves_a_holo_with_no_application_identity() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut bytes =
+        std::fs::read(root.join("sdk/npm/conformance/corpus/Calculator.v6.holo")).unwrap();
+    let at = bytes.len() - 40;
+    bytes[at] ^= 1;
+    assert!(application_identity(&bytes).is_err());
+}
+
+#[test]
+fn only_the_modeled_layer_shape_has_an_app_manifest_form() {
+    let layer = |kind: &str, entry: &str, contract: Option<&str>, surface: Option<&str>| LayerV5 {
+        kind: kind.to_owned(),
+        kappa: String::new(),
+        entry: entry.to_owned(),
+        contract: contract.map(str::to_owned),
+        surface: surface.map(str::to_owned),
+    };
+    let capabilities = wire::emptyCapabilities();
+    let view = |surface| layer("view", "index.html", None, Some(surface));
+    let modeled = [
+        layer("wasm", "holo_run", Some("hologram:guest/core-wasm@1"), None),
+        view("portable"),
+    ];
+    let manifest = app_manifest_of(&modeled, &capabilities, b"\0asm", b"HOLOVIEW").unwrap();
+    assert_eq!(manifest.len(), 356);
+
+    let session = [
+        layer(
+            "wasm",
+            "holo_step",
+            Some("hologram:guest/core-wasm@2"),
+            None,
+        ),
+        view("portable"),
+    ];
+    let refused = app_manifest_of(&session, &capabilities, b"\0asm", b"HOLOVIEW").unwrap_err();
+    assert_eq!(refused.code, "PP3011");
+    assert!(
+        refused.message.contains("has no AppManifest form yet"),
+        "{}",
+        refused.message
+    );
+
+    let reversed = [modeled[1].clone(), modeled[0].clone()];
+    assert!(app_manifest_of(&reversed, &capabilities, b"\0asm", b"HOLOVIEW").is_err());
+    let elsewhere = [modeled[0].clone(), view("native(ios)")];
+    assert!(app_manifest_of(&elsewhere, &capabilities, b"\0asm", b"HOLOVIEW").is_err());
+}

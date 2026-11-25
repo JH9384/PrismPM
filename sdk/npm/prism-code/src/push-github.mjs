@@ -11,7 +11,10 @@
  * alone. A label already in the repository is not written again: the same bytes are the same file.
  */
 import { execFileSync } from 'node:child_process';
-import { PrismCodeError } from './errors.mjs';
+import { readFile } from 'node:fs/promises';
+import { basename, resolve } from 'node:path';
+import { canonicalJson } from './archive.mjs';
+import { PrismCodeError, PrismError } from './errors.mjs';
 import { kappa } from './blake3.mjs';
 import { HOLOSPACE_PAGE } from './holospace-link.mjs';
 
@@ -66,7 +69,8 @@ export async function pushToGithub(bytes, target, { token, fetch: f = globalThis
   const name = label.slice('blake3:'.length);
   const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'prism-code' };
   const api = async (method, path, body) => {
-    const response = await f(`${API}${path}`, { method, headers: body ? { ...headers, 'content-type': 'application/json' } : headers, body: body ? JSON.stringify(body) : undefined });
+    const response = await f(`${API}${path}`, { method, headers: body ? { ...headers, 'content-type': 'application/json' } : headers, body: body ? JSON.stringify(body) : undefined })
+      .catch((error) => fail('push.github', `GitHub could not be reached (${error?.cause?.code ?? error?.message ?? error}); nothing was published, and a push again is safe`));
     return { status: response.status, body: await response.json().catch(() => null) };
   };
   const where = `${target.owner}/${target.repo}`;
@@ -110,5 +114,51 @@ async function readBack(url, label, { f, wait }) {
     } else last = `${response.status}`;
     if (Date.now() + delay > until) fail('push.unconfirmed', `${url} is not yet the pushed holo (last read: ${last}); the link may open once GitHub serves it`);
     await new Promise((done) => setTimeout(done, delay));
+  }
+}
+
+const PUSH_GITHUB_OPTIONS = ['json'];
+
+/**
+ * The command line of `push [<app.holo>] github:<owner>/<repo>[@<branch>]`: publish the holo and print the one link
+ * that opens it in any browser. With no holo, in a project: build it (what did not change is reused) and publish what
+ * that build wrote, so only a holo that passed its build is published this way. Returns the exit code.
+ */
+export async function runPushGithub(positional, options, usage) {
+  const unknown = Object.keys(options).find((name) => !PUSH_GITHUB_OPTIONS.includes(name));
+  if (unknown) return usage(`--${unknown} is not for a push to GitHub, which publishes the holo as it is`);
+  if (positional.length !== 1 && positional.length !== 2) return usage('push takes a holo and github:<owner>/<repo>, or github:<owner>/<repo> alone in a project');
+  const json = options.json === true;
+  try {
+    const target = parseGithubTarget(positional.at(-1));
+    let path;
+    if (positional.length === 2) path = resolve(positional[0]);
+    else {
+      const model = await import('./model-cli.mjs');
+      const built = await model.modelBuild('.', { project: null });
+      if (built.code !== 0) {
+        process.stderr.write(model.formatReport(built.report));
+        process.stderr.write('push: the project does not build, so there is nothing to publish\n');
+        return built.code;
+      }
+      path = resolve(built.report.summary.artifact);
+    }
+    const bytes = new Uint8Array(await readFile(path));
+    if (!json) process.stdout.write(`The push refers to repository [github.com/${target.owner}/${target.repo}]\n`);
+    const result = await pushToGithub(bytes, target, {
+      token: githubToken(),
+      onProgress: json ? undefined : ({ action, label }) => process.stdout.write(`${label.slice(7, 19)}: ${action}\n`),
+    });
+    if (json) process.stdout.write(`${canonicalJson({ schema: 'prism/push-result/github/1', ...result })}\n`);
+    else {
+      process.stdout.write(`${basename(path)}: ${result.label} size: ${result.size}\n`);
+      process.stdout.write(`read back from ${result.url}: the same bytes\n`);
+      process.stdout.write(`open: ${result.link}\n`);
+    }
+    return 0;
+  } catch (error) {
+    if (!(error instanceof PrismError)) throw error;
+    process.stderr.write(`${error.code}: ${error.message}\n`);
+    return error.code === 'push.reference' || error.code === 'push.source' ? 1 : 2;
   }
 }

@@ -584,6 +584,8 @@ async function commandExport(positional, options) {
 async function commandTransfer(verb, positional, options) {
   const bad = missingValue(options);
   if (bad) return usage(`--${bad} takes a value`);
+  // A push to GitHub publishes for browsers (push-github.mjs, a client concern); every other push goes to a registry or store.
+  if (verb === 'push' && /^github:/.test(positional.at(-1) ?? '')) return (await import('../src/push-github.mjs')).runPushGithub(positional, options, usage);
   const cli = await import('../src/push-pull-cli.mjs');
   return verb === 'push' ? cli.runPush(positional, options, usage) : cli.runPull(positional, options, usage);
 }

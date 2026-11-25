@@ -257,6 +257,7 @@ test_case!(conformance_dk_51, "DK-51");
 test_case!(conformance_dk_52, "DK-52");
 test_case!(conformance_dk_53, "DK-53");
 test_case!(conformance_dk_54, "DK-54");
+test_case!(conformance_dk_55, "DK-55");
 test_case!(conformance_oc_01, "OC-01");
 test_case!(conformance_oc_02, "OC-02");
 test_case!(conformance_oc_03, "OC-03");

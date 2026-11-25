@@ -937,6 +937,13 @@ pub fn run_at(root: &Path, id: &str) {
             &[("sdk/npm/prism-code/test/design.test.mjs", 17)],
             "600000",
         ),
+        // A template project served and published beside its holo, for the IDE to show as the template keeps it.
+        "DK-55" => node_suite::verify_exact(
+            root,
+            id,
+            &[("sdk/npm/prism-code/test/template-workspace.test.mjs", 5)],
+            "600000",
+        ),
         "DK-50" => node_suite::verify_exact(
             root,
             id,

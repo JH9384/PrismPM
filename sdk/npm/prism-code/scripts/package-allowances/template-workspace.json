@@ -1,0 +1,4 @@
+{
+  "kib": 8,
+  "reason": "The template workspace beside the holo: src/template-workspace.mjs reads a project made by init as the template's tree for the IDE, about 5.8 KiB, and run, serve and the published site serve it, about 1.5 KiB."
+}

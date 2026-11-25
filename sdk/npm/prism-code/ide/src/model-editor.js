@@ -18,6 +18,7 @@ import { initialize, getService, ICommandService, IEditorService, IMarkerService
 import getExtensionsOverride from '@codingame/monaco-vscode-extensions-service-override';
 import getFilesOverride, { RegisteredFileSystemProvider, RegisteredMemoryFile, registerFileSystemOverlay } from '@codingame/monaco-vscode-files-service-override';
 import { URI } from '@codingame/monaco-vscode-api/vscode/vs/base/common/uri';
+import { createFileSystemProviderError, FileSystemProviderErrorCode } from '@codingame/monaco-vscode-api/vscode/vs/platform/files/common/files';
 import * as monaco from '@codingame/monaco-vscode-editor-api';
 import getConfigurationOverride, { initUserConfiguration } from '@codingame/monaco-vscode-configuration-service-override';
 import getWorkbenchOverride from '@codingame/monaco-vscode-workbench-service-override';
@@ -271,11 +272,13 @@ async function holoModel() {
     // does. A file that is not text (an image) is left out: the editor holds text.
     const view = sections.find((section) => section.kind === 'view')?.body ?? null;
     if (view) {
-      const { decodeHoloview } = await import(/* @vite-ignore */ EDIT + 'prism-code/view.mjs');
+      // What the build writes into a page (prism.js, and the design system's sheet and runtime) is written again by
+      // the build here, and a page that holds one of them of its own is refused, so none of them is taken back.
+      const [{ decodeHoloview }, { PAGE_CLIENT, PAGE_WRITTEN }] = await Promise.all([import(/* @vite-ignore */ EDIT + 'prism-code/view.mjs'), import(/* @vite-ignore */ EDIT + 'prism-code/journey/app-view.mjs')]);
       const page = decodeHoloview(view).files;
-      if (page.has('prism.js')) {
+      if (page.has(PAGE_CLIENT)) {
         for (const [name, value] of page) {
-          if (name === 'prism.js') continue;
+          if (PAGE_WRITTEN.includes(name)) continue;
           try { held['/view/' + name] = decoder.decode(value?.content ?? value); paths.push('view/' + name); } catch { state.pageSkipped = [...(state.pageSkipped ?? []), name]; }
         }
       }
@@ -360,6 +363,48 @@ if (BY_LABEL) {
   throw error;
 }
 const entry = '/' + listing.entry;
+// The template project the app was built in, when it is served or published beside the holo (prism-code's
+// template-workspace.mjs, as workspace.json): the Explorer shows that tree, the template's own, with the model in its
+// own folder as the template keeps it (app/). The model is still `files`, rooted at its own folder, and is what is
+// checked, built and run; the rest of the tree is shown and can be edited in this tab, and is built into nothing.
+// Nothing is trusted for coming from there: it is text to read, from where the holo came.
+const TEMPLATE_SCHEMA = 'prism/template-workspace/1';
+const TEMPLATE_PATH = /^(?:[A-Za-z0-9._@+-]+\/)*[A-Za-z0-9._@+-]+$/;
+async function templateBeside() {
+  const from = HOST?.app?.from;
+  if (typeof from !== 'string') return null;
+  try {
+    const answer = await fresh(new URL('workspace.json', from).href);
+    if (!answer.ok) return null;
+    const read = await answer.json();
+    if (read?.schema !== TEMPLATE_SCHEMA || typeof read.model !== 'string' || !(read.model === '' || TEMPLATE_PATH.test(read.model)) || !Array.isArray(read.files)) return null;
+    const held = {};
+    for (const file of read.files) if (typeof file?.path === 'string' && typeof file.text === 'string' && TEMPLATE_PATH.test(file.path) && !file.path.split('/').includes('..')) held['/' + file.path] = file.text;
+    return { model: read.model, files: held };
+  } catch { return null; }
+}
+const TEMPLATE = HOST ? await templateBeside() : null;
+/**
+ * A provider of the model's files mounted at `root`, a folder of the template's tree. The workbench reads a path through
+ * every provider in turn, and goes on to the next only on its own "not found"; a holospace provider refuses a path
+ * outside its root with an error of its own kind, which would stop it there. So a path outside the model's folder is
+ * answered "not found" here, in the workbench's terms, and the template's provider answers it.
+ */
+function mountedAt(bench, root) {
+  const outside = (resource) => { const path = String(resource?.path ?? ''); return path !== root && !path.startsWith(root + '/'); };
+  const BY_PATH = new Set(['stat', 'readFile', 'readFileStream', 'readdir', 'writeFile', 'delete', 'rename', 'mkdir', 'copy']);
+  return new Proxy(bench, {
+    get(target, key) {
+      const value = Reflect.get(target, key, target);
+      if (typeof value !== 'function') return value;
+      if (!BY_PATH.has(key)) return value.bind(target);
+      return (resource, ...rest) => (outside(resource) ? Promise.reject(createFileSystemProviderError(`${resource?.path} is not a file of the model`, FileSystemProviderErrorCode.FileNotFound)) : value.call(target, resource, ...rest));
+    },
+  });
+}
+// Where the model's own folder is in the Explorer: /workspace/app for a template project, /workspace otherwise.
+const MODEL_AT = TEMPLATE && TEMPLATE.model !== '' ? '/' + TEMPLATE.model : '';
+state.template = TEMPLATE ? { model: TEMPLATE.model, files: Object.keys(TEMPLATE.files).length } : null;
 const { ruleTable, tableWords, tableShape, counterexample, OPS } = await import(/* @vite-ignore */ EDIT + 'prism-code/journey/rule-table.mjs');
 // The app this model was published with, if any. A holo app's record names the label of its holo and the identity of
 // the model it was built from; a rule app's says what the app runs.
@@ -479,7 +524,8 @@ if (WORKSPACE || APP_ADDRESS || projectSpace) {
       for (const path of names) { const text = decoder.decode(await stored.readFile(path)); if (text !== files[path]) restored[path] = text; }
       for (const path of Object.keys(files)) if (!names.has(path)) goneFromWorkspace.push(path);
     }
-    storedBench = h.workbench(stored);
+    // In a template project the model's folder is app/ of the tree the Explorer shows, so the stored model is mounted there.
+    storedBench = MODEL_AT ? mountedAt(h.workbench(stored, { root: '/workspace' + MODEL_AT }), '/workspace' + MODEL_AT) : h.workbench(stored);
     // Only one tab writes a store. Another is told so, reads what the first saves, and takes over when it closes.
     state.workspace = { name: WORKSPACE, project: projectSpace ? (space.id ?? null) : null, app: space ? APP_ADDRESS : null, made: there.length === 0, label: await stored.label(), changed: Object.keys(restored).sort(), gone: [...goneFromWorkspace], writable: store?.writable ?? 'unknown' };
   } catch (error) {
@@ -663,7 +709,20 @@ window.MonacoEnvironment = {
 try {
   // The project, as files the workbench can open. The model's entrypoint is the one that gets edited.
   const provider = new RegisteredFileSystemProvider(false);
-  const uriOf = (path) => URI.file('/workspace' + path);
+  const uriOf = (path) => URI.file('/workspace' + MODEL_AT + path);
+  // A model path of an Explorer path, or null for a file of the template around the model.
+  const modelPathOf = (path) => (path.startsWith('/workspace' + MODEL_AT + '/') ? path.slice(('/workspace' + MODEL_AT).length) : null);
+  // The template's own tree around the model, in memory under the model's provider: the model's files are the model's,
+  // so a template file at the same place is not shown twice.
+  if (TEMPLATE) {
+    const around = new RegisteredFileSystemProvider(false);
+    for (const [path, text] of Object.entries(TEMPLATE.files)) {
+      const inModel = MODEL_AT === '' ? path : path.startsWith(MODEL_AT + '/') ? path.slice(MODEL_AT.length) : null;
+      if (inModel !== null && (inModel in files || inModel in restored)) continue;
+      around.registerFile(new RegisteredMemoryFile(URI.file('/workspace' + path), text));
+    }
+    registerFileSystemOverlay(0, around);
+  }
   // A file the reader changed on an earlier visit opens as they left it; `files` stays the model as fetched.
   // Each file's registration, so a file a terminal command removes or replaces can be taken out again.
   const registered = {};
@@ -707,7 +766,8 @@ try {
     // from the canonical template (its foundation modules, its glossaries, the LexLean and Lean toolchain files) stays
     // in the workspace, where the build reads it, and out of the list, as VS Code's files.exclude keeps a folder's
     // plumbing out of sight. Search and the build still see every file.
-    'files.exclude': { [PROJECT_MARKER]: true, ...(HOST ? Object.fromEntries(['src/Foundation', 'language', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain', 'lexlean.lock', 'lexlean.toml'].map((path) => [path, true])) : {}) } }));
+    // With the template's tree shown, every file of it is listed, as the template's repository lists it.
+    'files.exclude': { [PROJECT_MARKER]: true, ...(HOST && !TEMPLATE ? Object.fromEntries(['src/Foundation', 'language', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain', 'lexlean.lock', 'lexlean.toml'].map((path) => [path, true])) : {}) } }));
 
   await initialize({
     ...getExtensionsOverride({ enableWorkerExtensionHost: true }), ...getFilesOverride(), ...getConfigurationOverride(),
@@ -735,8 +795,11 @@ try {
     const ours = new Set([...Object.keys(files), ...Object.keys(restored)]);
     const SEQUENTIAL = 1;
     const others = editorService.getEditors(SEQUENTIAL).filter(({ editor }) => {
-      const at = editor.resource && editor.resource.scheme === 'file' && editor.resource.path.startsWith('/workspace/') ? editor.resource.path.slice('/workspace'.length) : null;
-      return at !== null && !ours.has(at);
+      if (!editor.resource || editor.resource.scheme !== 'file' || !editor.resource.path.startsWith('/workspace/')) return false;
+      // A tab of the template around this model is this project's too; a tab of another model's file is not.
+      const at = modelPathOf(editor.resource.path);
+      if (at === null) return !(TEMPLATE && ('/' + editor.resource.path.slice('/workspace/'.length)) in TEMPLATE.files);
+      return !ours.has(at);
     });
     if (others.length) await editorService.closeEditors(others, { preserveFocus: true }).catch(() => {});
     state.closedOtherTabs = others.length;
@@ -1169,7 +1232,8 @@ try {
       sayDraft(Object.keys(changed).sort());
     }, 400);
   };
-  const pathOf = (uri) => (uri.scheme === 'file' && uri.path.startsWith('/workspace/') ? uri.path.slice('/workspace'.length) : null);
+  // A model path for a file of the model; null for anything else, a file of the template around it among them.
+  const pathOf = (uri) => (uri.scheme === 'file' ? modelPathOf(uri.path) : null);
   const rooted = (path) => '/' + path.replace(/^\//, '');
   window.prismModel.changed = () => Object.keys(current).filter((path) => current[path] !== files[path]);
   window.prismModel.open = async (path) => { await (await getService(IEditorService)).openEditor({ resource: uriOf(rooted(path)), options: { pinned: true } }); };

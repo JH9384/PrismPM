@@ -175,6 +175,7 @@
   "src/studio/studio.mjs",
   "src/studio/tabs.mjs",
   "src/system.mjs",
+  "src/template-workspace.mjs",
   "src/tiers.mjs",
   "src/toml.mjs",
   "src/tracing.mjs",

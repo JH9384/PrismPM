@@ -7,6 +7,8 @@
  *   model/              the model's source, as a rule app's page carries it (model-files.mjs), with
  *   model/project.json  listing it, so the model can be opened, checked and proved in a browser from the app's
  *                       own address, and compared with what the app runs
+ *   workspace.json      the template project the app was built in, when it was (template-workspace.mjs): the IDE
+ *                       shows that tree, the model in its own folder, as the template keeps it
  *
  * No file here starts with a dot: a static host such as GitHub Pages does not serve one.
  *
@@ -29,12 +31,13 @@ export function holoAppRecord(holo, { name, semanticId }) {
  * Write the folder, replacing what was there. `model` is `modelFiles` of the app's folder; without it only the
  * holo and its record are written. Returns `{ directory, files }`, the paths written.
  */
-export function writeHoloSite(directory, holo, { name, semanticId, model = null } = {}) {
+export function writeHoloSite(directory, holo, { name, semanticId, model = null, workspace = null } = {}) {
   const files = new Map([['app.holo', Buffer.from(holo)], ['app.holo.json', holoAppRecord(holo, { name, semanticId })]]);
   if (model) {
     for (const [path, bytes] of model.files) files.set(`model/${path}`, Buffer.from(bytes));
     files.set('model/project.json', modelListing(model, { semanticId }));
   }
+  if (workspace) files.set('workspace.json', Buffer.from(`${JSON.stringify(workspace)}\n`));
   rmSync(directory, { recursive: true, force: true });
   for (const [path, bytes] of files) {
     const file = join(directory, path);

@@ -361,7 +361,12 @@ async function buildModelApp(dir, session, { log, env, snapshot, gaps, kernel, w
   if (ok) {
     const { writeHoloSite } = await import('./model-site.mjs');
     const { modelFiles } = await import('./model-files.mjs');
-    site = writeHoloSite(join(dir, '.prism', 'site'), built.bytes, { name: built.name, semanticId: `sha256:${built.semanticId}`, model: modelFiles(dir) }).directory;
+    // The template project the model sits in, when it does, is published beside the holo for the IDE to show whole.
+    const { templateRootOf, templateWorkspace } = await import('../template-workspace.mjs');
+    const project = templateRootOf(dir, { up: 1 });
+    let workspace = null;
+    try { workspace = project ? templateWorkspace(project) : null; } catch { workspace = null; }
+    site = writeHoloSite(join(dir, '.prism', 'site'), built.bytes, { name: built.name, semanticId: `sha256:${built.semanticId}`, model: modelFiles(dir), workspace }).directory;
   }
   session.status.holo = ok ? path : null;
   session.status.built = ok ? { source: sourceDigest(dir), page: pageDigest(dir), pageKind: built.page, path, site, address: built.label, semanticId: `sha256:${built.semanticId}`, at: new Date().toISOString(), seconds, passed: acceptance.passed, total: acceptance.total, builder: 'evaluator-guest', carries: built.carries } : null;

@@ -210,7 +210,10 @@ export async function modelCheck(path, { project: explicit = null, env = process
   const kept = key ? cache.keptModel(project.dir, key) : null;
   if (kept) log(`The model is the one an earlier build judged (${key}): not checked or proved again.`);
   const gated = await gate(project, readSession(project.dir), { env, log, engine, reused: kept });
-  return answer('check', started, gated.code ?? EXIT.OK, kept ? { ...gated.summary, reused: { model: key } } : gated.summary, gated.diagnostics);
+  // check writes nothing, the lock included: it says that build writes a stale lock again.
+  const stale = !engine && (await lockIsStale(project.dir));
+  const diagnostics = stale ? [...gated.diagnostics, diagnostic({ ...coded(new PrismCodeError('lock.stale', 'lexlean.lock is not the lock of the project as it is: lexlean.toml, a workspace file or a lexicon changed since it was written.')), file: 'lexlean.lock', remediation: 'prism-code build writes it again first, and keeps it only when LexLean accepts it; check writes nothing.' })] : gated.diagnostics;
+  return answer('check', started, gated.code ?? EXIT.OK, kept ? { ...gated.summary, reused: { model: key } } : gated.summary, diagnostics);
 }
 
 /** Bytes as the text they are, or as hex when they are not UTF-8. */
@@ -318,6 +321,20 @@ export async function modelLock(path, { project: explicit = null, check = false,
   return answer('lock', started, EXIT.OK, summary, project.diagnostics);
 }
 
+/** Whether the project's lock differs from the one its files give now; false when no lock can be proposed here. */
+async function lockIsStale(dir) {
+  const { lockCandidate } = await import('./journey/relock.mjs');
+  const { projectFiles } = await import('./journey/lexlean-wasm.mjs');
+  let candidate;
+  try {
+    candidate = lockCandidate(projectFiles(dir));
+  } catch {
+    return false;
+  }
+  const file = join(dir, candidate.lockfile);
+  return !existsSync(file) || readFileSync(file, 'utf8') !== candidate.text;
+}
+
 /** What a build wrote, from the session: `{ kind, path, source }`, or null. */
 function builtOf(session) {
   const holo = session.status.built;
@@ -341,6 +358,13 @@ export async function modelBuild(path, { project: explicit = null, out = null, s
   const started = Date.now();
   const project = await openProject(path, explicit);
   if (project.refused) return answer('build', started, EXIT.REFUSED, {}, project.diagnostics);
+  // A lock that is not the project's as it is now is written again first, as `prism-code lock` writes it: proposed
+  // here, kept only when LexLean accepts it. A lock LexLean refuses stops the build with LexLean's reason.
+  if (!engine && (await lockIsStale(project.dir))) {
+    const relocked = await modelLock(path, { project: explicit, env });
+    if (relocked.code !== EXIT.OK) return answer('build', started, relocked.code, relocked.report.summary, relocked.report.diagnostics);
+    log(`${relocked.report.summary.lockfile} was not the lock of the project as it is; it is written again, and LexLean accepted it.`);
+  }
   const session = readSession(project.dir);
   // Nothing unchanged runs again (build-cache.mjs): the same inputs answer the kept build, whose holo must still be the
   // bytes of its label; the same model with a new page reuses the judged model and writes only the holo. A stand-in

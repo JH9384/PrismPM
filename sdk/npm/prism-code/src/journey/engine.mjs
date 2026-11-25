@@ -58,8 +58,11 @@ function repair(diagnostics, dir = null) {
   if (fixes.length) return `Lean observed other axioms than ${fixes.map((f) => `${f.name} declares`).join(', ')}; set each theorem's axioms to ${fixes.map((f) => `[${f.axioms.join(', ')}] for ${f.name}`).join('; ')}.`;
   // The first problem, when its hint names the fix: the replacement, and where to write it.
   const first = dir ? shown(diagnostics, dir)[0] : null;
+  if (first?.notation) return `At ${first.at ?? 'the line named'}, write ${first.notation}, then run the same command again.`;
   if (first?.didYouMean?.length && first.at) return `\`${first.name}\` is not in scope: at ${first.at} write ${first.didYouMean.map((n) => `\`${n}\``).join(' or ')} instead, then run the same command again.`;
+  if (first?.at && first.near) return `Fix ${first.at}, at ⟨here⟩ in \`${first.near}\`, then run the same command again.`;
   if (first?.at && first.line) return `Fix ${first.at}, \`${first.line}\`, then run the same command again.`;
+  if (first?.at) return `Fix ${first.at}, then run the same command again.`;
   return 'Fix the model at the lines named, then run the same command again.';
 }
 

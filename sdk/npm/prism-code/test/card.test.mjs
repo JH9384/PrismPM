@@ -37,7 +37,7 @@ test('a guarantee is the card\'s shape: its breaks definition stated false, by a
 test('the card\'s forms are the starters\': constants, records, fields, comparisons and types', () => {
   // Layout aside: a starter may break a record over lines where the card keeps it on one.
   const all = sources.join('\n').replace(/\s+/g, ' ');
-  for (const form of ['definition{name: ', 'structure{', 'type_parameters: [], parameters: [], fields: [', '(project ', ' =? ', ' <? ', ' <=? ', ' && ', '(not ', '(if ', 'result: Bool', 'result: Nat', '\\importmodule{']) {
+  for (const form of ['definition{name: ', 'structure{', 'type_parameters: [], parameters: [], fields: [', '(project ', ' =? ', ' <? ', ' <=? ', ' && ', '(not ', '(if ', 'result: Bool', 'result: Nat', '\\importmodule{', '(prim subtract ', '(prim quotient ', '(prim remainder ', '(let ', '(prim equal ', '(prim length ', '(prim index ', '(prim slice ']) {
     assert.ok(all.includes(form), `the starters use ${form}`);
     assert.ok(LEXLEAN_CARD.includes(form.trim().replace(/\\\\/g, '\\')), `the card shows ${form}`);
   }

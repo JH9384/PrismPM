@@ -540,6 +540,11 @@ capability = "DK-53"
 statement = "A file kept by prism-code edit does not derive to the BLAKE3 label it is kept under, or a label is not a BLAKE3 label; the version is not written back."
 
 [[error]]
+code = "eval.model"
+capability = "DK-46"
+statement = "prism-code eval was asked for an answer from a model LexLean refuses, so the model has no program to run; nothing is answered, and check names what to fix."
+
+[[error]]
 code = "export.directory"
 capability = "OC-11"
 statement = "The export directory or the release tarball cannot be read: the directory is absent or unreadable, or the tarball is not a well-formed ustar archive."

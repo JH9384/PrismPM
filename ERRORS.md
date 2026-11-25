@@ -1028,6 +1028,7 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `edit.refused` |  | `DK-53` | An edit the editor does not make: a request from another origin or not JSON, a value that is not a token the page defines or the editor's scale declares, a property or selector the editor does not write, or a file that is not the page's or is prism.js; nothing is written. |
 | `edit.source` |  | `DK-53` | An on-screen edit names an element whose text index.html does not hold as plain text, or a page that links no stylesheet of its own; nothing is written. |
 | `edit.store` |  | `DK-53` | A file kept by prism-code edit does not derive to the BLAKE3 label it is kept under, or a label is not a BLAKE3 label; the version is not written back. |
+| `eval.model` |  | `DK-46` | prism-code eval was asked for an answer from a model LexLean refuses, so the model has no program to run; nothing is answered, and check names what to fix. |
 | `export.directory` |  | `OC-11` | The export directory or the release tarball cannot be read: the directory is absent or unreadable, or the tarball is not a well-formed ustar archive. |
 | `export.exists` |  | `OC-11` | A file or directory the export would write already exists; an export never replaces one. |
 | `export.reference` |  | `OC-11` | The release reference given to export is not a registry-qualified immutable reference, NAME@sha256:DIGEST. |

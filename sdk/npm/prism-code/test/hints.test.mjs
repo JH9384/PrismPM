@@ -90,3 +90,21 @@ test('a new app\'s lock records the SHA-256 of the files the starter renamed, as
     for (const [, file, hash] of lock.matchAll(/\[\[workspace_file\]\]\npath = "([^"]+)"\nsha256 = "([0-9a-f]{64})"/g)) assert.equal(hash, sha(file), `${starter}: ${file}`);
   }
 });
+
+// The notation a stress test met first (2026-11-25): each refusal names the form a model takes instead.
+test('notation a model does not take is answered with the form it does', async () => {
+  const { notationFor, around, NOTATION } = await import('../src/journey/hints.mjs');
+  assert.match(notationFor({ message: 'phase link: semantic notation: `-` is not a term' }), /^\(prim subtract a b : Nat\)/);
+  assert.match(notationFor({ message: 'phase link: semantic notation: `/` is not a term' }), /^\(prim quotient a b 0 : Nat\)/);
+  assert.match(notationFor({ message: 'a raw percent character is forbidden; TeX comments do not exist' }), /^\(prim remainder a b 0 : Nat\)/);
+  assert.match(notationFor({ message: 'phase link: semantic notation: expected `;`' }, '  body: (let m : Nat := (n + 1) in (m + m))'), /^\(let name : Type := value; body\)/);
+  // An expected `;` anywhere else is not about a let, and is left to the other hints.
+  assert.equal(notationFor({ message: 'phase link: semantic notation: expected `;`' }, '  body: (if a then b else c)'), null);
+  assert.equal(notationFor({ message: '`netwrk` is not in scope' }), null);
+  for (const n of NOTATION) assert.match(n.write, /^\(prim (subtract|quotient|multiply|remainder) /);
+  // A long line is quoted around its column; a short one is shown whole elsewhere.
+  const line = `body: (${'(a + b) '.repeat(40)}))`;
+  const near = around(line, 120);
+  assert.ok(near.includes('⟨here⟩') && near.length < 100, near);
+  assert.equal(around('body: (a + b)', 5), null);
+});

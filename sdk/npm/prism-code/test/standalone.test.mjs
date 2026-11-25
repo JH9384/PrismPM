@@ -291,7 +291,7 @@ test('R6: a lockfile whose digest is not the project\'s is refused by check, by 
 
 // init is the one entry point, so an app of either kind must go from it to a running holo under its own module names:
 // the template's entrypoint, src/Contract.lex.tex, is then gone, and the lock that pins lexlean.toml stays as it is.
-for (const [starter, theorem, input] of [['decision-app', 'ParkingFeeTierProofs.inv001Holds', '0 car'], ['stateful-app', 'DinnerSeatsProofs.startInBounds', 'x']]) {
+for (const [starter, theorem, input] of [['decision-app', 'ParkingFeeTierProofs.inv001Holds', '0 car'], ['stateful-app', 'DinnerSeatsProofs.startInBounds', 'x'], ['arcade-app', 'Game.tunnel_keeps_board', 'new']]) {
   test(`init, then a ${starter} model under its own module names: check, build, verify and run`, { timeout: 600000 }, () => {
     const root = scratch();
     assert.equal(run(['init', root], { cwd: root }).code, 0);
@@ -318,6 +318,12 @@ for (const [starter, theorem, input] of [['decision-app', 'ParkingFeeTierProofs.
     assert.equal(ran.code, 0, ran.err);
     assert.doesNotMatch(ran.err, /run refused|no verdict/, ran.err);
     assert.ok(ran.out.length > 0, 'the app answered');
+    // eval previews the model on disk; it answers what the built app answers, and its stated examples all hold (DK-46).
+    const previewed = run(['eval', input, '--vectors', '--json'], { cwd: root, env: OFFLINE });
+    assert.equal(previewed.code, 0, previewed.out + previewed.err);
+    const preview = JSON.parse(previewed.out).summary;
+    assert.equal(preview.answers[0].response, ran.out.replace(/\r?\n$/, ''), 'eval answers what the built app answers');
+    assert.equal(preview.vectorsPassed, preview.vectorsTotal);
   });
 }
 

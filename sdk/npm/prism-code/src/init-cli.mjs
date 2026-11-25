@@ -25,7 +25,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { PROJECT_FILE, projectFileText, projectIdOf } from './journey/project-id.mjs';
-import { nameFromDirectory, nextSteps } from './init.mjs';
+import { nameFromDirectory, nextSteps, shadowingInstall } from './init.mjs';
 import { PrismCodeError } from './errors.mjs';
 import { parseManifest } from './manifest.mjs';
 import { sourceFiles } from './journey/project.mjs';
@@ -163,7 +163,7 @@ export async function runInit(argv, { out = process.stdout, err = process.stderr
     out.write(`${name} in ${directory}\n  a LexLean model is here already; left as it is\n`);
     identity();
     await skill();
-    out.write(nextSteps(shown));
+    out.write(nextSteps(shown, { shadow: shadowingInstall(directory) }));
     return 0;
   }
   let made;
@@ -188,6 +188,6 @@ export async function runInit(argv, { out = process.stdout, err = process.stderr
   if (page.length > 0) out.write(`  ${`${APP_FOLDER}/view/`.padEnd(22)} the app's own page: replace it with the app's interface; it asks the model through prism.js\n`);
   identity();
   await skill();
-  out.write(nextSteps(shown));
+  out.write(nextSteps(shown, { shadow: shadowingInstall(directory) }));
   return 0;
 }

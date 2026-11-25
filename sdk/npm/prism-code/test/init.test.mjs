@@ -194,3 +194,25 @@ test('init is the one command an app starts with: the canonical template, named 
   assert.equal(existsSync(join(bare, '.claude')), false);
   assert.equal(run(bin, ['setup']).code, 64, 'setup is not a verb: init is the one command');
 });
+
+// A stress test (2026-11-25) ran a home-level prism-code 0.10.1 through a bare `npx prism-code`: init names that install.
+test('init says when an older prism-code above the folder would answer a bare npx prism-code', async () => {
+  const { shadowingInstall, nextSteps } = await import('../src/init.mjs');
+  const { mkdtempSync: temp, mkdirSync: mk, writeFileSync: put } = await import('node:fs');
+  const { tmpdir: os } = await import('node:os');
+  const { join: at } = await import('node:path');
+  const { readFileSync: read } = await import('node:fs');
+  // Only this test's folders are read: the machine running it may hold an install of its own above the temp folder.
+  const within = (path) => { if (!path.startsWith(home)) throw new Error('outside'); return read(path, 'utf8'); };
+  const home = temp(at(os(), 'prism-shadow-'));
+  const project = at(home, 'work', 'app');
+  mk(project, { recursive: true });
+  assert.equal(shadowingInstall(project, { version: '9.9.9', readText: within }), null, 'nothing above, nothing to say');
+  mk(at(home, 'node_modules', 'prism-code'), { recursive: true });
+  put(at(home, 'node_modules', 'prism-code', 'package.json'), '{"name":"prism-code","version":"0.10.1"}');
+  assert.deepEqual(shadowingInstall(project, { version: '9.9.9', readText: within }), { version: '0.10.1', folder: at(home, 'node_modules') });
+  assert.equal(shadowingInstall(project, { version: '0.10.1', readText: within }), null, 'the same version is no shadow');
+  const steps = nextSteps('app', { shadow: { version: '0.10.1', folder: at(home, 'node_modules') } });
+  assert.match(steps, /prism-code 0\.10\.1 is installed in .*a bare `npx prism-code` here runs it/);
+  assert.doesNotMatch(nextSteps('app'), /Note:/);
+});

@@ -1,0 +1,856 @@
+\begin{lexlean}{Game}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\title{Text application model}
+\begin{semanticmodule}
+definition{
+  name: cellCount,
+  parameters: [],
+  result: Nat,
+  body: 399
+}
+
+definition{
+  name: headerLength,
+  parameters: [],
+  result: Nat,
+  body: 55
+}
+
+definition{
+  name: lightTotal,
+  parameters: [],
+  result: Nat,
+  body: 154
+}
+
+definition{
+  name: scoreCeiling,
+  parameters: [],
+  result: Nat,
+  body: 9999999
+}
+
+definition{
+  name: livesCeiling,
+  parameters: [],
+  result: Nat,
+  body: 5
+}
+
+definition{
+  name: blocked,
+  parameters: [],
+  result: Nat,
+  body: 100000
+}
+
+definition{
+  name: maze,
+  parameters: [],
+  result: Bytes,
+  body: (prim utf8_encode "####################o.......#.......o##.##.###.#.###.##.##.................##.##.#.#####.#.##.##....#...#...#....#####.###.#.###.########.#       #.########.# ##=## #.####    .  #hhh#  .    ####.# ##### #.########.#       #.########.#.#####.#.#####........#........##.##.###.#.###.##.##o.#..... .....#.o###.#.#.#####.#.#.###....#...#...#....##.######.#.######.##.................####################" : Bytes)
+}
+
+definition{
+  name: digitGlyphs,
+  parameters: [],
+  result: Bytes,
+  body: (prim utf8_encode "0123456789" : Bytes)
+}
+
+definition{
+  name: emptyCell,
+  parameters: [],
+  result: Bytes,
+  body: (prim utf8_encode " " : Bytes)
+}
+
+structure{
+  name: Shade,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: x, type: Nat},
+    {name: y, type: Nat},
+    {name: d, type: Nat},
+    {name: m, type: Nat}
+  ]
+}
+
+structure{
+  name: Point,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: x, type: Nat}, {name: y, type: Nat}]
+}
+
+structure{
+  name: Game,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: level, type: Nat},
+    {name: lives, type: Nat},
+    {name: score, type: Nat},
+    {name: clock, type: Nat},
+    {name: pause, type: Nat},
+    {name: fright, type: Nat},
+    {name: chain, type: Nat},
+    {name: eaten, type: Nat},
+    {name: bonus, type: Nat},
+    {name: event, type: Nat},
+    {name: px, type: Nat},
+    {name: py, type: Nat},
+    {name: pdir, type: Nat},
+    {name: want, type: Nat},
+    {name: s0, type: Shade},
+    {name: s1, type: Shade},
+    {name: s2, type: Shade},
+    {name: s3, type: Shade},
+    {name: grid, type: Bytes}
+  ]
+}
+
+structure{
+  name: Feast,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: shade, type: Shade},
+    {name: chain, type: Nat},
+    {name: score, type: Nat}
+  ]
+}
+
+definition{
+  name: byteOr,
+  parameters: [value : Bytes, offset : Nat],
+  result: Nat,
+  body: (match (prim index value offset : (Option UInt8))
+    | Option.none => 0
+    | Option.some byte => (prim to_nat byte : Nat)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: cellCode,
+  parameters: [x : Nat, y : Nat],
+  result: Nat,
+  body: (byteOr (maze) ((prim multiply y 19 : Nat) + x)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: isOpen,
+  parameters: [x : Nat, y : Nat],
+  result: Bool,
+  body: (let c : Nat := (cellCode x y); ((not (c =? 35)) && ((not (c =? 61)) && (not (c =? 104))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: stepX,
+  parameters: [x : Nat, d : Nat],
+  result: Nat,
+  body: (if (d =? 1) then (if (x =? 0) then 18 else (prim subtract x 1 : Nat)) else (if (d =? 3) then (if (x <? 18) then (x + 1) else 0) else x))
+}
+
+definition{
+  name: stepY,
+  parameters: [y : Nat, d : Nat],
+  result: Nat,
+  body: (if (d =? 0) then (prim subtract y 1 : Nat) else (if (d =? 2) then (y + 1) else y))
+}
+
+definition{
+  name: reverseDir,
+  parameters: [d : Nat],
+  result: Nat,
+  body: (if (d =? 0) then 2 else (if (d =? 1) then 3 else (if (d =? 2) then 0 else (if (d =? 3) then 1 else 4))))
+}
+
+definition{
+  name: canGo,
+  parameters: [x : Nat, y : Nat, d : Nat],
+  result: Bool,
+  body: ((d <? 4) && (isOpen (stepX x d) (stepY y d))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: openFlag,
+  parameters: [x : Nat, y : Nat, d : Nat],
+  result: Nat,
+  body: (if (canGo x y d) then 1 else 0),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: moveIfOpen,
+  parameters: [open : Nat, here : Nat, there : Nat],
+  result: Nat,
+  body: (if (open =? 1) then there else here)
+}
+
+definition{
+  name: absDiff,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (if (a <? b) then (prim subtract b a : Nat) else (prim subtract a b : Nat))
+}
+
+definition{
+  name: distance,
+  parameters: [ax : Nat, ay : Nat, bx : Nat, by : Nat],
+  result: Nat,
+  body: (let dx : Nat := (absDiff ax bx); (let dy : Nat := (absDiff ay by); ((prim multiply dx dx : Nat) + (prim multiply dy dy : Nat))))
+}
+
+definition{
+  name: addScore,
+  parameters: [score : Nat, points : Nat],
+  result: Nat,
+  body: (if ((score + points) <=? 9999999) then (score + points) else 9999999)
+}
+
+definition{
+  name: bounty,
+  parameters: [chain : Nat],
+  result: Nat,
+  body: (if (chain <=? 1) then 200 else (if (chain =? 2) then 400 else (if (chain =? 3) then 800 else 1600)))
+}
+
+definition{
+  name: frightFor,
+  parameters: [level : Nat],
+  result: Nat,
+  body: (if (level <=? 1) then 60 else (if (level <=? 8) then (prim subtract 66 (prim multiply 6 level : Nat) : Nat) else 12))
+}
+
+definition{
+  name: bonusValue,
+  parameters: [level : Nat],
+  result: Nat,
+  body: (if (level <=? 1) then 100 else (if (level <=? 13) then (prim subtract (prim multiply 200 level : Nat) 100 : Nat) else 2500))
+}
+
+definition{
+  name: skipEvery,
+  parameters: [level : Nat],
+  result: Nat,
+  body: (if (level <=? 16) then (level + 4) else 20)
+}
+
+definition{
+  name: livesAfterCatch,
+  parameters: [lives : Nat],
+  result: Nat,
+  body: (prim subtract lives 1 : Nat)
+}
+
+definition{
+  name: livesAfterScore,
+  parameters: [lives : Nat, before : Nat, after : Nat],
+  result: Nat,
+  body: (if ((before <? 10000) && ((10000 <=? after) && (lives <? 5))) then (lives + 1) else lives)
+}
+
+definition{
+  name: scatterNow,
+  parameters: [clock : Nat],
+  result: Bool,
+  body: ((clock <? 40) || (((200 <=? clock) && (clock <? 230)) || ((430 <=? clock) && (clock <? 450))))
+}
+
+definition{
+  name: odd,
+  parameters: [n : Nat],
+  result: Bool,
+  body: ((prim remainder n 2 0 : Nat) =? 1)
+}
+
+definition{
+  name: inTunnel,
+  parameters: [x : Nat, y : Nat],
+  result: Bool,
+  body: ((y =? 9) && ((x <=? 3) || (15 <=? x)))
+}
+
+definition{
+  name: shadeMoves,
+  parameters: [m : Nat, clock : Nat, level : Nat, x : Nat, y : Nat],
+  result: Bool,
+  body: (if (m =? 4) then true else (if (m =? 2) then (if (inTunnel x y) then (not (odd clock)) else (not ((prim remainder clock (skipEvery level) 0 : Nat) =? 0))) else (if (m =? 0) then true else (not (odd clock)))))
+}
+
+definition{
+  name: released,
+  parameters: [k : Nat, clock : Nat, eaten : Nat],
+  result: Bool,
+  body: (if (k <=? 1) then (6 <=? clock) else (if (k =? 2) then ((30 <=? clock) || (20 <=? eaten)) else ((60 <=? clock) || (45 <=? eaten))))
+}
+
+definition{
+  name: scoreDir,
+  parameters: [x : Nat, y : Nat, cur : Nat, d : Nat, tx : Nat, ty : Nat],
+  result: Nat,
+  body: (if ((not (d =? (reverseDir cur))) && (canGo x y d)) then (distance ((stepX x d) + 4) ((stepY y d) + 4) tx ty) else (blocked)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: chooseDir,
+  parameters: [x : Nat, y : Nat, cur : Nat, tx : Nat, ty : Nat],
+  result: Nat,
+  body: (let a0 : Nat := (scoreDir x y cur 0 tx ty); (let a1 : Nat := (scoreDir x y cur 1 tx ty); (let a2 : Nat := (scoreDir x y cur 2 tx ty); (let a3 : Nat := (scoreDir x y cur 3 tx ty); (let da : Nat := (if (a1 <? a0) then 1 else 0); (let va : Nat := (if (a1 <? a0) then a1 else a0); (let db : Nat := (if (a3 <? a2) then 3 else 2); (let vb : Nat := (if (a3 <? a2) then a3 else a2); (if (vb <? va) then (if (vb <? (blocked)) then db else (reverseDir cur)) else (if (va <? (blocked)) then da else (reverseDir cur))))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: wanders,
+  parameters: [x : Nat, y : Nat, cur : Nat, d : Nat],
+  result: Bool,
+  body: ((not (d =? (reverseDir cur))) && (canGo x y d)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: randomDir,
+  parameters: [x : Nat, y : Nat, cur : Nat, r : Nat],
+  result: Nat,
+  body: (let d0 : Nat := (prim remainder r 4 0 : Nat); (let d1 : Nat := (prim remainder (r + 1) 4 0 : Nat); (let d2 : Nat := (prim remainder (r + 2) 4 0 : Nat); (let d3 : Nat := (prim remainder (r + 3) 4 0 : Nat); (if (wanders x y cur d0) then d0 else (if (wanders x y cur d1) then d1 else (if (wanders x y cur d2) then d2 else (if (wanders x y cur d3) then d3 else (reverseDir cur))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: aheadX,
+  parameters: [px : Nat, pdir : Nat, n : Nat],
+  result: Nat,
+  body: (if (pdir =? 1) then (prim subtract (px + 4) n : Nat) else (if (pdir =? 3) then ((px + 4) + n) else (px + 4)))
+}
+
+definition{
+  name: aheadY,
+  parameters: [py : Nat, pdir : Nat, n : Nat],
+  result: Nat,
+  body: (if (pdir =? 0) then (prim subtract (py + 4) n : Nat) else (if (pdir =? 2) then ((py + 4) + n) else (py + 4)))
+}
+
+definition{
+  name: corner,
+  parameters: [k : Nat],
+  result: Point,
+  body: (if (k =? 0) then (record Point {x := 21, y := 0}) else (if (k =? 1) then (record Point {x := 1, y := 0}) else (if (k =? 2) then (record Point {x := 22, y := 28}) else (record Point {x := 0, y := 28}))))
+}
+
+definition{
+  name: chaseTarget,
+  parameters: [k : Nat, px : Nat, py : Nat, pdir : Nat, ex : Nat, ey : Nat, sx : Nat, sy : Nat],
+  result: Point,
+  body: (if (k =? 0) then (record Point {x := (px + 4), y := (py + 4)}) else (if (k =? 1) then (record Point {x := (aheadX px pdir 3), y := (aheadY py pdir 3)}) else (if (k =? 2) then (record Point {x := (prim subtract (prim multiply 2 (aheadX px pdir 1) : Nat) (ex + 4) : Nat), y := (prim subtract (prim multiply 2 (aheadY py pdir 1) : Nat) (ey + 4) : Nat)}) else (if (7 <? ((absDiff px sx) + (absDiff py sy))) then (record Point {x := (px + 4), y := (py + 4)}) else (corner 3)))))
+}
+
+definition{
+  name: activeStep,
+  parameters: [k : Nat, s : Shade, clock : Nat, px : Nat, py : Nat, pdir : Nat, ex : Nat, ey : Nat],
+  result: Shade,
+  body: (let x : Nat := (project s x); (let y : Nat := (project s y); (let cur : Nat := (project s d); (let goal : Point := (if (scatterNow clock) then (corner k) else (chaseTarget k px py pdir ex ey x y)); (let nd : Nat := (if ((project s m) =? 3) then (randomDir x y cur ((((prim multiply clock 13 : Nat) + (prim multiply k 7 : Nat)) + (prim multiply x 3 : Nat)) + y)) else (chooseDir x y cur (project goal x) (project goal y))); (if (canGo x y nd) then (record Shade {x := (stepX x nd), y := (stepY y nd), d := nd, m := (project s m)}) else (record Shade {x := x, y := y, d := nd, m := (project s m)}))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: eyesStep,
+  parameters: [s : Shade],
+  result: Shade,
+  body: (let x : Nat := (project s x); (let y : Nat := (project s y); (if ((x =? 9) && (y =? 7)) then (record Shade {x := 9, y := 8, d := 2, m := 5}) else (let nd : Nat := (chooseDir x y (project s d) 13 11); (if (canGo x y nd) then (record Shade {x := (stepX x nd), y := (stepY y nd), d := nd, m := 4}) else (record Shade {x := x, y := y, d := nd, m := 4})))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: leaveStep,
+  parameters: [s : Shade],
+  result: Shade,
+  body: (let x : Nat := (project s x); (let y : Nat := (project s y); (if (x <? 9) then (record Shade {x := (x + 1), y := y, d := 3, m := 1}) else (if (9 <? x) then (record Shade {x := (prim subtract x 1 : Nat), y := y, d := 1, m := 1}) else (if (y <=? 8) then (record Shade {x := x, y := 7, d := 1, m := 2}) else (record Shade {x := x, y := (prim subtract y 1 : Nat), d := 0, m := 1}))))))
+}
+
+definition{
+  name: enterStep,
+  parameters: [s : Shade],
+  result: Shade,
+  body: (if ((project s y) <? 9) then (record Shade {x := (project s x), y := ((project s y) + 1), d := 2, m := 5}) else (record Shade {x := (project s x), y := (project s y), d := 0, m := 1}))
+}
+
+definition{
+  name: shadeStep,
+  parameters: [k : Nat, s : Shade, clock : Nat, level : Nat, eaten : Nat, px : Nat, py : Nat, pdir : Nat, ex : Nat, ey : Nat],
+  result: Shade,
+  body: (let m : Nat := (project s m); (if (not (shadeMoves m clock level (project s x) (project s y))) then s else (if (m =? 0) then (if (released k clock eaten) then (record Shade {x := (project s x), y := (project s y), d := 0, m := 1}) else s) else (if (m =? 1) then (leaveStep s) else (if (m =? 4) then (eyesStep s) else (if (m =? 5) then (enterStep s) else (activeStep k s clock px py pdir ex ey))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: frighten,
+  parameters: [s : Shade],
+  result: Shade,
+  body: (if (((project s m) =? 2) || ((project s m) =? 3)) then (record Shade {x := (project s x), y := (project s y), d := (reverseDir (project s d)), m := 3}) else s)
+}
+
+definition{
+  name: calm,
+  parameters: [s : Shade],
+  result: Shade,
+  body: (if ((project s m) =? 3) then (record Shade {x := (project s x), y := (project s y), d := (project s d), m := 2}) else s)
+}
+
+definition{
+  name: touches,
+  parameters: [before : Shade, after : Shade, px : Nat, py : Nat],
+  result: Bool,
+  body: ((((project after m) =? 2) || ((project after m) =? 3)) && ((((project after x) =? px) && ((project after y) =? py)) || (((project before x) =? px) && ((project before y) =? py))))
+}
+
+definition{
+  name: catches,
+  parameters: [before : Shade, after : Shade, px : Nat, py : Nat],
+  result: Bool,
+  body: ((touches before after px py) && ((project after m) =? 2))
+}
+
+definition{
+  name: feast,
+  parameters: [before : Shade, after : Shade, px : Nat, py : Nat, chain : Nat, score : Nat],
+  result: Feast,
+  body: (if ((touches before after px py) && ((project after m) =? 3)) then (record Feast {shade := (record Shade {x := (project after x), y := (project after y), d := (project after d), m := 4}), chain := (chain + 1), score := (addScore score (bounty (chain + 1)))}) else (record Feast {shade := after, chain := chain, score := score}))
+}
+
+definition{
+  name: shadeHome,
+  parameters: [k : Nat],
+  result: Shade,
+  body: (if (k =? 0) then (record Shade {x := 9, y := 7, d := 1, m := 2}) else (if (k =? 1) then (record Shade {x := 9, y := 9, d := 0, m := 0}) else (if (k =? 2) then (record Shade {x := 8, y := 9, d := 0, m := 0}) else (record Shade {x := 10, y := 9, d := 0, m := 0}))))
+}
+
+definition{
+  name: startRound,
+  parameters: [level : Nat, lives : Nat, score : Nat, pause : Nat, eaten : Nat, event : Nat, grid : Bytes],
+  result: Game,
+  body: (record Game {level := level, lives := lives, score := score, clock := 0, pause := pause, fright := 0, chain := 0, eaten := eaten, bonus := 0, event := event, px := 9, py := 15, pdir := 1, want := 4, s0 := (shadeHome 0), s1 := (shadeHome 1), s2 := (shadeHome 2), s3 := (shadeHome 3), grid := grid})
+}
+
+definition{
+  name: newGame,
+  parameters: [],
+  result: Game,
+  body: (startRound 1 3 0 30 0 0 (maze))
+}
+
+definition{
+  name: clearCell,
+  parameters: [grid : Bytes, index : Nat],
+  result: Bytes,
+  body: (match (prim slice grid 0 index : (Option Bytes))
+    | Option.none => grid
+    | Option.some front => (match (prim slice grid (index + 1) (prim subtract 398 index : Nat) : (Option Bytes))
+      | Option.none => grid
+      | Option.some back => (prim append (prim append front (emptyCell) : Bytes) back : Bytes))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: catchOutcome,
+  parameters: [g : Game, score : Nat, eaten : Nat, grid : Bytes],
+  result: Game,
+  body: (let left : Nat := (livesAfterCatch (project g lives)); (if (left =? 0) then (record Game {level := (project g level), lives := 0, score := score, clock := (project g clock), pause := 0, fright := 0, chain := 0, eaten := eaten, bonus := 0, event := 7, px := (project g px), py := (project g py), pdir := (project g pdir), want := 4, s0 := (project g s0), s1 := (project g s1), s2 := (project g s2), s3 := (project g s3), grid := grid}) else (startRound (project g level) left score 22 eaten 4 grid)))
+}
+
+definition{
+  name: chaseOn,
+  parameters: [g : Game, nx : Nat, ny : Nat, nd : Nat, want : Nat, score : Nat, lives : Nat, fright : Nat, chain : Nat, eaten : Nat, bonus : Nat, event : Nat, t0 : Shade, t1 : Shade, t2 : Shade, t3 : Shade, grid : Bytes],
+  result: Game,
+  body: (let clock : Nat := (project g clock); (let level : Nat := (project g level); (let ex : Nat := (project t0 x); (let ey : Nat := (project t0 y); (let u0 : Shade := (shadeStep 0 t0 clock level eaten nx ny nd ex ey); (let u1 : Shade := (shadeStep 1 t1 clock level eaten nx ny nd ex ey); (let u2 : Shade := (shadeStep 2 t2 clock level eaten nx ny nd ex ey); (let u3 : Shade := (shadeStep 3 t3 clock level eaten nx ny nd ex ey); (if ((catches t0 u0 nx ny) || ((catches t1 u1 nx ny) || ((catches t2 u2 nx ny) || (catches t3 u3 nx ny)))) then (catchOutcome g score eaten grid) else (let f0 : Feast := (feast t0 u0 nx ny chain score); (let f1 : Feast := (feast t1 u1 nx ny (project f0 chain) (project f0 score)); (let f2 : Feast := (feast t2 u2 nx ny (project f1 chain) (project f1 score)); (let f3 : Feast := (feast t3 u3 nx ny (project f2 chain) (project f2 score)); (let gained : Nat := (livesAfterScore lives score (project f3 score)); (record Game {level := level, lives := gained, score := (project f3 score), clock := (if (clock <? 9999) then (clock + 1) else clock), pause := 0, fright := fright, chain := (project f3 chain), eaten := eaten, bonus := bonus, event := (if (chain <? (project f3 chain)) then 3 else (if (lives <? gained) then 8 else event)), px := nx, py := ny, pdir := nd, want := want, s0 := (project f0 shade), s1 := (project f1 shade), s2 := (project f2 shade), s3 := (project f3 shade), grid := grid}))))))))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: adjust,
+  parameters: [s : Shade, prism : Bool, settle : Bool],
+  result: Shade,
+  body: (if prism then (frighten s) else (if settle then (calm s) else s))
+}
+
+definition{
+  name: advance,
+  parameters: [g : Game, wish : Nat],
+  result: Game,
+  body: (let want : Nat := (if (wish <? 4) then wish else (project g want)); (if (0 <? (project g pause)) then (record Game {level := (project g level), lives := (project g lives), score := (project g score), clock := (project g clock), pause := (prim subtract (project g pause) 1 : Nat), fright := (project g fright), chain := (project g chain), eaten := (project g eaten), bonus := (project g bonus), event := 0, px := (project g px), py := (project g py), pdir := (project g pdir), want := want, s0 := (project g s0), s1 := (project g s1), s2 := (project g s2), s3 := (project g s3), grid := (project g grid)}) else (let px : Nat := (project g px); (let py : Nat := (project g py); (let nd : Nat := (if (canGo px py want) then want else (project g pdir)); (let open : Nat := (openFlag px py nd); (let nx : Nat := (moveIfOpen open px (stepX px nd)); (let ny : Nat := (moveIfOpen open py (stepY py nd)); (let index : Nat := ((prim multiply ny 19 : Nat) + nx); (let cell : Nat := (byteOr (project g grid) index); (let spark : Bool := (cell =? 46); (let prism : Bool := (cell =? 111); (let ate : Bool := (spark || prism); (let grid : Bytes := (if ate then (clearCell (project g grid) index) else (project g grid)); (let eaten : Nat := (if ate then ((project g eaten) + 1) else (project g eaten)); (let score1 : Nat := (addScore (project g score) (if spark then 10 else (if prism then 50 else 0))); (let fright : Nat := (if prism then (frightFor (project g level)) else (prim subtract (project g fright) 1 : Nat)); (let settle : Bool := ((not prism) && ((project g fright) =? 1)); (let chain : Nat := (if prism then 0 else (project g chain)); (let bonus1 : Nat := (if (ate && ((eaten =? 50) || (eaten =? 110))) then 60 else (prim subtract (project g bonus) 1 : Nat)); (let atBonus : Bool := ((0 <? bonus1) && ((nx =? 9) && (ny =? 11))); (let score2 : Nat := (if atBonus then (addScore score1 (bonusValue (project g level))) else score1); (let bonus2 : Nat := (if atBonus then 0 else bonus1); (let lives : Nat := (livesAfterScore (project g lives) (project g score) score2); (let event : Nat := (if atBonus then 6 else (if prism then 2 else (if spark then 1 else 0))); (if (eaten =? (lightTotal)) then (startRound (if ((project g level) <? 99) then ((project g level) + 1) else 99) lives score2 26 0 5 (maze)) else (chaseOn g nx ny nd want score2 lives fright chain eaten bonus2 event (adjust (project g s0) prism settle) (adjust (project g s1) prism settle) (adjust (project g s2) prism settle) (adjust (project g s3) prism settle) grid))))))))))))))))))))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: digitAt,
+  parameters: [value : Bytes, offset : Nat],
+  result: Nat,
+  body: (prim subtract (byteOr value offset) 48 : Nat),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: numberAt,
+  parameters: [value : Bytes, offset : Nat, width : Nat],
+  result: Nat,
+  body: (match width
+    | Nat.zero => 0
+    | Nat.succ rest => ((prim multiply (numberAt value offset rest) 10 : Nat) + (digitAt value (offset + rest)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: width
+}
+
+definition{
+  name: allDigits,
+  parameters: [value : Bytes, offset : Nat, count : Nat],
+  result: Bool,
+  body: (match count
+    | Nat.zero => true
+    | Nat.succ rest => ((let b : Nat := (byteOr value offset); ((48 <=? b) && (b <=? 57))) && (allDigits value (offset + 1) rest))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: count
+}
+
+definition{
+  name: cellFits,
+  parameters: [cell : Nat, plan : Nat],
+  result: Bool,
+  body: (if ((plan =? 46) || (plan =? 111)) then ((cell =? plan) || (cell =? 32)) else (cell =? plan))
+}
+
+definition{
+  name: gridFits,
+  parameters: [value : Bytes, offset : Nat, index : Nat, count : Nat],
+  result: Bool,
+  body: (match count
+    | Nat.zero => true
+    | Nat.succ rest => ((cellFits (byteOr value (offset + index)) (byteOr (maze) index)) && (gridFits value offset (index + 1) rest))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: count
+}
+
+definition{
+  name: shadeAt,
+  parameters: [value : Bytes, offset : Nat],
+  result: Shade,
+  body: (record Shade {x := (numberAt value offset 2), y := (numberAt value (offset + 2) 2), d := (numberAt value (offset + 4) 1), m := (numberAt value (offset + 5) 1)}),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: shadeFits,
+  parameters: [s : Shade],
+  result: Bool,
+  body: (((project s x) <? 19) && (((project s y) <? 21) && (((project s d) <=? 4) && ((project s m) <=? 5))))
+}
+
+definition{
+  name: readGame,
+  parameters: [value : Bytes, grid : Bytes],
+  result: Game,
+  body: (record Game {level := (numberAt value 1 2), lives := (numberAt value 3 1), score := (numberAt value 4 7), clock := (numberAt value 11 4), pause := (numberAt value 15 2), fright := (numberAt value 17 2), chain := (numberAt value 19 1), eaten := (numberAt value 20 3), bonus := (numberAt value 23 2), event := (numberAt value 25 1), px := (numberAt value 26 2), py := (numberAt value 28 2), pdir := (numberAt value 30 1), want := (numberAt value 31 1), s0 := (shadeAt value 32), s1 := (shadeAt value 38), s2 := (shadeAt value 44), s3 := (shadeAt value 50), grid := grid}),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: gameFits,
+  parameters: [g : Game],
+  result: Bool,
+  body: (((1 <=? (project g level)) && ((project g level) <=? 99)) && (((project g lives) <=? 5) && (((project g fright) <=? 60) && (((project g chain) <=? 4) && (((project g eaten) <? 154) && (((project g px) <? 19) && (((project g py) <? 21) && (((project g pdir) <=? 4) && (((project g want) <=? 4) && ((isOpen (project g px) (project g py)) && ((shadeFits (project g s0)) && ((shadeFits (project g s1)) && ((shadeFits (project g s2)) && (shadeFits (project g s3))))))))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: wishOf,
+  parameters: [code : Nat],
+  result: Nat,
+  body: (if (code =? 117) then 0 else (if (code =? 108) then 1 else (if (code =? 100) then 2 else (if (code =? 114) then 3 else (if (code =? 110) then 4 else 5)))))
+}
+
+definition{
+  name: digit,
+  parameters: [n : Nat],
+  result: Bytes,
+  body: (match (prim slice (digitGlyphs) (prim remainder n 10 0 : Nat) 1 : (Option Bytes))
+    | Option.none => (digitGlyphs)
+    | Option.some glyph => glyph),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: digits,
+  parameters: [n : Nat, width : Nat],
+  result: Bytes,
+  body: (match width
+    | Nat.zero => (prim utf8_encode "" : Bytes)
+    | Nat.succ rest => (prim append (digits (prim quotient n 10 0 : Nat) rest) (digit n) : Bytes)),
+  axioms: [Quot.sound, propext],
+  recursive_argument: width
+}
+
+definition{
+  name: writeShade,
+  parameters: [s : Shade],
+  result: Bytes,
+  body: (prim append (prim append (digits (project s x) 2) (digits (project s y) 2) : Bytes) (prim append (digits (project s d) 1) (digits (project s m) 1) : Bytes) : Bytes),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: writeGame,
+  parameters: [g : Game],
+  result: Bytes,
+  body: (prim append (prim append (prim append (prim append (prim append (digits (project g level) 2) (digits (project g lives) 1) : Bytes) (prim append (digits (project g score) 7) (digits (project g clock) 4) : Bytes) : Bytes) (prim append (prim append (digits (project g pause) 2) (digits (project g fright) 2) : Bytes) (prim append (digits (project g chain) 1) (digits (project g eaten) 3) : Bytes) : Bytes) : Bytes) (prim append (prim append (prim append (digits (project g bonus) 2) (digits (project g event) 1) : Bytes) (prim append (digits (project g px) 2) (digits (project g py) 2) : Bytes) : Bytes) (prim append (prim append (digits (project g pdir) 1) (digits (project g want) 1) : Bytes) (prim append (prim append (writeShade (project g s0)) (writeShade (project g s1)) : Bytes) (prim append (writeShade (project g s2)) (writeShade (project g s3)) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) (project g grid) : Bytes),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: answerPlay,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: answerInvalid,
+  parameters: [],
+  result: Nat,
+  body: 1
+}
+
+definition{
+  name: answerOver,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
+  name: verdict,
+  parameters: [formed : Nat, lives : Nat],
+  result: Nat,
+  body: (if (formed =? 0) then (answerInvalid) else (if (lives =? 0) then (answerOver) else (answerPlay)))
+}
+
+definition{
+  name: invalidText,
+  parameters: [],
+  result: Bytes,
+  body: (prim utf8_encode "invalid request: send new, or a direction u, l, d, r or n followed by a state this game answered" : Bytes)
+}
+
+definition{
+  name: overText,
+  parameters: [],
+  result: Bytes,
+  body: (prim utf8_encode "game over: send new to start again" : Bytes)
+}
+
+definition{
+  name: wellFormed,
+  parameters: [value : Bytes],
+  result: Nat,
+  body: (if (((prim length value : Nat) =? 455) && ((wishOf (byteOr value 0)) <? 5)) then (if ((allDigits value 1 55) && (gridFits value 56 0 399)) then (match (prim slice value 56 399 : (Option Bytes))
+    | Option.none => 0
+    | Option.some grid => (if (gameFits (readGame value grid)) then 1 else 0)) else 0) else 0),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: play,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (if (prim equal value (prim utf8_encode "new" : Bytes) : Bool) then (writeGame (newGame)) else (match (prim slice value 56 399 : (Option Bytes))
+    | Option.none => (invalidText)
+    | Option.some grid => (let g : Game := (readGame value grid); (let answer : Nat := (verdict (wellFormed value) (project g lives)); (if (answer =? (answerInvalid)) then (invalidText) else (if (answer =? (answerOver)) then (overText) else (writeGame (advance g (wishOf (byteOr value 0)))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksTunnel,
+  parameters: [x : Nat, d : Nat],
+  result: Bool,
+  body: ((x <? 19) && (not ((stepX x d) <? 19)))
+}
+
+theorem{
+  name: tunnel_keeps_board,
+  parameters: [x : Nat, d : Nat],
+  statement: ((breaksTunnel x d) = false),
+  proof: linear_arithmetic{definitions: [breaksTunnel, stepX]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksReverse,
+  parameters: [d : Nat],
+  result: Bool,
+  body: ((d <? 4) && (not ((reverseDir (reverseDir d)) =? d)))
+}
+
+theorem{
+  name: reverse_twice,
+  parameters: [d : Nat],
+  statement: ((breaksReverse d) = false),
+  proof: linear_arithmetic{definitions: [breaksReverse, reverseDir]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksScoreRises,
+  parameters: [score : Nat, points : Nat],
+  result: Bool,
+  body: ((score <=? 9999999) && (not (score <=? (addScore score points))))
+}
+
+theorem{
+  name: score_never_falls,
+  parameters: [score : Nat, points : Nat],
+  statement: ((breaksScoreRises score points) = false),
+  proof: linear_arithmetic{definitions: [addScore, breaksScoreRises]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksScoreFits,
+  parameters: [score : Nat, points : Nat],
+  result: Bool,
+  body: (not ((addScore score points) <=? 9999999))
+}
+
+theorem{
+  name: score_fits_seven_digits,
+  parameters: [score : Nat, points : Nat],
+  statement: ((breaksScoreFits score points) = false),
+  proof: linear_arithmetic{definitions: [addScore, breaksScoreFits]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksFright,
+  parameters: [level : Nat],
+  result: Bool,
+  body: (not ((12 <=? (frightFor level)) && ((frightFor level) <=? 60)))
+}
+
+theorem{
+  name: fright_window,
+  parameters: [level : Nat],
+  statement: ((breaksFright level) = false),
+  proof: linear_arithmetic{definitions: [breaksFright, frightFor]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksBounty,
+  parameters: [chain : Nat],
+  result: Bool,
+  body: (not ((200 <=? (bounty chain)) && ((bounty chain) <=? 1600)))
+}
+
+theorem{
+  name: bounty_range,
+  parameters: [chain : Nat],
+  statement: ((breaksBounty chain) = false),
+  proof: linear_arithmetic{definitions: [bounty, breaksBounty]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksLivesCap,
+  parameters: [lives : Nat, before : Nat, after : Nat],
+  result: Bool,
+  body: ((lives <=? 5) && (not ((livesAfterScore lives before after) <=? 5)))
+}
+
+theorem{
+  name: lives_capped,
+  parameters: [lives : Nat, before : Nat, after : Nat],
+  statement: ((breaksLivesCap lives before after) = false),
+  proof: linear_arithmetic{definitions: [breaksLivesCap, livesAfterScore]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksCatchCost,
+  parameters: [lives : Nat],
+  result: Bool,
+  body: ((1 <=? lives) && (not (((livesAfterCatch lives) + 1) =? lives)))
+}
+
+theorem{
+  name: catch_costs_one_life,
+  parameters: [lives : Nat],
+  statement: ((breaksCatchCost lives) = false),
+  proof: linear_arithmetic{definitions: [breaksCatchCost, livesAfterCatch]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksWalls,
+  parameters: [open : Nat, here : Nat, there : Nat],
+  result: Bool,
+  body: ((not (open =? 1)) && (not ((moveIfOpen open here there) =? here)))
+}
+
+theorem{
+  name: walls_hold_the_light,
+  parameters: [open : Nat, here : Nat, there : Nat],
+  statement: ((breaksWalls open here there) = false),
+  proof: linear_arithmetic{definitions: [breaksWalls, moveIfOpen]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksInvalid,
+  parameters: [formed : Nat, lives : Nat],
+  result: Bool,
+  body: ((formed =? 0) && (not ((verdict formed lives) =? (answerInvalid))))
+}
+
+theorem{
+  name: malformed_is_refused,
+  parameters: [formed : Nat, lives : Nat],
+  statement: ((breaksInvalid formed lives) = false),
+  proof: linear_arithmetic{definitions: [answerInvalid, answerOver, answerPlay, breaksInvalid, verdict]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksOver,
+  parameters: [formed : Nat, lives : Nat],
+  result: Bool,
+  body: ((1 <=? formed) && ((lives =? 0) && (not ((verdict formed lives) =? (answerOver)))))
+}
+
+theorem{
+  name: no_play_after_game_over,
+  parameters: [formed : Nat, lives : Nat],
+  statement: ((breaksOver formed lives) = false),
+  proof: linear_arithmetic{definitions: [answerInvalid, answerOver, answerPlay, breaksOver, verdict]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksPlay,
+  parameters: [formed : Nat, lives : Nat],
+  result: Bool,
+  body: ((1 <=? formed) && ((1 <=? lives) && (not ((verdict formed lives) =? (answerPlay)))))
+}
+
+theorem{
+  name: live_games_are_played,
+  parameters: [formed : Nat, lives : Nat],
+  statement: ((breaksPlay formed lives) = false),
+  proof: linear_arithmetic{definitions: [answerInvalid, answerOver, answerPlay, breaksPlay, verdict]},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -232,7 +232,35 @@ const shownBytes = (bytes) => {
  * every example the model states is run too, and each says whether the model still answers it as stated: the list to
  * review after a rule changed. Proves nothing and writes nothing; `check` and `build` remain the gates.
  */
-export async function modelEval(path, { project: explicit = null, requests = [], vectors = false, env = process.env } = {}) {
+/**
+ * A string in the model's notation: printable ASCII as itself, `"` and `\` escaped, every other scalar as `\uXXXX`.
+ * The notation's escape takes four hexadecimal digits and a surrogate is no scalar, so a character above U+FFFF has
+ * no spelling: null then.
+ */
+function lexString(text) {
+  let out = '"';
+  for (const c of text) {
+    const point = c.codePointAt(0);
+    if (point > 0xffff) return null;
+    out += c === '"' || c === '\\' ? `\\${c}` : point >= 0x20 && point <= 0x7e ? c : `\\u${point.toString(16).padStart(4, '0')}`;
+  }
+  return `${out}"`;
+}
+
+/** The acceptance vector for `request` answered by `bytes`, in the model's own notation; null when the notation cannot write it. */
+export function vectorText(request, bytes) {
+  let response;
+  try {
+    response = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  const [asked, answered] = [lexString(request), lexString(response)];
+  if (asked === null || answered === null) return null;
+  return `(record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode ${asked} : Bytes), response := (prim utf8_encode ${answered} : Bytes)})`;
+}
+
+export async function modelEval(path, { project: explicit = null, requests = [], vectors = false, asVector = false, env = process.env } = {}) {
   const started = Date.now();
   const project = await openProject(path, explicit);
   if (project.refused) return answer('eval', started, EXIT.REFUSED, {}, project.diagnostics);
@@ -259,7 +287,9 @@ export async function modelEval(path, { project: explicit = null, requests = [],
   };
   const answers = requests.map((request) => {
     const { bytes, ...said } = run(new TextEncoder().encode(request));
-    return { request, ...said };
+    // --as-vector: the answer as the acceptance vector to paste into the model, once the author has read and agreed.
+    const vector = asVector && !said.fault ? vectorText(request, bytes) : undefined;
+    return { request, ...said, ...(vector !== undefined ? { vector } : {}) };
   });
   const stated = vectors
     ? program.application.acceptanceVectors.map((v, index) => {
@@ -549,7 +579,11 @@ export function formatReport(r) {
   if (s.sources) lines.push(`  sources    ${!s.sources.present ? 'not carried' : s.sources.matchesSnapshot === true ? "LexLean, on the sources the holo carries, writes its snapshot" : s.sources.matchesSnapshot === null ? 'carried, not read again' : `do NOT give the snapshot: ${s.sources.reason}`}`);
   if (s.reused?.build) lines.push(`  reused     every input is the one an earlier build read (${s.reused.build}), and its holo is unchanged: nothing ran again`);
   if (s.reused?.model) lines.push(`  reused     the model is the one an earlier build judged (${s.reused.model}): not checked or proved again${r.command === 'build' ? '; the holo was written with the new page' : ''}`);
-  for (const a of s.answers ?? []) lines.push(`  asked      ${JSON.stringify(a.request)}`, `  answered   ${a.fault ? `FAULT ${a.fault}` : JSON.stringify(a.response)} (${a.ms} ms)`);
+  for (const a of s.answers ?? []) {
+    lines.push(`  asked      ${JSON.stringify(a.request)}`, `  answered   ${a.fault ? `FAULT ${a.fault}` : JSON.stringify(a.response)} (${a.ms} ms)`);
+    if (a.vector === null) lines.push('  vector     none: the request or answer is not text the notation can write (not UTF-8, or a character above U+FFFF)');
+    else if (a.vector) lines.push(`  vector     ${a.vector}`);
+  }
   if (s.carries) lines.push(`  carries    ${['snapshot', 'sources', 'proof'].map((member) => `${member === 'proof' ? 'proof record' : member} ${s.carries[member] ? 'yes' : 'no'}`).join(', ')}`);
   for (const d of r.diagnostics) {
     lines.push(`  ${d.severity === 'warning' ? 'warning' : 'error  '} ${d.file ? `${d.file}${d.line ? `:${d.line}${d.column ? `:${d.column}` : ''}` : ''}: ` : ''}${d.code}: ${d.message.replace(/\n/g, '\n    ')}`);

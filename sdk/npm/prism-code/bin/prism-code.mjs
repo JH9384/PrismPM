@@ -193,12 +193,14 @@ Usage:
                                                     All in this process; writes nothing. Exit 0 passed, 1 a theorem is not
                                                     proved or the template contract is broken, 2 the manifest or the model
                                                     does not check
-  prism-code eval [<request>...] [--project <dir>] [--vectors] [--json]
+  prism-code eval [<request>...] [--project <dir>] [--vectors] [--as-vector] [--json]
                                                     what the model on disk answers each request, before anything is
                                                     built: LexLean as WebAssembly reads the model and its own program
                                                     runs each request on a fresh instance. --vectors also runs every
                                                     acceptance vector the model states and says which it no longer
-                                                    answers as stated. Proves nothing, writes nothing. Exit 0 every
+                                                    answers as stated. --as-vector prints each answer as the acceptance
+                                                    vector to paste into the model once you agree with it.
+                                                    Proves nothing, writes nothing. Exit 0 every
                                                     answer came, 1 a request faulted or a vector differs, 2 the model
                                                     does not check
   prism-code build [<dir>] [--project <dir>] [--out <dir>] [--no-sources] [--json]
@@ -1019,13 +1021,14 @@ async function commandModel(verb, positional, options) {
 
 /** `eval`: what the model on disk answers, before anything is built (src/model-cli.mjs, modelEval). */
 async function commandEval(positional, options) {
-  const unknown = Object.keys(options).find((name) => !['project', 'vectors', 'json'].includes(name));
+  const unknown = Object.keys(options).find((name) => !['project', 'vectors', 'as-vector', 'json'].includes(name));
   if (unknown) return usage(`eval has no option --${unknown}`);
   const bad = missingValue(options);
   if (bad) return usage(`--${bad} takes a value`);
   if (positional.length === 0 && options.vectors !== true) return usage('eval takes one or more requests, or --vectors');
+  if (options['as-vector'] === true && positional.length === 0) return usage('--as-vector writes the vector of each request given; name the requests');
   const model = await import('../src/model-cli.mjs');
-  const result = await model.modelEval(null, { project: options.project ?? null, requests: positional, vectors: options.vectors === true });
+  const result = await model.modelEval(null, { project: options.project ?? null, requests: positional, vectors: options.vectors === true, asVector: options['as-vector'] === true });
   process.stdout.write(options.json ? `${JSON.stringify(result.report, null, 2)}\n` : model.formatReport(result.report));
   return result.code;
 }

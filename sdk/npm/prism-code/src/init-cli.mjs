@@ -9,8 +9,9 @@
  * writes the canonical template, UOR-Foundation/template, which this package
  * carries and admits by BLAKE3 label (journey/template.mjs): the app's LexLean
  * model in `app/`, its registers in `model/`, its scenarios in
- * `features/suites/`, and the universal policy `check` holds it to. There is no
- * choice of template: every app, simple or complex, starts from the same one.
+ * `features/suites/`, and the universal policy `check` holds it to, with its app
+ * named for the new app. There is no choice of template: every app, simple or
+ * complex, starts from the same one.
  * It also writes `prism.toml` naming the app, and the Prism skill, so an agent
  * in that folder knows the one path: check, build, verify. Run again in a folder
  * that holds a model, it leaves the model as it is and writes only the skill.
@@ -30,7 +31,7 @@ import { PrismCodeError } from './errors.mjs';
 import { parseManifest } from './manifest.mjs';
 import { sourceFiles } from './journey/project.mjs';
 import { PAGE_FOLDER } from './journey/app-view.mjs';
-import { APP_FOLDER, canonicalTemplate, writeTemplate } from './journey/template.mjs';
+import { APP_FOLDER, appNames, canonicalTemplate, writeTemplate } from './journey/template.mjs';
 
 /** Where the skill goes in a project: the folders agents read project skills from. */
 export const SKILL_FOLDERS = Object.freeze(['.claude/skills/prism', '.agents/skills/prism']);
@@ -38,7 +39,7 @@ export const SKILL_FOLDERS = Object.freeze(['.claude/skills/prism', '.agents/ski
 export const INIT_USAGE = `Usage: init [<dir>] [--name <name>] [--no-skill] [--force]
 
   <dir>               the project directory, created when absent; default the current directory
-  --name <name>       the application name in prism.toml; default the directory's name
+  --name <name>       the app's name, in prism.toml and its model; default the directory's name
   --no-skill          do not write the Prism skill into ${SKILL_FOLDERS.join(' and ')}
   --force             overwrite files that already exist
 
@@ -171,7 +172,7 @@ export async function runInit(argv, { out = process.stdout, err = process.stderr
   try {
     manifest = templateManifest(name);
     if (existsSync(join(directory, 'prism.toml')) && !options.force) throw new PrismCodeError('init.exists', `prism.toml already exists in ${directory}; pass --force to overwrite`);
-    made = writeTemplate(directory, { force: options.force === true });
+    made = writeTemplate(directory, { force: options.force === true, name });
   } catch (error) {
     if (!(error instanceof PrismCodeError)) throw error;
     err.write(`${error.code}: ${error.message}\n`);
@@ -183,8 +184,8 @@ export async function runInit(argv, { out = process.stdout, err = process.stderr
   out.write(`Creating ${name} in ${directory}\n`);
   out.write(`  prism.toml             application ${name} 0.1.0, no capabilities granted\n`);
   out.write(`  the canonical template ${made.written.length + made.kept.length} files of ${template.repository}, ${made.label}\n`);
-  out.write(`  ${`${APP_FOLDER}/src/`.padEnd(22)} the model to edit: replace the template's contract checker with your app\n`);
-  out.write(`  ${''.padEnd(22)} until then, build names the holo for the template's app: template-contract.holo\n`);
+  out.write(`  ${`${APP_FOLDER}/src/`.padEnd(22)} the model to edit, module ${appNames(name).module}: grow its one claim into your app\n`);
+  out.write(`  ${''.padEnd(22)} build names the holo for the app: ${name}.holo\n`);
   if (page.length > 0) out.write(`  ${`${APP_FOLDER}/view/`.padEnd(22)} the app's own page: replace it with the app's interface; it asks the model through prism.js\n`);
   identity();
   await skill();

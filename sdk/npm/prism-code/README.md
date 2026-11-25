@@ -49,7 +49,7 @@ choose. It writes:
 
 | Path | What it is |
 | --- | --- |
-| `app/` | the app's one source of truth, its LexLean model in `app/src/`: the template's contract checker, to replace with your app |
+| `app/` | the app's one source of truth, its LexLean model in `app/src/`: the template's starter app, one claim proved and replayed, named for your app |
 | `model/ids.toml` | every capability by ID, with its level and the theorems of the model that prove it; a refusal with the exact response it answers |
 | `features/suites/` | one scenario for each ID |
 | `AGENTS.md`, `VERIFICATION.md`, `template-contract.json`, `template.lock` | the universal policy, bound by BLAKE3 label |

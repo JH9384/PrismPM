@@ -1,5 +1,5 @@
 // The chess page. It holds no rule: it keeps the position the model last answered, sends it back with a square or a
-// move, and draws the answer. The model (app/src/Contract.lex.tex) decides every legal move, check, mate, castling,
+// move, and draws the answer. The model (app/src/App.lex.tex) decides every legal move, check, mate, castling,
 // en passant and promotion. prism.js gives globalThis.prism and prism-ui.js gives globalThis.ui; no file imports another.
 //
 // The protocol, all plain text:

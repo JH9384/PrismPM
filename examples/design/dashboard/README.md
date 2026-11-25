@@ -6,7 +6,7 @@ Aster, a sales pipeline dashboard. It is the design system's reference for a das
 node examples/design/build.mjs dashboard <out-dir>   # init, lay these files over it, lock, check, build, verify
 ```
 
-This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/Contract.lex.tex`), the page (`app/view/`), the look (`app/design/theme.json`, `app/DESIGN.md`), the ledgers (`model/ids.toml`, `features/suites/contract.feature`), the `CONFORMANCE.md` the build generates from them, and `prism.toml`.
+This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/App.lex.tex`), the page (`app/view/`), the look (`app/design/theme.json`, `app/DESIGN.md`), the ledgers (`model/ids.toml`, `features/suites/app.feature`), the `CONFORMANCE.md` the build generates from them, and `prism.toml`.
 
 ## The protocol
 
@@ -123,7 +123,7 @@ A Playwright click-through against `prism-code run` passes all 64 of its checks.
 
 | | |
 | --- | --- |
-| Model | `Contract.lex.tex`, 145,776 bytes; 48 theorems; 92 vectors |
+| Model | `App.lex.tex`, 145,776 bytes; 48 theorems; 92 vectors |
 | `dashboard.holo` | 1,534,880 bytes |
 | Page as built | 132,078 bytes in 5 files (26,738 gzipped): `prism.css` 79,315, `index.html` 19,145, `app.js` 18,682, `prism-ui.js` 13,539, `prism.js` 1,397 |
 | `check` | 12 to 17 s |

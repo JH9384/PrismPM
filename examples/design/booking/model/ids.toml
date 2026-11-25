@@ -35,158 +35,158 @@ spec = "template/2"
 [[id]]
 id = "BK-01"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "No two bookings of one stylist share a half-hour: bookings kept in order share none, the order carries along the whole book, and an accepted booking is in order with every line it was checked against"
-theorems = ["Contract.ordered_bookings_share_no_slot", "Contract.order_is_transitive", "Contract.accepted_booking_is_ordered", "Contract.clash_count_never_forgets"]
+theorems = ["App.ordered_bookings_share_no_slot", "App.order_is_transitive", "App.accepted_booking_is_ordered", "App.clash_count_never_forgets"]
 
 [[id]]
 id = "BK-02"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A state is accepted only when every line is a booking the model would accept and follows the line before it"
-theorems = ["Contract.checked_line_follows_the_last", "Contract.checked_line_becomes_the_last", "Contract.state_line_is_a_valid_booking"]
+theorems = ["App.checked_line_follows_the_last", "App.checked_line_becomes_the_last", "App.state_line_is_a_valid_booking"]
 
 [[id]]
 id = "BK-03"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "An accepted booking is for a known service and stylist, on an open day, inside opening hours, ending by closing, clashing with nothing, in a book with room, under a name of 1 to 24 bytes"
-theorems = ["Contract.accepted_booking_is_well_formed", "Contract.every_service_takes_time", "Contract.hours_are_within_the_day", "Contract.clock_time_is_a_half_hour"]
+theorems = ["App.accepted_booking_is_well_formed", "App.every_service_takes_time", "App.hours_are_within_the_day", "App.clock_time_is_a_half_hour"]
 
 [[id]]
 id = "BK-04"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A free time listed is one that books, and a time that books is listed"
-theorems = ["Contract.listed_time_books"]
+theorems = ["App.listed_time_books"]
 
 [[id]]
 id = "BK-05"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A refused request leaves the bookings unchanged"
-theorems = ["Contract.refused_book_leaves_bookings", "Contract.refused_cancel_leaves_bookings"]
+theorems = ["App.refused_book_leaves_bookings", "App.refused_cancel_leaves_bookings"]
 
 [[id]]
 id = "BK-06"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A booking adds exactly its half-hours, and a cancel frees exactly its half-hours: every time inside it is in order with its neighbours again"
-theorems = ["Contract.book_adds_exactly_its_slots", "Contract.cancel_frees_exactly_its_slots", "Contract.cancelled_slots_are_free_again"]
+theorems = ["App.book_adds_exactly_its_slots", "App.cancel_frees_exactly_its_slots", "App.cancelled_slots_are_free_again"]
 
 [[id]]
 id = "BK-10"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A service the salon does not offer is refused"
-theorems = ["Contract.unknown_service_refused"]
+theorems = ["App.unknown_service_refused"]
 failure = "Unknown service."
 negative = "BK-10"
 
 [[id]]
 id = "BK-11"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A stylist the salon does not have is refused"
-theorems = ["Contract.unknown_stylist_refused"]
+theorems = ["App.unknown_stylist_refused"]
 failure = "Unknown stylist."
 negative = "BK-11"
 
 [[id]]
 id = "BK-12"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A booking on the day the salon is closed is refused"
-theorems = ["Contract.closed_day_refused"]
+theorems = ["App.closed_day_refused"]
 failure = "The salon is closed that day."
 negative = "BK-12"
 
 [[id]]
 id = "BK-13"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A time before opening or at or after closing is refused"
-theorems = ["Contract.outside_hours_refused"]
+theorems = ["App.outside_hours_refused"]
 failure = "That time is outside opening hours."
 negative = "BK-13"
 
 [[id]]
 id = "BK-14"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A service that would run past closing is refused"
-theorems = ["Contract.past_closing_refused"]
+theorems = ["App.past_closing_refused"]
 failure = "That service would run past closing."
 negative = "BK-14"
 
 [[id]]
 id = "BK-15"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A time the stylist is already booked for, in any of its half-hours, is refused, and only then"
-theorems = ["Contract.taken_time_refused", "Contract.taken_only_when_a_slot_is_shared"]
+theorems = ["App.taken_time_refused", "App.taken_only_when_a_slot_is_shared"]
 failure = "That stylist is already booked then."
 negative = "BK-15"
 
 [[id]]
 id = "BK-16"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A booking with no name is refused"
-theorems = ["Contract.missing_name_refused"]
+theorems = ["App.missing_name_refused"]
 failure = "A booking needs a name."
 negative = "BK-16"
 
 [[id]]
 id = "BK-17"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A name of more than 24 bytes is refused"
-theorems = ["Contract.long_name_refused"]
+theorems = ["App.long_name_refused"]
 failure = "The name is too long."
 negative = "BK-17"
 
 [[id]]
 id = "BK-18"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A booking into a book that holds 48 is refused"
-theorems = ["Contract.full_book_refused"]
+theorems = ["App.full_book_refused"]
 failure = "The book is full: cancel a booking first."
 negative = "BK-18"
 
 [[id]]
 id = "BK-19"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "Cancelling a booking the book does not hold is refused"
-theorems = ["Contract.cancel_only_existing"]
+theorems = ["App.cancel_only_existing"]
 failure = "No such booking."
 negative = "BK-19"
 
 [[id]]
 id = "BK-20"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A day that is not one of the week is refused"
-theorems = ["Contract.unknown_day_refused"]
+theorems = ["App.unknown_day_refused"]
 failure = "Unknown day."
 negative = "BK-20"
 
 [[id]]
 id = "BK-21"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A time that is not a half-hour of the day, written HH:MM, is refused"
-theorems = ["Contract.malformed_time_refused"]
+theorems = ["App.malformed_time_refused"]
 failure = "Choose a time on the half-hour, like 10:30."
 negative = "BK-21"
 
 [[id]]
 id = "BK-22"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A request that is too long, or is not a command and bookings the model wrote, is refused"
-theorems = ["Contract.oversized_request_refused"]
+theorems = ["App.oversized_request_refused"]
 failure = "invalid request"
 negative = "BK-22"

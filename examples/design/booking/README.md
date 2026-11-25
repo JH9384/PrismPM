@@ -6,7 +6,7 @@ Verbena, a salon's bookings for one week. It is the design system's reference fo
 node examples/design/build.mjs booking <out-dir>   # init, lay these files over it, lock, check, build, verify
 ```
 
-This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/Contract.lex.tex`), the page (`app/view/`), the look (`app/design/theme.json`, `app/DESIGN.md`), the ledgers (`model/ids.toml`, `features/suites/contract.feature`), the `CONFORMANCE.md` the build generates from them, and `prism.toml`.
+This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/App.lex.tex`), the page (`app/view/`), the look (`app/design/theme.json`, `app/DESIGN.md`), the ledgers (`model/ids.toml`, `features/suites/app.feature`), the `CONFORMANCE.md` the build generates from them, and `prism.toml`.
 
 ## The protocol
 
@@ -131,7 +131,7 @@ A Playwright click-through against `prism-code run` passes all 60 of its checks.
 
 | | |
 | --- | --- |
-| Model | `Contract.lex.tex`, 128,340 bytes; 31 theorems; 127 vectors |
+| Model | `App.lex.tex`, 128,340 bytes; 31 theorems; 127 vectors |
 | `booking.holo` | 1,488,626 bytes |
 | Page as built | 97,249 bytes in 5 files (20,459 gzipped): `prism.css` 65,201, `app.js` 12,503, `index.html` 11,577, `prism-ui.js` 6,571, `prism.js` 1,397 |
 | `check` | 38 s |

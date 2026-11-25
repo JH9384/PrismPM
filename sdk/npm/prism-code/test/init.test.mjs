@@ -97,7 +97,8 @@ test('prism-code init scaffolds a project that prism-code manifest reads', async
   assert.match(r.out, /the canonical template/);
   assert.doesNotMatch(r.out, /SDK|setup/);
   const { files } = canonicalTemplate();
-  assert.equal(kappa(new Uint8Array(readFileSync(join(dir, 'app', 'lexlean.lock')))), files['app/lexlean.lock'], 'the lock is the template\'s, byte for byte');
+  assert.notEqual(kappa(new Uint8Array(readFileSync(join(dir, 'app', 'lexlean.lock')))), files['app/lexlean.lock'], 'the lock records the app\'s renamed files');
+  assert.equal(kappa(new Uint8Array(readFileSync(join(dir, 'AGENTS.md')))), files['AGENTS.md'], 'the universal policy is the template\'s, byte for byte');
   assert.ok(!existsSync(join(dir, 'prismpm.lock')), 'init binds no SDK image');
   const { manifest, grant } = await readManifest(dir);
   assert.equal(manifest.application.name, 'my-calc');
@@ -171,7 +172,8 @@ test('init is the one command an app starts with: the canonical template, named 
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /the canonical template \d+ files of UOR-Foundation\/template, blake3:[0-9a-f]{64}/);
   assert.match(readFileSync(join(dir, 'prism.toml'), 'utf8'), /^name = "fee-tier"$/m);
-  assert.ok(existsSync(join(dir, 'app', 'src', 'Contract.lex.tex')));
+  assert.ok(existsSync(join(dir, 'app', 'src', 'App.lex.tex')));
+  assert.match(readFileSync(join(dir, 'app', 'lexlean.toml'), 'utf8'), /^module_prefix = "PrismFeeTier"$/m, 'the template\'s app is named for the folder');
   for (const folder of ['.claude/skills/prism', '.agents/skills/prism']) {
     for (const f of ['SKILL.md', 'references/design.md', 'references/lexlean-1.2.md', 'references/template-contract.md']) {
       assert.ok(readFileSync(join(dir, folder, f)).equals(readFileSync(new URL(`../skill/${f}`, import.meta.url))), `${folder}/${f}`);
@@ -181,7 +183,7 @@ test('init is the one command an app starts with: the canonical template, named 
   assert.doesNotMatch(r.out + r.err, /setup|server|registered/i);
 
   // Run again, the model is the author's: it is left as it is, and only the skill is written.
-  const model = join(dir, 'app', 'src', 'Contract.lex.tex');
+  const model = join(dir, 'app', 'src', 'App.lex.tex');
   writeFileSync(model, `${readFileSync(model, 'utf8')}\n`);
   const edited = readFileSync(model);
   const again = run(bin, ['init', dir]);

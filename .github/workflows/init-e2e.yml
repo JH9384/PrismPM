@@ -70,7 +70,9 @@ jobs:
           npx --no-install create-prism-code app
           scaffolded=$(date +%s)
           cd app
-          test -f app/src/Contract.lex.tex
+          test -f app/src/App.lex.tex
+          # The template's app is named for the new one: module PrismApp, and its holo app.holo.
+          grep -qx 'module_prefix = "PrismApp"' app/lexlean.toml
           test -f model/ids.toml
           test -f template.lock
           test -f .claude/skills/prism/SKILL.md
@@ -87,6 +89,7 @@ jobs:
             for (const r of [check, build, verify]) if (!r.ok) { console.error(JSON.stringify(r, null, 2)); process.exit(1); }
             if (!(check.summary.theoremsDeclared > 0 && check.summary.theoremsVerified === check.summary.theoremsDeclared)) process.exit(1);
             if (!(check.summary.spec === "template/2" && check.summary.contractViolations === 0)) process.exit(1);
+            if (!/(^|\/)app\.holo$/.test(build.summary.artifact)) { console.error(build.summary.artifact); process.exit(1); }
             if (!(verify.summary.vectorsTotal > 0 && verify.summary.vectorsPassed === verify.summary.vectorsTotal && verify.summary.identitiesVerified)) process.exit(1);
           '
           # The home holds what a proof remembers and nothing that was fetched.

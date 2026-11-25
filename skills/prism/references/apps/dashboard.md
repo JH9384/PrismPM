@@ -8,7 +8,7 @@ Aster, a sales pipeline dashboard. It is the design system's reference for a das
 node examples/design/build.mjs dashboard <out-dir>   # init, lay these files over it, lock, check, build, verify
 ```
 
-This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/Contract.lex.tex`), the page (`app/view/`), the look (`app/design/theme.json`, `app/DESIGN.md`), the ledgers (`model/ids.toml`, `features/suites/contract.feature`), the `CONFORMANCE.md` the build generates from them, and `prism.toml`.
+This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/App.lex.tex`), the page (`app/view/`), the look (`app/design/theme.json`, `app/DESIGN.md`), the ledgers (`model/ids.toml`, `features/suites/app.feature`), the `CONFORMANCE.md` the build generates from them, and `prism.toml`.
 
 ## app/DESIGN.md
 
@@ -460,7 +460,7 @@ $('month').textContent = new Intl.DateTimeFormat('en-US', { month: 'long', year:
   <!--
     Aster, the sales dashboard reference app, built from the Prism design system with the noir preset (app/DESIGN.md).
     The layout follows shadcn/ui's dashboard block: a sidebar menu, section cards, a chart card with a toggle group, and
-    a table in a container. The model (app/src/Contract.lex.tex) decides every figure, every move and every refusal;
+    a table in a container. The model (app/src/App.lex.tex) decides every figure, every move and every refusal;
     this page sends a command with the state the model last answered, and shows the answer.
   -->
   <link rel="icon" href="data:,">

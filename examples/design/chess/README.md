@@ -1,6 +1,6 @@
 # Starboard: the reference board game of the design system
 
-Starboard is chess by the full rules, in the Deep Space theme. The model in `app/src/Contract.lex.tex` decides every rule: legal moves, check, checkmate, stalemate, castling, en passant and promotion. Lean's kernel proves its 26 theorems, and the build replays its 40 acceptance vectors. The page in `app/view/` is built only from the catalogue. It holds the position the model last answered, sends it back with a square or a move, and draws the answer. The page is authored, not proved.
+Starboard is chess by the full rules, in the Deep Space theme. The model in `app/src/App.lex.tex` decides every rule: legal moves, check, checkmate, stalemate, castling, en passant and promotion. Lean's kernel proves its 26 theorems, and the build replays its 40 acceptance vectors. The page in `app/view/` is built only from the catalogue. It holds the position the model last answered, sends it back with a square or a move, and draws the answer. The page is authored, not proved.
 
 This folder holds only what differs from `prism-code init`. To rebuild it from nothing:
 
@@ -36,7 +36,7 @@ The page keeps every earlier position for undo. Because the position travels wit
 
 ## What is proved and what is tested
 
-| ID | Claim | Theorems (`Contract.`) |
+| ID | Claim | Theorems (`App.`) |
 | --- | --- | --- |
 | CH-01 | A move is played only when it is on the board, changes square, moves the mover's own piece, does not capture an own piece and fits the piece's rule; otherwise the answer is `illegal move` | `legal_applies_every_rule`, `stays_on_board`, `never_stands_still`, `moves_only_own_piece`, `never_captures_own_piece`, `obeys_piece_rule` |
 | CH-02 | The king's step never reaches more than one square | `king_moves_one_square` |
@@ -110,11 +110,11 @@ Utilities lay everything out. The page has no CSS of its own.
 - **The board's own coordinate labels fail contrast here, so the coordinates sit outside it.** The catalogue's coordinate label (a `small` in the cell, foreground at 70%) reaches only 3.2:1 on this theme's dark squares. Darkening `muted-foreground` far enough to fix it would break other pairs, so the ranks and files sit beside the board instead. The theme gate does not check this pair, and the measure harness cannot see it, because without a model it draws no squares.
 - **The last move is tinted heavily on dark squares.** The catalogue mixes 32% of `--brand` into a dark square, which in this theme gives a pale cyan block on a dark square.
 - **The "Moves" count is of plies.** It counts each side's turn, not full moves.
-- **The scenarios are in `features/suites/contract.feature` with `suite = "contract"`.** `build.mjs` can lay files over a fresh init but cannot remove the template's `contract.feature`, whose TC-01 and TC-02 tags would otherwise fail `check`. The model module is still named `Contract`, as the template names it.
+- **The scenarios are in `features/suites/app.feature` with `suite = "app"`.** `build.mjs` can lay files over a fresh init but cannot remove the template's `app.feature`, whose APP-01 tag would otherwise fail `check`. The model module is named `App`, as the template names it.
 - **`CONFORMANCE.md` is shipped.** It is a copy of what `build` generated, not hand-edited. `build.mjs` runs `check` before `build`, and `check` refuses the template's own copy.
 - **The head holds `<link rel="icon" href="data:,">`.** Without it, `prism-code run` answers the browser's `/favicon.ico` with 404.
 - **The measure harness still logs a 404.** It is the page's request to `/_hologram/intent` on a static server that has no model. While waiting, the page shows its loading state.
 - **Orbitron is named first but cannot be shipped.** A View loads no fonts, so the display face is whichever of Orbitron, Bahnschrift, Eurostile, DIN Alternate or Segoe UI the machine has.
 - **The board stays opaque in immersive mode,** as the catalogue draws it.
 - **Some features are missing:** no board flip, no drag and drop, and no stepping back through earlier positions other than undo.
-- **`app/src/Contract.lex.tex` was written by a generator script kept outside this folder.** The `.lex.tex` file is the source of truth; edit it directly.
+- **`app/src/App.lex.tex` was written by a generator script kept outside this folder.** The `.lex.tex` file is the source of truth; edit it directly.

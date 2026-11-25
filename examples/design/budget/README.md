@@ -8,10 +8,10 @@ node examples/design/build.mjs budget <out-dir>   # init, lay these files over i
 
 This folder holds only the files that differ from a fresh `prism-code init`:
 
-- the model, `app/src/Contract.lex.tex`;
+- the model, `app/src/App.lex.tex`;
 - the page, `app/view/`;
 - its look: `app/design/theme.json`, the `evergreen` preset, explained in `app/DESIGN.md`;
-- the ledgers, `model/ids.toml` and `features/suites/contract.feature`;
+- the ledgers, `model/ids.toml` and `features/suites/app.feature`;
 - the `CONFORMANCE.md` the build generates from them;
 - `prism.toml`.
 

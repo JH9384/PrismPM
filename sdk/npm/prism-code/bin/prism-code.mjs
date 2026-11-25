@@ -904,9 +904,10 @@ async function watchProject(watched, options, swap) {
       } else {
         const path = resolve(built.report.summary.artifact);
         const next = await open(path, { ...options, policy: await pinnedPolicy(path, 'built-here') });
-        const { label, changed } = swap(next, new Uint8Array(await readFile(path)));
+        const { label, changed, page } = swap(next, new Uint8Array(await readFile(path)));
         const reused = built.report.summary.reused;
-        process.stdout.write(`watch: ${label} served in ${Date.now() - started} ms${reused?.build ? ', every input as before' : reused?.model ? ', the model as before: only the page was built again' : ', proved again'}; ${changed ? 'open pages reload' : 'the holo is unchanged: no page reloads'}\n`);
+        const pages = !changed ? 'the holo is unchanged: no page reloads' : page ? 'the page changed: open pages reload' : 'only the model changed: open pages keep their state and take it';
+        process.stdout.write(`watch: ${label} served in ${Date.now() - started} ms${reused?.build ? ', every input as before' : reused?.model ? ', the model as before: only the page was built again' : ', proved again'}; ${pages}\n`);
       }
     } catch (error) {
       process.stderr.write(`watch: ${error?.message ?? error}\n`);

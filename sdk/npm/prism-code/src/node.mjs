@@ -61,23 +61,45 @@ export const VIEW_CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'sel
 /** `run --watch`: the events that say a new holo is served, and the script that listens to them. */
 export const LIVE_EVENTS_PATH = '/_hologram/live';
 export const LIVE_SCRIPT_PATH = '/_hologram/live.js';
-// The app's own page reloads; the holospace page opens the new holo by its label, which it admits only if the bytes
-// served at /_hologram/app.holo are that label. The first event names the holo already open and changes nothing.
+
+/** One label for a page's files, path by path, so a swap can tell a changed page from a changed model. */
+function viewDigest(files) {
+  const entries = files instanceof Map ? [...files.entries()] : Object.entries(files ?? {});
+  const parts = entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([path, bytes]) => `${path}\0${kappa(new Uint8Array(bytes))}`);
+  return kappa(new TextEncoder().encode(parts.join('\n')));
+}
+
+// Each event is { label, page }: the holo now served, and whether its page changed. A change to the model alone keeps
+// every open page as it is, so a game in progress keeps its state: the app's own page already asks this server, which
+// answers from the new holo; the holospace hands the new holo to its own replace(), which proves it again here and
+// carries the running session over. A changed page reloads, as it must. The first event names the holo already open.
 const LIVE_SCRIPT = `(() => {
   let open = null;
+  const space = location.pathname.endsWith('/space.html');
+  const named = (label) => {
+    const asked = new URLSearchParams(location.hash.slice(1));
+    asked.set('app', label);
+    asked.set('holo', '/_hologram/blake3/' + label.slice(7));
+    history.replaceState(null, '', '#' + asked.toString());
+  };
+  const reopen = (label) => { if (space) named(label); location.reload(); };
   const events = new EventSource('/_hologram/live');
-  events.addEventListener('holo', (event) => {
-    const label = event.data;
+  events.addEventListener('holo', async (event) => {
+    let said;
+    try { said = JSON.parse(event.data); } catch { said = { label: event.data, page: true }; }
+    const label = said.label;
     if (open === null) { open = label; return; }
-    if (label === open) return;
+    if (!label || label === open) return;
     open = label;
-    if (location.pathname.endsWith('/space.html')) {
-      const asked = new URLSearchParams(location.hash.slice(1));
-      asked.set('app', label);
-      asked.set('holo', '/_hologram/blake3/' + label.slice(7));
-      location.hash = asked.toString();
-      location.reload();
-    } else location.reload();
+    if (said.page) { reopen(label); return; }
+    if (!space) return;
+    const replace = window.holospace && window.holospace.replace;
+    if (typeof replace !== 'function') { reopen(label); return; }
+    try {
+      const bytes = new Uint8Array(await (await fetch('/_hologram/blake3/' + label.slice(7), { cache: 'no-store' })).arrayBuffer());
+      const result = await replace(bytes);
+      if (result && result.replaced) named(label); else reopen(label);
+    } catch { reopen(label); }
   });
 })();
 `;
@@ -391,7 +413,7 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
     }
     if (live && url.pathname === LIVE_EVENTS_PATH) {
       response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-      response.write(`event: holo\ndata: ${label ?? ''}\n\n`);
+      response.write(`event: holo\ndata: ${JSON.stringify({ label, page: false })}\n\n`);
       listeners.add(response);
       request.on('close', () => listeners.delete(response));
       return;
@@ -486,6 +508,7 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
     swap: (next, nextHolo) => {
       if (!live) throw new TypeError('swap needs a server started with live');
       const before = label;
+      const pageBefore = viewDigest(files);
       current = next;
       files = next.view.files;
       entry = next.view.entry ?? 'index.html';
@@ -493,8 +516,10 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
       label = holoBytes ? kappa(new Uint8Array(holoBytes)) : null;
       if (label) served.set(label, holoBytes);
       const changed = label === null || label !== before;
-      if (changed) for (const listener of listeners) listener.write(`event: holo\ndata: ${label ?? ''}\n\n`);
-      return { label, changed };
+      // Whether the page itself changed decides if open pages reload, or keep their state and take the new model.
+      const page = viewDigest(files) !== pageBefore;
+      if (changed) for (const listener of listeners) listener.write(`event: holo\ndata: ${JSON.stringify({ label, page })}\n\n`);
+      return { label, changed, page };
     },
     close: () => new Promise((resolveClose) => {
       for (const listener of listeners) listener.end();

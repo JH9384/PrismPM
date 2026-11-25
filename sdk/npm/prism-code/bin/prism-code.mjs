@@ -1189,7 +1189,12 @@ ${error.remediation}
 }
 
 const argv = process.argv.slice(2);
-main(argv).then(
+// Inside a project made by a newer prism-code, an older one (a stale install answering a bare `npx prism-code`) hands
+// the command to the version the project names (version-pin.mjs). A newer one runs as itself.
+const pinned = (await import('../src/version-pin.mjs'));
+const pin = pinned.handOffTarget(version, { argv });
+const start = pin ? Promise.resolve(pinned.handOff(version, pin, argv)) : main(argv);
+start.then(
   (code) => {
     process.exitCode = code;
   },

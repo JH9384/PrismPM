@@ -28,6 +28,8 @@ import { PROJECT_FILE, projectFileText, projectIdOf } from './journey/project-id
 import { nameFromDirectory, nextSteps, shadowingInstall } from './init.mjs';
 import { PrismCodeError } from './errors.mjs';
 import { parseManifest } from './manifest.mjs';
+import { pinLine } from './version-pin.mjs';
+import { VERSION } from './version.mjs';
 import { sourceFiles } from './journey/project.mjs';
 import { PAGE_FOLDER } from './journey/app-view.mjs';
 import { APP_FOLDER, canonicalTemplate, writeTemplate } from './journey/template.mjs';
@@ -86,7 +88,8 @@ export function ensureProjectId(directory) {
   const file = join(directory, PROJECT_FILE);
   if (existsSync(file)) return { id: projectIdOf(readFileSync(file, 'utf8')), made: false };
   const id = randomBytes(32).toString('hex');
-  writeFileSync(file, projectFileText(id));
+  // The prism-code that made the project (version-pin.mjs): an older one started here hands off to it.
+  writeFileSync(file, `${projectFileText(id)}# The prism-code that made this project. An older prism-code started here runs this one instead.\n${pinLine(VERSION)}\n`);
   return { id, made: true };
 }
 

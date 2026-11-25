@@ -179,9 +179,18 @@ async function gate(project, session, { env, log, engine, write = false, reused 
     // R5 (template/2): every registered failure is the response of an acceptance vector the model states. build
     // replays every one of them, and refuses a build whose app answers one otherwise.
     // Only contract 2 registers failures; a template/1 workspace takes no second snapshot.
-    const refused = isContract2(root) ? checkRefusals(root, reused ? await vectorsOf(reused.snapshot) : await statedVectors(project.dir, env)) : { diagnostics: [] };
+    const stated = isContract2(root) || existsSync(join(root, 'model', 'brief.toml')) ? (reused ? await vectorsOf(reused.snapshot) : await statedVectors(project.dir, env)) : [];
+    const refused = isContract2(root) ? checkRefusals(root, stated) : { diagnostics: [] };
     for (const d of refused.diagnostics) diagnostics.push(contractDiagnostic(d));
     summary.contractViolations += refused.diagnostics.length;
+    // The brief (brief.mjs), when the workspace keeps one: every limit tested on both sides, no fact of the model held
+    // by the page, every defect plantable. Its refusals fail the gate as a contract violation does.
+    const { readBrief, checkBrief } = await import('./brief.mjs');
+    const read = readBrief(root);
+    const briefed = read.brief ? checkBrief(root, read.brief, { requests: stated.map((v) => new TextDecoder().decode(v.request)), viewDir: join(project.dir, 'view') }) : [];
+    for (const d of [...read.diagnostics, ...briefed]) diagnostics.push(contractDiagnostic({ ...d, file: d.file }));
+    summary.briefViolations = read.diagnostics.length + briefed.length;
+    summary.contractViolations += summary.briefViolations;
   }
   if (!proved.ok) return { code: EXIT.FAILED, summary, root, diagnostics: [...diagnostics, ...stepDiagnostics(proved, new PrismCodeError('proof.rejected', ''), project.dir)] };
   if (summary.contractViolations > 0 || summary.designViolations > 0) return { code: EXIT.FAILED, summary, root, diagnostics };

@@ -28,7 +28,8 @@ export const CACHE_FOLDER = join('.prism', 'cache');
 const WRITTEN = new Set(['.prism', '.lexlean', '.lake', 'node_modules', '.git', '.claude', '.agents', '.qortara']);
 // Written by a build: CONFORMANCE.md from the registers, which are inputs, and session.json, the journey's own record
 // of what it did (journey/project.mjs). Reading either back would key a build on its own output.
-const GENERATED = new Set(['CONFORMANCE.md', 'session.json']);
+// Files a build or prism-code writes from the others, which change no input: BRIEF.md is the registers as a page.
+const GENERATED = new Set(['CONFORMANCE.md', 'session.json', 'BRIEF.md']);
 
 /** Every input file under `root`, as forward-slash paths relative to it, in byte order. */
 export function inputFiles(root) {
@@ -71,7 +72,9 @@ export function buildKeys(root, dir, { salt = '' } = {}) {
   const model = relative(root, dir).split(sep).join('/');
   const under = (p) => (model === '' ? p : `${model}/${p}`);
   const page = (f) => f.startsWith(under('view/')) || f.startsWith(under('design/')) || f === under('DESIGN.md');
-  return { build: keyOf(root, files, salt), model: keyOf(root, files.filter((f) => !page(f)), salt) };
+  // The brief (model/brief.toml) is judged on every check, beside the kernel's verdicts, and changes none of them.
+  const brief = (f) => f === 'model/brief.toml';
+  return { build: keyOf(root, files, salt), model: keyOf(root, files.filter((f) => !page(f) && !brief(f)), salt) };
 }
 
 const hex = (label) => label.slice('blake3:'.length);

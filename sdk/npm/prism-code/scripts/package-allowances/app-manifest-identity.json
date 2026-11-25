@@ -1,0 +1,4 @@
+{
+  "kib": 3,
+  "reason": "ADR-019 step 1: src/archive.mjs derives an application's identity, the κ of its canonical AppManifest, from a v4, v5 or v6 holo (applicationIdentity and the AppManifest encoder), about 3.1 KiB."
+}

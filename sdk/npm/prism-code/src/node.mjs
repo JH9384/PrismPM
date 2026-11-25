@@ -221,15 +221,85 @@ export const SERVED_HOLO_PATH = '/_hologram/app.holo';
 export const SERVED_SHELL_PATH = '/holospace/';
 const SHELL_PATH = /^(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
 
+/** The holospace page's own file name for a path its release lists (`./` is the page a visitor navigates to). */
+const releasePath = (listed) => (listed === './' ? 'index.html' : String(listed).replace(/^\.\//, ''));
+
 /**
- * One file of the holospace page: asked of where it is published (`base`), and kept in `dir`; read from `dir` when that
- * does not answer, so a run with no network still opens. Null for a file that is not there. Nothing is trusted for
- * coming from here: the page holds the app, its kernels and its IDE to their labels before it runs them.
+ * The holospace page as this machine keeps it: one whole release, `{ version, dir, files }`, or null when none is kept.
+ * A release is the set the page's own service worker keeps (its precache.json: a version and every file), so the
+ * files served together are always from one release, as the page expects.
  */
-async function shellFile({ base, dir }, path) {
-  const kept = join(dir, ...path.split('/'));
+async function keptRelease(shell) {
   try {
-    const answer = await fetch(new URL(path, base), { signal: AbortSignal.timeout(20000) });
+    const kept = JSON.parse(await readFile(join(shell.dir, 'release.json'), 'utf8'));
+    if (typeof kept?.version !== 'string' || !Array.isArray(kept.files)) return null;
+    return { version: kept.version, dir: join(shell.dir, 'releases', kept.version), files: new Set(kept.files) };
+  } catch { return null; }
+}
+
+/**
+ * Keep the release the holospace page is published as, when it is not the one kept: every file it lists is fetched
+ * into a folder of its own, and only when all of them came is release.json moved to name it, so a release is taken
+ * whole or not at all. Earlier releases are removed. Resolves to the release kept, or null when there is none and the
+ * site does not answer. Nothing is trusted for coming from there: the page holds the app, its kernels and its IDE to
+ * their labels before it runs them.
+ */
+async function syncShell(shell) {
+  const kept = await keptRelease(shell);
+  let published;
+  try {
+    const answer = await fetch(new URL('precache.json', shell.base), { signal: AbortSignal.timeout(20000), cache: 'no-store' });
+    if (!answer.ok) return kept;
+    published = await answer.json();
+  } catch { return kept; }
+  if (typeof published?.version !== 'string' || !/^[A-Za-z0-9._-]+$/.test(published.version) || !Array.isArray(published.files)) return kept;
+  if (kept?.version === published.version) return kept;
+  const files = [...new Set(['precache.json', ...published.files.map(releasePath)])].filter((path) => SHELL_PATH.test(path) && !path.split('/').includes('..'));
+  const part = join(shell.dir, 'releases', `${published.version}.part`);
+  await rm(part, { recursive: true, force: true });
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < files.length) {
+      const path = files[next++];
+      try {
+        const answer = await fetch(new URL(path, shell.base), { signal: AbortSignal.timeout(120000) });
+        if (!answer.ok) { failed = true; return; }
+        const target = join(part, ...path.split('/'));
+        await mkdir(dirname(target), { recursive: true });
+        await writeFile(target, Buffer.from(await answer.arrayBuffer()));
+      } catch { failed = true; }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  if (failed) { await rm(part, { recursive: true, force: true }); return kept; }
+  const dir = join(shell.dir, 'releases', published.version);
+  await rm(dir, { recursive: true, force: true });
+  await rename(part, dir);
+  const record = join(shell.dir, 'release.json.part');
+  await writeFile(record, JSON.stringify({ version: published.version, files }));
+  await rename(record, join(shell.dir, 'release.json'));
+  // The release just kept and the one before it stay: a run that started on the one before goes on serving it whole.
+  // Older ones are removed.
+  for (const entry of await readdir(join(shell.dir, 'releases')).catch(() => [])) {
+    if (entry !== published.version && entry !== kept?.version) await rm(join(shell.dir, 'releases', entry), { recursive: true, force: true });
+  }
+  return { version: published.version, dir, files: new Set(files) };
+}
+
+/**
+ * One file of the holospace page. A file of the release kept is read from disk at once, so the page opens as fast as
+ * the disk answers and with no network. Any other (a file this release does not list, or every file before a release is
+ * kept) is asked of where the page is published, kept beside the releases, and read from there when the site does not
+ * answer. Null for a file that is not there.
+ */
+async function shellFile(shell, release, path) {
+  if (release?.files.has(path)) {
+    try { return { bytes: await readFile(join(release.dir, ...path.split('/'))), type: null }; } catch { /* gone from disk: asked again below */ }
+  }
+  const kept = join(shell.dir, 'loose', ...path.split('/'));
+  try {
+    const answer = await fetch(new URL(path, shell.base), { signal: AbortSignal.timeout(20000) });
     if (answer.ok) {
       const bytes = Buffer.from(await answer.arrayBuffer());
       await mkdir(dirname(kept), { recursive: true });
@@ -243,7 +313,7 @@ async function shellFile({ base, dir }, path) {
 
 /**
  * Serve `app.view` as static files and answer `POST /_hologram/intent` by
- * dispatching the payload. Resolves to `{ server, url, holospaceUrl, close }`.
+ * dispatching the payload. Resolves to `{ server, url, holospaceUrl, shellSynced, close }`; `shellSynced` resolves once the published release of the holospace page is kept (or could not be).
  *
  * With `holo` (the holo's bytes) and `shell` (`{ base, dir }`: where the holospace page is published, and the folder
  * its files are kept in), the server also serves the holo at `SERVED_HOLO_PATH` and the holospace page under
@@ -257,6 +327,11 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
   const bodyLimit = 65536 + (app.limits?.request ?? 65536);
   const holoBytes = holo instanceof Uint8Array ? Buffer.from(holo) : null;
   const hosted = holoBytes !== null && typeof shell?.base === 'string' && typeof shell?.dir === 'string';
+  // The release kept is served at once, for as long as this server runs, so a page never mixes two releases; the one
+  // published is kept in the background, whole, and served from the next run on. A first run, with none kept, takes
+  // it as soon as it is whole.
+  let release = hosted ? await keptRelease(shell) : null;
+  const shellSynced = hosted ? syncShell(shell).then((kept) => { release ??= kept; return kept; }, () => null) : Promise.resolve(null);
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     if (hosted && (url.pathname === SERVED_HOLO_PATH || url.pathname.startsWith(SERVED_SHELL_PATH))) {
@@ -270,7 +345,7 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
         return;
       }
       const path = decodeURIComponent(url.pathname.slice(SERVED_SHELL_PATH.length)) || 'index.html';
-      const found = SHELL_PATH.test(path) && !path.split('/').includes('..') ? await shellFile(shell, path) : null;
+      const found = SHELL_PATH.test(path) && !path.split('/').includes('..') ? await shellFile(shell, release, path) : null;
       if (!found) {
         response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found');
         return;
@@ -326,6 +401,7 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
     server,
     url: urlOf,
     holospaceUrl: hosted ? new URL(`${SERVED_SHELL_PATH}space.html`, urlOf).href : null,
+    shellSynced,
     close: () => new Promise((resolveClose) => server.close(() => resolveClose())),
   };
 }

@@ -192,6 +192,7 @@
   "src/verify-closure.mjs",
   "src/verify-namespace.mjs",
   "src/verify.mjs",
+  "src/version-pin.mjs",
   "src/version.mjs",
   "src/view.mjs",
   "src/volumes.mjs",

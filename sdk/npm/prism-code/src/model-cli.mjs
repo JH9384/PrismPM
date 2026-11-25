@@ -63,7 +63,7 @@ const modelTexts = (dir) => (dir ? sourceFiles(dir).map((file) => [file, readFil
 function stepDiagnostics(result, fallback, dir = null) {
   // A title is a phrase of a lexicon the module uses, never free text: say so, since the diagnostic names only the word.
   // A stale lock names a command prism-code does not ship; this one does the same, and LexLean checks what it writes.
-  const relock = (d) => (d.code === 'LLC0102' ? 'Run prism-code lock: it writes lexlean.lock again for the project as it is, and LexLean checks it. Never edit the lock by hand.' : null);
+  const relock = (d) => (d.code === 'LLC0102' ? 'Run prism-code lock, or prism-code build, which does it first: either writes lexlean.lock again for the project as it is, and keeps it only when LexLean accepts it. Never edit the lock by hand.' : null);
   const titled = (d) => (/^\\title\{/.test(d.line ?? '') ? 'A \\title is a phrase a lexicon of the module defines (language/*/entries), not free text. Keep the title the module had, or add the phrase as a lexicon entry.' : null);
   const own = (result.diagnostics ?? []).map((d) => diagnostic({ code: d.code, message: d.message, at: d.at, remediation: relock(d) ?? titled(d) ?? (d.notation ? `Write ${d.notation}.` : null) ?? (d.near ? `The problem is at ⟨here⟩ in \`${d.near}\`.` : null) ?? (d.didYouMean?.length ? `Write ${d.didYouMean.map((n) => `\`${n}\``).join(' or ')} instead.` : null) }));
   if (own.length > 0) {
@@ -210,10 +210,8 @@ export async function modelCheck(path, { project: explicit = null, env = process
   const kept = key ? cache.keptModel(project.dir, key) : null;
   if (kept) log(`The model is the one an earlier build judged (${key}): not checked or proved again.`);
   const gated = await gate(project, readSession(project.dir), { env, log, engine, reused: kept });
-  // check writes nothing, the lock included: it says that build writes a stale lock again.
-  const stale = !engine && (await lockIsStale(project.dir));
-  const diagnostics = stale ? [...gated.diagnostics, diagnostic({ ...coded(new PrismCodeError('lock.stale', 'lexlean.lock is not the lock of the project as it is: lexlean.toml, a workspace file or a lexicon changed since it was written.')), file: 'lexlean.lock', remediation: 'prism-code build writes it again first, and keeps it only when LexLean accepts it; check writes nothing.' })] : gated.diagnostics;
-  return answer('check', started, gated.code ?? EXIT.OK, kept ? { ...gated.summary, reused: { model: key } } : gated.summary, diagnostics);
+  // check writes nothing, the lock included: LexLean's LLC0102 for a stale lock names lock and build as the remedy.
+  return answer('check', started, gated.code ?? EXIT.OK, kept ? { ...gated.summary, reused: { model: key } } : gated.summary, gated.diagnostics);
 }
 
 /** Bytes as the text they are, or as hex when they are not UTF-8. */
@@ -225,13 +223,6 @@ const shownBytes = (bytes) => {
   }
 };
 
-/**
- * `eval`: what the model on disk answers, before anything is built. Each request runs on a fresh instance of the
- * model's own program (journey/model-eval.mjs, the meaning a built guest is held to), so an author can write an
- * acceptance vector from the answer the rules give, and read it, rather than work it out by hand. With `vectors`,
- * every example the model states is run too, and each says whether the model still answers it as stated: the list to
- * review after a rule changed. Proves nothing and writes nothing; `check` and `build` remain the gates.
- */
 /**
  * A string in the model's notation: printable ASCII as itself, `"` and `\` escaped, every other scalar as `\uXXXX`.
  * The notation's escape takes four hexadecimal digits and a surrogate is no scalar, so a character above U+FFFF has
@@ -260,6 +251,14 @@ export function vectorText(request, bytes) {
   return `(record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode ${asked} : Bytes), response := (prim utf8_encode ${answered} : Bytes)})`;
 }
 
+/**
+ * `eval`: what the model on disk answers, before anything is built. Each request runs on a fresh instance of the
+ * model's own program (journey/model-eval.mjs, the meaning a built guest is held to), so an author can write an
+ * acceptance vector from the answer the rules give, and read it, rather than work it out by hand. With `vectors`,
+ * every example the model states is run too, and each says whether the model still answers it as stated: the list to
+ * review after a rule changed. With `asVector`, each answer comes with the vector to paste. Proves nothing and writes
+ * nothing; `check` and `build` remain the gates.
+ */
 export async function modelEval(path, { project: explicit = null, requests = [], vectors = false, asVector = false, env = process.env } = {}) {
   const started = Date.now();
   const project = await openProject(path, explicit);

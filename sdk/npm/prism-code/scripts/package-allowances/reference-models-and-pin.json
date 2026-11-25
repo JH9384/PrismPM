@@ -1,0 +1,4 @@
+{
+  "kib": 510,
+  "reason": "the six reference apps' models in skill/references/apps (about 495 KiB), the version pin with its hand-off, eval --as-vector, the build's lock repair and run --watch keeping state (about 10 KiB)"
+}

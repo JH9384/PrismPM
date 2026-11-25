@@ -1310,6 +1310,21 @@ capability = "DK-48"
 statement = "This host has no WebGPU or no adapter, so the kernel did not run; the CPU result stands alone and is never reported as agreement."
 
 [[error]]
+code = "workspace.origin"
+capability = "DK-56"
+statement = "A save of the template workspace came from another origin than the run server that serves it, or named a host that is not that server on a loopback address, so nothing is written."
+
+[[error]]
+code = "workspace.policy"
+capability = "DK-56"
+statement = "A save of the template workspace named a universal policy file template.lock binds, or the lock itself, which stay byte for byte the template release's, so nothing is written."
+
+[[error]]
+code = "workspace.write"
+capability = "DK-56"
+statement = "A save of the template workspace named no text file the workspace carries: a path outside the project, with a . or .. segment, through a link, left out of the workspace, missing or not text, or a body that is not { path, text } as JSON, so nothing is written."
+
+[[error]]
 code = "world_mismatch"
 class = "WorldMismatchError"
 capability = "CT-12"

@@ -1351,6 +1351,12 @@ level = "build"
 statement = "A holo built in a project made from the canonical template has that project beside it, never in it: prism-code run serves the project's files at /_hologram/workspace.json and build publishes them as workspace.json beside app.holo, as prism/template-workspace/1, every path in byte order with the model's folder named (app). The project is found only where the holo is built, in its model folder at most three folders below the folder that holds model/ids.toml; build and tool output, the build's session record, the Prism skill init copies for an agent and the project's ID file are left out, a file that is not UTF-8 text is named and not carried, and a project past 4000 files or 16 MiB of text is neither served nor published. The IDE, opened in an app's holospace, shows that tree with the model in its own folder, as UOR-Foundation/template keeps it, and checks, builds and runs the model's folder alone, so the holo's sources and its address are what they were."
 
 [[id]]
+id = "DK-56"
+suite = "sdk"
+level = "build"
+statement = "An app's template project is edited in the IDE as it is on disk. prism-code run takes a save of a file of the workspace it serves at /_hologram/workspace.json, POST with { path, text } as JSON, only from its own origin named by a loopback host (workspace.origin), and writes only a UTF-8 text file the project already holds and the workspace carries, inside the project, reached through no link and written with / and no . or .. segment (workspace.write); a universal policy file template.lock binds, and the lock itself, are refused in any case of their names (workspace.policy) and stay byte for byte the template release's, and a refused save writes nothing. The IDE runs the template contract's rules, the ones prism-code check runs (contract-rules.mjs, R1 to R6 with policy drift), over the project as it stands in the tab, with the kernel's verdicts on the theorems the register names and the acceptance vectors the model states, so the same files give the same codes in the browser as on disk; each refusal is marked in its file under Problems and one line says the verdict and whether the edit was saved. A holo opened in its holospace with no project served beside it says plainly that only its model is shown."
+
+[[id]]
 id = "DK-57"
 suite = "sdk"
 level = "build"

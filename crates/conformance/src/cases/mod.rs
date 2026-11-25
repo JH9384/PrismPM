@@ -944,6 +944,16 @@ pub fn run_at(root: &Path, id: &str) {
             &[("sdk/npm/prism-code/test/template-workspace.test.mjs", 5)],
             "600000",
         ),
+        // A template project edited in the IDE: saved back through run, and held to the template contract in the browser.
+        "DK-56" => node_suite::verify_exact(
+            root,
+            id,
+            &[(
+                "sdk/npm/prism-code/test/template-workspace-write.test.mjs",
+                7,
+            )],
+            "600000",
+        ),
         // One link names a holo anywhere, resolved over the stores it names and those known, only by its label.
         "DK-57" => node_suite::verify_exact(
             root,

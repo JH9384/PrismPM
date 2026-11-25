@@ -201,8 +201,16 @@ export async function modelCheck(path, { project: explicit = null, env = process
   const started = Date.now();
   const project = await openProject(path, explicit);
   if (project.refused) return answer('check', started, EXIT.REFUSED, {}, project.diagnostics);
-  const gated = await gate(project, readSession(project.dir), { env, log, engine });
-  return answer('check', started, gated.code ?? EXIT.OK, gated.summary, gated.diagnostics);
+  // A model whose inputs a past build judged (build-cache.mjs) is not checked or proved again, as in build; the
+  // contract and the design gate still judge the files as they are now.
+  const cache = engine ? null : await import('./journey/build-cache.mjs');
+  // The model is judged the same whether its build carries sources or not: either build's record serves.
+  const keys = cache ? ['sources=true', 'sources=false'].map((salt) => cache.buildKeys(project.root, project.dir, { salt }).model) : [];
+  const key = keys.find((k) => cache.keptModel(project.dir, k)) ?? null;
+  const kept = key ? cache.keptModel(project.dir, key) : null;
+  if (kept) log(`The model is the one an earlier build judged (${key}): not checked or proved again.`);
+  const gated = await gate(project, readSession(project.dir), { env, log, engine, reused: kept });
+  return answer('check', started, gated.code ?? EXIT.OK, kept ? { ...gated.summary, reused: { model: key } } : gated.summary, gated.diagnostics);
 }
 
 /** Bytes as the text they are, or as hex when they are not UTF-8. */
@@ -507,7 +515,7 @@ export function formatReport(r) {
   const lines = [`${r.ok ? 'ok      ' : 'failed  '} ${r.command}, in ${r.durationMs} ms`];
   const s = r.summary;
   if (s.lockfile) lines.push(`  lock       ${s.lockfile}: ${s.written ? 'written again, and checked by LexLean' : s.current ? 'current, as LexLean checks it' : 'not current'}; ${s.packages} package${s.packages === 1 ? '' : 's'}`);
-  if (s.modulesChecked !== undefined) lines.push(`  model      ${s.modulesChecked} module${s.modulesChecked === 1 ? '' : 's'}; ${s.theoremsVerified} of ${s.theoremsDeclared} theorems proved by Lean's kernel in this process`);
+  if (s.modulesChecked !== undefined) lines.push(`  model      ${s.modulesChecked} module${s.modulesChecked === 1 ? '' : 's'}; ${s.theoremsVerified} of ${s.theoremsDeclared} theorems proved by Lean's kernel${s.reused ? ', in the earlier build named below' : ' in this process'}`);
   if (s.idsRegistered !== undefined) lines.push(`  contract   ${s.idsRegistered} IDs, ${s.scenarios} scenarios, ${s.authorities} authorities, ${s.claims} claims; ${s.contractViolations} violation${s.contractViolations === 1 ? '' : 's'}`);
   if (s.artifact) lines.push(`  artifact   ${s.artifact}${s.address ? ` (${s.address})` : ''}`);
   if (s.vectorsTotal !== undefined) lines.push(`  vectors    ${s.vectorsPassed} of ${s.vectorsTotal} acceptance vectors pass`);
@@ -516,7 +524,7 @@ export function formatReport(r) {
   if (s.reproved) lines.push(`  reproved   ${s.reproved.passed ? `Lean's kernel accepted a proof of all ${s.reproved.theorems.length} theorems again, from the holo alone` : `NOT proved again: ${s.reproved.reason}`}`);
   if (s.sources) lines.push(`  sources    ${!s.sources.present ? 'not carried' : s.sources.matchesSnapshot === true ? "LexLean, on the sources the holo carries, writes its snapshot" : s.sources.matchesSnapshot === null ? 'carried, not read again' : `do NOT give the snapshot: ${s.sources.reason}`}`);
   if (s.reused?.build) lines.push(`  reused     every input is the one an earlier build read (${s.reused.build}), and its holo is unchanged: nothing ran again`);
-  if (s.reused?.model) lines.push(`  reused     the model is the one an earlier build judged (${s.reused.model}): not checked or proved again; the holo was written with the new page`);
+  if (s.reused?.model) lines.push(`  reused     the model is the one an earlier build judged (${s.reused.model}): not checked or proved again${r.command === 'build' ? '; the holo was written with the new page' : ''}`);
   for (const a of s.answers ?? []) lines.push(`  asked      ${JSON.stringify(a.request)}`, `  answered   ${a.fault ? `FAULT ${a.fault}` : JSON.stringify(a.response)} (${a.ms} ms)`);
   if (s.carries) lines.push(`  carries    ${['snapshot', 'sources', 'proof'].map((member) => `${member === 'proof' ? 'proof record' : member} ${s.carries[member] ? 'yes' : 'no'}`).join(', ')}`);
   for (const d of r.diagnostics) {

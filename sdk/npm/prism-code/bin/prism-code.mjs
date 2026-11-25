@@ -89,10 +89,11 @@ const { version } = require('../package.json');
 const USAGE = `prism-code ${version}
 
 Usage:
-  prism-code run [<project>] [<input> | --input <text>] [--rm] [--port N] [--host H] [--watch]
+  prism-code run [<project>] [<input> | --input <text>] [--rm] [--port N] [--host H] [--watch] [--no-open]
                                                     in a project, or given its folder: build it when the model changed,
                                                     proving every theorem and replaying every vector in this process,
-                                                    then run exactly the holo that build wrote, pinned by its digest.
+                                                    then run exactly the holo that build wrote, pinned by its digest,
+                                                    and open it in the browser on a terminal (--no-open: do not).
                                                     --watch builds it again on every save, reusing what did not change,
                                                     and every open page, the app's and its holospace, opens the new holo
   prism-code run <app.holo> [--policy <file>] [--capabilities <file>] [--capability-set <name>] [--record <file>] [--port N] [--host H]
@@ -746,18 +747,23 @@ async function buildToRun(dir, options) {
     process.stderr.write(`running ${basename(kept.path)}, the build of the model as it is on disk\n`);
     return pinned(kept.path);
   }
-  const built = await model.modelBuild(dir, { project: options.project ?? null });
+  // The model changed: say what runs while it is checked, proved and built, rather than leave the terminal silent.
+  process.stderr.write('building: the project changed since its last build\n');
+  const built = await model.modelBuild(dir, { project: options.project ?? null, log: (line) => process.stderr.write(`  ${line}\n`) });
   if (built.code !== 0) {
     process.stderr.write(model.formatReport(built.report));
     process.stderr.write('run refused: the project did not build. Fix what the report names, then run again.\n');
     return { code: built.code };
   }
-  const { artifact, theoremsVerified, vectorsPassed } = built.report.summary;
+  const { artifact, theoremsVerified, vectorsPassed, reused } = built.report.summary;
   if (!/\.holo$/i.test(artifact)) {
     process.stderr.write(`run refused: the project builds ${artifact}, which is not a holo; replay it with prism-code verify\n`);
     return { code: CHECK_EXIT.NO_VERDICT };
   }
-  process.stderr.write(`built ${artifact}: ${theoremsVerified} theorem${theoremsVerified === 1 ? '' : 's'} proved, ${vectorsPassed} acceptance vector${vectorsPassed === 1 ? '' : 's'} replayed, in this process\n`);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  process.stderr.write(reused
+    ? `built ${artifact}: ${plural(theoremsVerified, 'theorem')} proved by the earlier build that judged this model\n`
+    : `built ${artifact}: ${plural(theoremsVerified, 'theorem')} proved, ${plural(vectorsPassed, 'acceptance vector')} replayed, in this process\n`);
   return pinned(artifact);
 }
 
@@ -792,6 +798,9 @@ async function commandRun(positional, options) {
   // `--watch` keeps a project running as it changes: every save is built again (only what changed, build-cache.mjs),
   // and every open page, the app's own and its holospace, opens the new holo.
   const watching = options.watch === true;
+  // On a terminal, run opens the app in the browser itself, unless told not to; a script or CI gets the address only.
+  const opening = options['no-open'] !== true && process.stdout.isTTY === true && !process.env.CI;
+  delete options['no-open'];
   const watched = { path: positional[0] ?? '.', project: options.project ?? null };
   delete options.watch;
   // No artifact, or a project folder: build the project and run what it built.
@@ -841,7 +850,9 @@ async function commandRun(positional, options) {
   const { prismHome } = await import('../src/home.mjs');
   const shell = { base: new URL('./', HOLOSPACE_PAGE).href, dir: join(prismHome(), 'cache', 'holospace-shell') };
   const { url, holospaceUrl, close, swap } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell, live: watching });
-  if (holospaceUrl) process.stdout.write(`open: ${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}\n`);
+  const opens = holospaceUrl ? `${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}` : url;
+  if (holospaceUrl) process.stdout.write(`open: ${opens}\n`);
+  if (opening) (await import('../src/dev-cli.mjs')).openBrowser(opens);
   process.stdout.write(`${app.name ?? 'application'} (${app.kind}) at ${url}\n`);
   process.stdout.write(app.capabilities.set === null ? 'capabilities: none granted\n' : `capabilities: set ${app.capabilities.set} of ${options.capabilities}\n`);
   if (app.world?.contract) process.stdout.write(`world: ${app.world.contract} within the grant, ${app.world.pure ? 'pure' : `impure (${app.world.effects.join(', ')})`}\n`);

@@ -18,6 +18,7 @@ import { initialize, getService, ICommandService, IEditorService, IMarkerService
 import getExtensionsOverride from '@codingame/monaco-vscode-extensions-service-override';
 import getFilesOverride, { RegisteredFileSystemProvider, RegisteredMemoryFile, registerFileSystemOverlay } from '@codingame/monaco-vscode-files-service-override';
 import { URI } from '@codingame/monaco-vscode-api/vscode/vs/base/common/uri';
+import { createFileSystemProviderError, FileSystemProviderErrorCode } from '@codingame/monaco-vscode-api/vscode/vs/platform/files/common/files';
 import * as monaco from '@codingame/monaco-vscode-editor-api';
 import getConfigurationOverride, { initUserConfiguration } from '@codingame/monaco-vscode-configuration-service-override';
 import getWorkbenchOverride from '@codingame/monaco-vscode-workbench-service-override';
@@ -271,11 +272,13 @@ async function holoModel() {
     // does. A file that is not text (an image) is left out: the editor holds text.
     const view = sections.find((section) => section.kind === 'view')?.body ?? null;
     if (view) {
-      const { decodeHoloview } = await import(/* @vite-ignore */ EDIT + 'prism-code/view.mjs');
+      // What the build writes into a page (prism.js, and the design system's sheet and runtime) is written again by
+      // the build here, and a page that holds one of them of its own is refused, so none of them is taken back.
+      const [{ decodeHoloview }, { PAGE_CLIENT, PAGE_WRITTEN }] = await Promise.all([import(/* @vite-ignore */ EDIT + 'prism-code/view.mjs'), import(/* @vite-ignore */ EDIT + 'prism-code/journey/app-view.mjs')]);
       const page = decodeHoloview(view).files;
-      if (page.has('prism.js')) {
+      if (page.has(PAGE_CLIENT)) {
         for (const [name, value] of page) {
-          if (name === 'prism.js') continue;
+          if (PAGE_WRITTEN.includes(name)) continue;
           try { held['/view/' + name] = decoder.decode(value?.content ?? value); paths.push('view/' + name); } catch { state.pageSkipped = [...(state.pageSkipped ?? []), name]; }
         }
       }
@@ -360,6 +363,48 @@ if (BY_LABEL) {
   throw error;
 }
 const entry = '/' + listing.entry;
+// The template project the app was built in, when it is served or published beside the holo (prism-code's
+// template-workspace.mjs, as workspace.json): the Explorer shows that tree, the template's own, with the model in its
+// own folder as the template keeps it (app/). The model is still `files`, rooted at its own folder, and is what is
+// checked, built and run; the rest of the tree is shown and can be edited in this tab, and is built into nothing.
+// Nothing is trusted for coming from there: it is text to read, from where the holo came.
+const TEMPLATE_SCHEMA = 'prism/template-workspace/1';
+const TEMPLATE_PATH = /^(?:[A-Za-z0-9._@+-]+\/)*[A-Za-z0-9._@+-]+$/;
+async function templateBeside() {
+  const from = HOST?.app?.from;
+  if (typeof from !== 'string') return null;
+  try {
+    const answer = await fresh(new URL('workspace.json', from).href);
+    if (!answer.ok) return null;
+    const read = await answer.json();
+    if (read?.schema !== TEMPLATE_SCHEMA || typeof read.model !== 'string' || !(read.model === '' || TEMPLATE_PATH.test(read.model)) || !Array.isArray(read.files)) return null;
+    const held = {};
+    for (const file of read.files) if (typeof file?.path === 'string' && typeof file.text === 'string' && TEMPLATE_PATH.test(file.path) && !file.path.split('/').includes('..')) held['/' + file.path] = file.text;
+    return { model: read.model, files: held };
+  } catch { return null; }
+}
+const TEMPLATE = HOST ? await templateBeside() : null;
+/**
+ * A provider of the model's files mounted at `root`, a folder of the template's tree. The workbench reads a path through
+ * every provider in turn, and goes on to the next only on its own "not found"; a holospace provider refuses a path
+ * outside its root with an error of its own kind, which would stop it there. So a path outside the model's folder is
+ * answered "not found" here, in the workbench's terms, and the template's provider answers it.
+ */
+function mountedAt(bench, root) {
+  const outside = (resource) => { const path = String(resource?.path ?? ''); return path !== root && !path.startsWith(root + '/'); };
+  const BY_PATH = new Set(['stat', 'readFile', 'readFileStream', 'readdir', 'writeFile', 'delete', 'rename', 'mkdir', 'copy']);
+  return new Proxy(bench, {
+    get(target, key) {
+      const value = Reflect.get(target, key, target);
+      if (typeof value !== 'function') return value;
+      if (!BY_PATH.has(key)) return value.bind(target);
+      return (resource, ...rest) => (outside(resource) ? Promise.reject(createFileSystemProviderError(`${resource?.path} is not a file of the model`, FileSystemProviderErrorCode.FileNotFound)) : value.call(target, resource, ...rest));
+    },
+  });
+}
+// Where the model's own folder is in the Explorer: /workspace/app for a template project, /workspace otherwise.
+const MODEL_AT = TEMPLATE && TEMPLATE.model !== '' ? '/' + TEMPLATE.model : '';
+state.template = TEMPLATE ? { model: TEMPLATE.model, files: Object.keys(TEMPLATE.files).length } : null;
 const { ruleTable, tableWords, tableShape, counterexample, OPS } = await import(/* @vite-ignore */ EDIT + 'prism-code/journey/rule-table.mjs');
 // The app this model was published with, if any. A holo app's record names the label of its holo and the identity of
 // the model it was built from; a rule app's says what the app runs.
@@ -479,7 +524,8 @@ if (WORKSPACE || APP_ADDRESS || projectSpace) {
       for (const path of names) { const text = decoder.decode(await stored.readFile(path)); if (text !== files[path]) restored[path] = text; }
       for (const path of Object.keys(files)) if (!names.has(path)) goneFromWorkspace.push(path);
     }
-    storedBench = h.workbench(stored);
+    // In a template project the model's folder is app/ of the tree the Explorer shows, so the stored model is mounted there.
+    storedBench = MODEL_AT ? mountedAt(h.workbench(stored, { root: '/workspace' + MODEL_AT }), '/workspace' + MODEL_AT) : h.workbench(stored);
     // Only one tab writes a store. Another is told so, reads what the first saves, and takes over when it closes.
     state.workspace = { name: WORKSPACE, project: projectSpace ? (space.id ?? null) : null, app: space ? APP_ADDRESS : null, made: there.length === 0, label: await stored.label(), changed: Object.keys(restored).sort(), gone: [...goneFromWorkspace], writable: store?.writable ?? 'unknown' };
   } catch (error) {
@@ -555,6 +601,7 @@ let buildNow = null; // the terminal's build: the page's own, so what it builds 
 let verifyNow = null;
 let liveJudge = null;
 let liveShow = null;
+let markBuilt = null; // says the model with this label is the one the running app was built from
 const theorems = () => {
   if (!theoremProver) {
     theoremProver = channel(EDIT + 'model-prove-worker.mjs', (note) => { if (note.stage) { state.building = note.stage; onBuildStage?.(note.stage); } else state.modelKernel = note; });
@@ -562,6 +609,37 @@ const theorems = () => {
   }
   return theoremProver;
 };
+
+// What this IDE worked out before, kept in this browser by the BLAKE3 label of what it was worked out from, so the
+// same work is never done twice. A verdict is kept only when the IDE was itself taken by its label (/ide/<label>/),
+// so the label names every line of code that did the work: another IDE finds no verdict kept by this one. Which holo
+// a model made is a fact about the holo, so every IDE finds it.
+//   - verdict-<label>: Lean's kernel's verdict on a model's theorems, under the label of the model's exact files and
+//     this IDE. Only a verdict that proved every theorem is kept.
+//   - holo-<label>:    the label of the model (modelTar) the holo with that label was made from: a holo this IDE
+//                      built, or the running app, when the model opened is the one that app carries, unedited.
+//                      A holo is made from one model, so this is never written two ways.
+// It is this origin's own record of its own work, trusted no further than the origin that serves this page's code.
+const KEPT = 'prism-ide-kept/1';
+const IDE_LABEL = /\/ide\/([0-9a-f]{64})\//.exec(location.pathname)?.[1] ?? null;
+const shared = (name) => name.startsWith('holo-');
+const keptAt = (name) => new URL(shared(name) ? `_kept/${name}` : `_kept/${IDE_LABEL}/${name}`, location.origin).href;
+// The holo the holospace runs now: the one it opened, until it replaces it with a build from this page.
+let appNow = null;
+const ideKept = {
+  async get(name) {
+    if (!IDE_LABEL && !shared(name)) return null;
+    try { const found = await (await caches.open(KEPT)).match(keptAt(name)); return found ? await found.json() : null; } catch { return null; }
+  },
+  async put(name, value) {
+    if (!IDE_LABEL && !shared(name)) return;
+    try { await (await caches.open(KEPT)).put(keptAt(name), new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } })); } catch { /* not kept: done again next time */ }
+  },
+};
+let blake3 = null;
+/** The label of a model's exact files: every path and its text, in path order. */
+const filesLabel = async (project) => (await (blake3 ??= import(/* @vite-ignore */ EDIT + 'prism-code/blake3.mjs'))).kappa(new TextEncoder().encode(JSON.stringify(Object.keys(project).sort().map((path) => [path, project[path]])))).slice('blake3:'.length);
+const modelLabelOf = (project) => { try { return modelTar(project).label; } catch { return null; } };
 
 // The terminal panel's command line: the one the plain edit page uses, from the files published beside it.
 // `projectNow` is the model as it is in the editor, once the editor has opened it.
@@ -663,7 +741,20 @@ window.MonacoEnvironment = {
 try {
   // The project, as files the workbench can open. The model's entrypoint is the one that gets edited.
   const provider = new RegisteredFileSystemProvider(false);
-  const uriOf = (path) => URI.file('/workspace' + path);
+  const uriOf = (path) => URI.file('/workspace' + MODEL_AT + path);
+  // A model path of an Explorer path, or null for a file of the template around the model.
+  const modelPathOf = (path) => (path.startsWith('/workspace' + MODEL_AT + '/') ? path.slice(('/workspace' + MODEL_AT).length) : null);
+  // The template's own tree around the model, in memory under the model's provider: the model's files are the model's,
+  // so a template file at the same place is not shown twice.
+  if (TEMPLATE) {
+    const around = new RegisteredFileSystemProvider(false);
+    for (const [path, text] of Object.entries(TEMPLATE.files)) {
+      const inModel = MODEL_AT === '' ? path : path.startsWith(MODEL_AT + '/') ? path.slice(MODEL_AT.length) : null;
+      if (inModel !== null && (inModel in files || inModel in restored)) continue;
+      around.registerFile(new RegisteredMemoryFile(URI.file('/workspace' + path), text));
+    }
+    registerFileSystemOverlay(0, around);
+  }
   // A file the reader changed on an earlier visit opens as they left it; `files` stays the model as fetched.
   // Each file's registration, so a file a terminal command removes or replaces can be taken out again.
   const registered = {};
@@ -707,7 +798,8 @@ try {
     // from the canonical template (its foundation modules, its glossaries, the LexLean and Lean toolchain files) stays
     // in the workspace, where the build reads it, and out of the list, as VS Code's files.exclude keeps a folder's
     // plumbing out of sight. Search and the build still see every file.
-    'files.exclude': { [PROJECT_MARKER]: true, ...(HOST ? Object.fromEntries(['src/Foundation', 'language', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain', 'lexlean.lock', 'lexlean.toml'].map((path) => [path, true])) : {}) } }));
+    // With the template's tree shown, every file of it is listed, as the template's repository lists it.
+    'files.exclude': { [PROJECT_MARKER]: true, ...(HOST && !TEMPLATE ? Object.fromEntries(['src/Foundation', 'language', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain', 'lexlean.lock', 'lexlean.toml'].map((path) => [path, true])) : {}) } }));
 
   await initialize({
     ...getExtensionsOverride({ enableWorkerExtensionHost: true }), ...getFilesOverride(), ...getConfigurationOverride(),
@@ -735,8 +827,11 @@ try {
     const ours = new Set([...Object.keys(files), ...Object.keys(restored)]);
     const SEQUENTIAL = 1;
     const others = editorService.getEditors(SEQUENTIAL).filter(({ editor }) => {
-      const at = editor.resource && editor.resource.scheme === 'file' && editor.resource.path.startsWith('/workspace/') ? editor.resource.path.slice('/workspace'.length) : null;
-      return at !== null && !ours.has(at);
+      if (!editor.resource || editor.resource.scheme !== 'file' || !editor.resource.path.startsWith('/workspace/')) return false;
+      // A tab of the template around this model is this project's too; a tab of another model's file is not.
+      const at = modelPathOf(editor.resource.path);
+      if (at === null) return !(TEMPLATE && ('/' + editor.resource.path.slice('/workspace/'.length)) in TEMPLATE.files);
+      return !ours.has(at);
     });
     if (others.length) await editorService.closeEditors(others, { preserveFocus: true }).catch(() => {});
     state.closedOtherTabs = others.length;
@@ -1028,6 +1123,7 @@ try {
     state.live.building = true;
     try { return await buildAsk(project); } catch { return null; } finally { state.live.building = false; }
   };
+  markBuilt = (label) => { builtModel = label; };
   liveShow = async (reply) => {
     try { await liveDone(reply); } catch (error) { took.textContent = 'Not built: ' + String(error?.message ?? error); took.hidden = false; }
     if (liveAgain) { liveAgain = false; liveBuild(); }
@@ -1089,6 +1185,15 @@ try {
       took.textContent = `Not built (stopped at ${built.stage}): ${built.message}`;
       return state.built;
     }
+    // Under a host the holospace is handed the build first. It judges the bytes itself and swaps them in while this
+    // tab opens the same holo for its own preview, so the app shown changes as soon as the holospace has judged it,
+    // not after the preview has opened too. It is given its own copy of the bytes.
+    // The holospace may refuse, for a reason it names: a proof it cannot check, a build over its limits. It is waited
+    // for a minute and no longer, so a holospace that does not answer shows as that and not as a hang.
+    const hostAnswer = HOST ? (async () => {
+      const unanswered = new Promise((resolve) => setTimeout(() => resolve({ replaced: false, reason: 'replace.unanswered' }), 60000));
+      try { return await Promise.race([HOST.replace(built.holo.bytes.slice()), unanswered]); } catch (error) { return { replaced: false, reason: String(error?.code ?? error?.message ?? error) }; }
+    })() : null;
     if (live && running && built.holo.label === runningLabel) {
       // The same holo, byte for byte, is already the one running: nothing is opened again.
     } else {
@@ -1102,6 +1207,8 @@ try {
         await window.prismModel.send(before.last).catch(() => {});
       }
     }
+    // Kept, so a later visit knows the running app is this model's build and builds nothing.
+    if (reply.model) ideKept.put('holo-' + built.holo.label.slice('blake3:'.length), { model: reply.model });
     const name = `${built.holo.name || 'app'}.holo`;
     took.classList.remove('refused');
     took.textContent = '';
@@ -1113,23 +1220,20 @@ try {
       : `Built in this tab in ${reply.ms} ms, with nothing compiled: ${name}, ${built.holo.bytes.length} bytes, ${built.holo.label}. `
         + (built.theorems ? `Proved: Lean's kernel accepted all ${built.theorems.length} of its theorems. ` : '')
         + (built.vectors ? `Tested: ${built.vectors.passed} of ${built.vectors.total} examples give their recorded answer through it. ` : ''), link);
-    // Under a host, the running app is the holospace's to replace. It judges the bytes itself and says what it
-    // did, or why it did nothing; this page's own account of the build is not what decides.
+    // Under a host, the running app is the holospace's to replace, asked above. It says what it did, or why it did
+    // nothing; this page's own account of the build is not what decides.
     // A live build does not wait for that answer: the next edit is built while the holospace is still judging this
     // one, and what it says is added when it comes, if this build is still the one shown.
     const shown = state.built;
     const askHost = async () => {
-      let said;
-      // The holospace may refuse, for a reason it names: a proof it cannot check, a build over its limits. It is
-      // waited for a minute and no longer, so a holospace that does not answer shows as that and not as a hang.
-      const answer = new Promise((resolve) => setTimeout(() => resolve({ replaced: false, reason: 'replace.unanswered' }), 60000));
-      try { said = await Promise.race([HOST.replace(built.holo.bytes), answer]); } catch (error) { said = { replaced: false, reason: String(error?.code ?? error?.message ?? error) }; }
+      const said = await hostAnswer;
       if (state.built !== shown) return;
       // Said as the holospace gave it (host-words.mjs): replaced or not, why, and whether a session was carried.
       const told = replaceSaid(said);
       state.replaced = told.state;
       took.append(' ' + told.text);
       // In the app's holospace the build line is shown only when the person must act: here, a build it refused.
+      if (told.state.replaced) appNow = built.holo.label;
       if (!told.state.replaced) { took.classList.add('refused', 'problem'); }
     };
     if (HOST) { if (live) askHost().catch(() => {}); else await askHost(); }
@@ -1169,7 +1273,8 @@ try {
       sayDraft(Object.keys(changed).sort());
     }, 400);
   };
-  const pathOf = (uri) => (uri.scheme === 'file' && uri.path.startsWith('/workspace/') ? uri.path.slice('/workspace'.length) : null);
+  // A model path for a file of the model; null for anything else, a file of the template around it among them.
+  const pathOf = (uri) => (uri.scheme === 'file' ? modelPathOf(uri.path) : null);
   const rooted = (path) => '/' + path.replace(/^\//, '');
   window.prismModel.changed = () => Object.keys(current).filter((path) => current[path] !== files[path]);
   window.prismModel.open = async (path) => { await (await getService(IEditorService)).openEditor({ resource: uriOf(rooted(path)), options: { pinned: true } }); };
@@ -1237,11 +1342,40 @@ try {
       markers.changeOne('prism-guarantees', resource, []);
       state.proof = { table: false };
       compare(null, edited);
-      say(`The model checks, in ${reply.ms} ms. Lean's kernel is judging its theorems in this tab` + (state.modelKernel?.ready ? '…' : '; the kernel is opened once, which takes some seconds…'));
-      const liveReply = await liveJudge?.(project) ?? null;
-      const judgedByBuild = Array.isArray(liveReply?.built?.theorems);
-      const put = judgedByBuild ? { result: { theorems: liveReply.built.theorems, via: 'the build', message: liveReply.built.message }, ms: null } : await theorems().ask({ files: project });
+      // The running app is already this model's build when it is the holo the model came from, unedited, or the holo
+      // this IDE built from a model with the same label. Then there is nothing for Live to build.
+      const modelLabel = modelLabelOf(project);
+      appNow ??= APP_ADDRESS;
+      const holoName = appNow ? 'holo-' + appNow.slice('blake3:'.length) : null;
+      let [verdictName, madeFrom] = await Promise.all([filesLabel(project).catch(() => null), holoName ? ideKept.get(holoName) : null]);
+      // The app the holospace opened carries its model: what it was made from is read from it once, and kept.
+      if (!madeFrom && HOST && appNow === APP_ADDRESS) {
+        const carried = state.source?.kind === 'holo' && !edited ? { files: project } : await holoModel().catch(() => null);
+        const label = carried ? modelLabelOf(carried.files) : null;
+        if (label) { madeFrom = { model: label }; ideKept.put(holoName, madeFrom); }
+      }
+      const appIsThis = HOST !== null && appNow !== null && modelLabel !== null && madeFrom?.model === modelLabel;
+      // What was compared, for whoever asks why Live built or did not.
+      state.appModel = { app: appNow, madeFrom: madeFrom?.model ?? null, model: modelLabel, same: appIsThis };
+      if (appIsThis) markBuilt?.(modelLabel);
+      const keptVerdict = verdictName && (appIsThis || !state.live?.on) ? await ideKept.get('verdict-' + verdictName) : null;
       if (mine !== latest) return;
+      let liveReply = null;
+      let judgedByBuild = false;
+      let put;
+      if (keptVerdict) {
+        put = { result: keptVerdict.result, ms: null, kept: true };
+      } else {
+        say(`The model checks, in ${reply.ms} ms. Lean's kernel is judging its theorems in this tab` + (state.modelKernel?.ready ? '…' : '; the kernel is opened once, which takes some seconds…'));
+        liveReply = appIsThis ? null : await liveJudge?.(project) ?? null;
+        judgedByBuild = Array.isArray(liveReply?.built?.theorems);
+        put = judgedByBuild ? { result: { theorems: liveReply.built.theorems, via: 'the build', message: liveReply.built.message }, ms: null } : await theorems().ask({ files: project });
+        const all = put.result?.theorems;
+        if (verdictName && Array.isArray(all) && all.length > 0 && all.every((t) => t.status === 'proved')) ideKept.put('verdict-' + verdictName, { result: { theorems: all, via: put.result.via, message: put.result.message } });
+      }
+      if (mine !== latest) return;
+      // With nothing judged now, the kernel is opened while the page is idle, so the first edit is judged without waiting for it.
+      if (put.kept) setTimeout(() => (window.requestIdleCallback ?? ((f) => f()))(() => theorems(), { timeout: 4000 }), 1500);
       const proving = put.result;
       if (!proving) {
         // The kernel could not be opened or did not answer: nothing is called proved, and the page says why.
@@ -1273,8 +1407,9 @@ try {
       }
       const total = proving.theorems.length;
       const provedCount = total - missed.length;
-      state.proof = { table: false, proved: provedCount, total, ms: put.ms ?? null, via: proving.via, theorems: proving.theorems.map((t) => ({ theorem: t.theorem, status: t.status, ms: t.ms })), message: proving.message };
+      state.proof = { table: false, proved: provedCount, total, ms: put.ms ?? null, via: proving.via, kept: put.kept === true, theorems: proving.theorems.map((t) => ({ theorem: t.theorem, status: t.status, ms: t.ms })), message: proving.message };
       say(total === 0 ? `The model checks, in ${reply.ms} ms. ${proving.message ?? 'It states no theorem the kernel was given.'}`
+        : put.kept ? `${provedCount} of ${total} theorems proved by Lean's kernel in this browser, on these exact files.`
         : `${provedCount} of ${total} theorems proved by Lean's kernel in this tab` + (put.ms ? `, in ${put.ms} ms` : '') + (missed.length === 0 ? '.' : `; ${missed.length} not, listed under Problems.`), total > 0 && missed.length === 0 ? 'ok' : total === 0 ? 'ok' : 'bad');
       state.markers = markers.read({}).length;
       state.ready = true;

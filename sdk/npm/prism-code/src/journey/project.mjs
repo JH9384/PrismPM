@@ -42,9 +42,12 @@ const write = (dir, path, content) => {
   writeFileSync(join(dir, path), content);
 };
 
+/** The model folder's record of what prism-code last did there: written by the build, no file of the project's own. */
+export const SESSION_FILE = 'session.json';
+
 export function readSession(dir) {
   try {
-    const session = JSON.parse(readFileSync(join(dir, 'session.json'), 'utf8'));
+    const session = JSON.parse(readFileSync(join(dir, SESSION_FILE), 'utf8'));
     if (session.schema === SESSION_SCHEMA) return session;
   } catch {
     // No session yet, or one of an earlier prism-code: either way the record starts empty.
@@ -53,7 +56,7 @@ export function readSession(dir) {
 }
 
 export function writeSession(dir, session) {
-  write(dir, 'session.json', `${JSON.stringify(session, null, 2)}\n`);
+  write(dir, SESSION_FILE, `${JSON.stringify(session, null, 2)}\n`);
 }
 
 /** The starters this package carries: `{ name: { module, shape, files } }`. */

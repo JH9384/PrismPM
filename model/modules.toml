@@ -598,6 +598,10 @@ path = "sdk/npm/prism-code/src/system.mjs"
 module = "system"
 
 [[owner]]
+path = "sdk/npm/prism-code/src/template-workspace.mjs"
+module = "client"
+
+[[owner]]
 path = "sdk/npm/prism-code/src/tiers.mjs"
 module = "client"
 

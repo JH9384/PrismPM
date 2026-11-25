@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildFromFiles } from '../src/journey/build-core.mjs';
 import { decoded } from '../src/journey/kappa-store.mjs';
+import { lexleanSnapshot } from '../src/journey/lexlean-core.mjs';
 import { hasLexleanWasm, lexleanWasmFile, projectFiles } from '../src/journey/lexlean-wasm.mjs';
 import { EVALUATOR_GUEST } from '../src/journey/model-guest.mjs';
 import { MODEL_KERNEL_FILES } from '../src/journey/model-prove.mjs';
@@ -132,6 +133,32 @@ test('a resettable kernel is laid back to its just-loaded state, and a kept memo
   assert.equal((await proveSnapshot(snapshot('loan'), damaged)).ok, true, 'a kernel is always had: an image only saves time');
   // A kernel not opened resettable says so, and holds no copy.
   await assert.rejects(kernel().then((plain) => plain.reset()), /not opened resettable/);
+});
+
+test('a prover that only judges makes no record, and a theorem judged before under the same key is not judged again', { skip: noLexlean }, async () => {
+  const dir = appDir(mkdtempSync(join(tmpdir(), 'prism-prove-judge-')));
+  startApp(dir, 'decision-app');
+  const files = projectFiles(dir);
+  const lexlean = await WebAssembly.compile(decoded(readFileSync(lexleanWasmFile({}))));
+  const taken = await lexleanSnapshot(lexlean, files);
+  const k = await openKernelFrom(pins, { store, fetch: serving().fetch, load, resettable: true });
+  const known = new Map();
+  let kept = 0;
+  const judge = kernelProver(k, { known, keep: () => { kept++; }, record: false });
+  const first = await judge({ files, snapshot: taken.snapshot, lexlean });
+  assert.equal(first.ok, true, first.message);
+  assert.equal('record' in first, false, 'judging alone makes no record');
+  k.reset();
+  const recorded = await kernelProver(k)({ files, snapshot: taken.snapshot, lexlean });
+  assert.ok(recorded.record, 'a build still makes one');
+  assert.deepEqual(first.theorems.map((t) => [t.name, t.status]), recorded.theorems.map((t) => [t.name, t.status]));
+  if (first.via === 'the semantic snapshot') {
+    // From the snapshot each verdict is kept by its Merkle key, and found again.
+    assert.ok(kept > 0);
+    k.reset();
+    const again = await judge({ files, snapshot: taken.snapshot, lexlean });
+    assert.deepEqual([again.ok, again.judged, again.remembered], [true, 0, first.theorems.length]);
+  }
 });
 
 test('the build asks the prover, reports each theorem, and builds the same holo as without one, with the record of the proof', { skip: noLexlean }, async () => {

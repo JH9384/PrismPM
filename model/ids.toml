@@ -1345,6 +1345,12 @@ level = "build"
 statement = "An app's page is built from the Prism design system, prism.design/1: its look is said only in the catalogue's words, components named with data-slot on the elements they are made for and utilities with Tailwind's names bound to tokens generated from the Hologram brand kit's DTCG file. A page whose entry links prism.css gets prism.css and prism-ui.js written beside it by build, compiled from only the components, utilities and runtime parts it uses and the app's theme (design/theme.json), so the same files give the same bytes; a page that does not link it keeps its bytes. check, build and verify refuse a page off the system by name, with its file, line and a remedy naming the token, utility or component to use: a class outside the vocabulary (design.class), a slot, element or variant outside the catalogue (design.slot), an icon outside it (design.icon), a colour written as a value (design.color), a one-off size or duration (design.value), a font outside the theme (design.font), an inline style (design.inline-style), a rule that re-styles a component (design.fork), an import between the page's files (design.import), a page that does not load the system (design.system), a theme that is not one (design.theme), and a theme whose text is under 4.5:1 on its surface (design.contrast). prism-code design prints the catalogue with the app's theme, init's starter page is built from it, and the page is authored, not proved."
 
 [[id]]
+id = "DK-55"
+suite = "sdk"
+level = "build"
+statement = "A holo built in a project made from the canonical template has that project beside it, never in it: prism-code run serves the project's files at /_hologram/workspace.json and build publishes them as workspace.json beside app.holo, as prism/template-workspace/1, every path in byte order with the model's folder named (app). The project is found only where the holo is built, in its model folder at most three folders below the folder that holds model/ids.toml; build and tool output, the build's session record, the Prism skill init copies for an agent and the project's ID file are left out, a file that is not UTF-8 text is named and not carried, and a project past 4000 files or 16 MiB of text is neither served nor published. The IDE, opened in an app's holospace, shows that tree with the model in its own folder, as UOR-Foundation/template keeps it, and checks, builds and runs the model's folder alone, so the holo's sources and its address are what they were."
+
+[[id]]
 id = "OC-01"
 suite = "oci"
 level = "build"

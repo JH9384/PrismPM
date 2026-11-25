@@ -1004,6 +1004,46 @@ capability = "CT-12"
 statement = "A pulled image failed verification, so nothing was written."
 
 [[error]]
+code = "push.github"
+capability = "OC-11"
+statement = "GitHub refused to read or write the repository a push to github:<owner>/<repo> names, or answered otherwise than its API states; nothing is published."
+
+[[error]]
+code = "push.github-auth"
+capability = "OC-11"
+statement = "A push to github:<owner>/<repo> has no GitHub token (GH_TOKEN, GITHUB_TOKEN or gh auth token), or the token cannot write to that repository; nothing is published."
+
+[[error]]
+code = "push.github-private"
+capability = "OC-11"
+statement = "A push to github:<owner>/<repo> names a repository that is not public, so a browser that is not the author's could not read the holo; nothing is published."
+
+[[error]]
+code = "push.github-repo"
+capability = "OC-11"
+statement = "A push to github:<owner>/<repo> names a repository the token cannot see; nothing is published, and the message says how to make it, public."
+
+[[error]]
+code = "push.reference"
+capability = "OC-11"
+statement = "A push target is not github:<owner>/<repo>[@<branch>] with a valid owner, repository and branch name."
+
+[[error]]
+code = "push.source"
+capability = "OC-11"
+statement = "A push to GitHub was given something other than the bytes of a holo."
+
+[[error]]
+code = "push.too-large"
+capability = "OC-11"
+statement = "The holo a push to GitHub would publish is larger than GitHub takes as one file (100 MiB); nothing is published."
+
+[[error]]
+code = "push.unconfirmed"
+capability = "OC-11"
+statement = "The holo pushed to GitHub could not be read back as the bytes of its label within the wait, so no link is given; the file may still be served later."
+
+[[error]]
 code = "reference_invalid"
 class = "ReferenceInvalidError"
 capability = "CT-12"

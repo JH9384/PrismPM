@@ -246,6 +246,8 @@ export const SERVED_HOLO_PATH = '/_hologram/app.holo';
 export const SERVED_LABEL_PATH = '/_hologram/blake3/';
 /** Where the holospace page is served, beside the app: one origin for both, so the page reads the holo as its own. */
 export const SERVED_SHELL_PATH = '/holospace/';
+/** Where the template project the holo was built in is served, beside the holo (template-workspace.mjs). */
+export const SERVED_WORKSPACE_PATH = '/_hologram/workspace.json';
 const SHELL_PATH = /^(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
 
 /** The holospace page's own file name for a path its release lists (`./` is the page a visitor navigates to). */
@@ -347,8 +349,11 @@ async function shellFile(shell, release, path) {
  * `SERVED_SHELL_PATH`, so the app opens in its own holospace, framed, with its IDE, from this one origin: the browser
  * asks nothing about reaching this machine, and a run with no network opens from what was kept. `holospaceUrl` opens
  * it; it is null when no holo or no shell is given.
+ *
+ * With `workspace` too (a function giving the template project's workspace, template-workspace.mjs), it is served at
+ * `SERVED_WORKSPACE_PATH`, read again on each request, so the IDE shows the project's own tree as it is on disk now.
  */
-export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, shell = null, live = false } = {}) {
+export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, shell = null, workspace = null, live = false } = {}) {
   // With `live` (`run --watch`), `swap` replaces the app and its holo while the server runs, and every page this
   // server gives, the app's own and the holospace's, is told the new holo's label and opens it again. The script that
   // listens is added to the page as it is served, never to the holo, and only while live.
@@ -375,6 +380,15 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
   const shellSynced = hosted ? syncShell(shell).then((kept) => { release ??= kept; return kept; }, () => null) : Promise.resolve(null);
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
+    if (hosted && url.pathname === SERVED_WORKSPACE_PATH) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405).end(); return; }
+      let body = null;
+      try { body = typeof workspace === 'function' ? Buffer.from(JSON.stringify(workspace())) : null; } catch { body = null; }
+      if (body === null) { response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found'); return; }
+      response.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+      response.end(request.method === 'HEAD' ? undefined : body);
+      return;
+    }
     if (live && url.pathname === LIVE_EVENTS_PATH) {
       response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       response.write(`event: holo\ndata: ${label ?? ''}\n\n`);

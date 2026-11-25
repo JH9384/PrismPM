@@ -849,16 +849,22 @@ async function commandRun(positional, options) {
   const { HOLOSPACE_PAGE } = await import('../src/holospace-link.mjs');
   const { prismHome } = await import('../src/home.mjs');
   const shell = { base: new URL('./', HOLOSPACE_PAGE).href, dir: join(prismHome(), 'cache', 'holospace-shell') };
-  const { url, holospaceUrl, close, swap } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell, live: watching });
+  // A holo built in a project made from the canonical template has that project served beside it, so its IDE shows the
+  // template's own tree (template-workspace.mjs). The holo itself carries only what decides its model.
+  const { workspaceOfHolo } = await import('../src/template-workspace.mjs');
+  const project = workspaceOfHolo(positional[0]);
+  const { url, holospaceUrl, close, swap } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell, workspace: project?.read ?? null, live: watching });
   const opens = holospaceUrl ? `${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}` : url;
   if (holospaceUrl) process.stdout.write(`open: ${opens}\n`);
-  if (opening) (await import('../src/dev-cli.mjs')).openBrowser(opens);
   process.stdout.write(`${app.name ?? 'application'} (${app.kind}) at ${url}\n`);
   process.stdout.write(app.capabilities.set === null ? 'capabilities: none granted\n' : `capabilities: set ${app.capabilities.set} of ${options.capabilities}\n`);
   if (app.world?.contract) process.stdout.write(`world: ${app.world.contract} within the grant, ${app.world.pure ? 'pure' : `impure (${app.world.effects.join(', ')})`}\n`);
   if (options.record) process.stdout.write(`recording: every dispatch to ${options.record}\n`);
   process.stdout.write(gate.verdict?.passed ? `check: passed, ${gate.verdict.level}, policy ${gate.verdict.policy.name}\n` : 'check: NOT PASSED, running unverified\n');
+  if (holospaceUrl && project) process.stdout.write(`workspace: ${project.root}, shown in the IDE as the template keeps it\n`);
   const stopWatching = watching ? await watchProject(watched, options, swap) : () => {};
+  // The browser opens once everything is said, on the server that is now listening.
+  if (opening) (await import('../src/dev-cli.mjs')).openBrowser(opens);
   await new Promise((done) => {
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { stopWatching(); close().then(done); });
   });

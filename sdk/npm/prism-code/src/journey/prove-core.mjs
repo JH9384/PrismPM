@@ -259,12 +259,13 @@ export function reported(th) {
 /**
  * The prover the build asks (build-core.mjs, `prove`), over an open kernel. LexLean's own declarations are judged
  * when this LexLean writes them; otherwise the model is lowered here from its semantic snapshot. `known` and `keep`
- * are the verdicts kept, as `proveSnapshot` takes them.
- * Resolves `{ ok, theorems, via, declarations, judged, remembered, resumed, ms, message }`, each theorem as
+ * are the verdicts kept, as `proveSnapshot` takes them. With `record: false` no kernel-proof record is made: that is
+ * a second whole pass of the kernel, which only a caller that writes a holo needs.
+ * Resolves `{ ok, theorems, via, declarations, judged, remembered, resumed, ms, message, record? }`, each theorem as
  * `reported` gives it. A model the prover cannot put to the kernel is `ok: false` with every answer withheld: that
  * is a limit of the prover, and the message says so.
  */
-export function kernelProver(k, { known = new Map(), keep = null } = {}) {
+export function kernelProver(k, { known = new Map(), keep = null, record = true } = {}) {
   return async ({ files, snapshot, lexlean }) => {
     let result = null;
     let via = 'the semantic snapshot';
@@ -283,7 +284,7 @@ export function kernelProver(k, { known = new Map(), keep = null } = {}) {
     const missed = theorems.filter((t) => t.status !== 'proved');
     if (missed.length) return { ok: false, ...common, message: `${missed.length} of ${theorems.length} theorems are not proved: ${missed.slice(0, 3).map((t) => `${t.theorem} (${t.detail.replace(/^not proved: /, '')})`).join('; ')}.` };
     // What the holo records is the verdict a re-proof reaches from the snapshot alone, so it is judged that way here.
-    return { ok: true, ...common, record: await kernelRecord(snapshot, k), message: `Lean's kernel accepted a proof of every one of the model's ${theorems.length} theorems over ${result.declarations} declarations, from ${via}, each within its declared axioms.` };
+    return { ok: true, ...common, ...(record ? { record: await kernelRecord(snapshot, k) } : {}), message: `Lean's kernel accepted a proof of every one of the model's ${theorems.length} theorems over ${result.declarations} declarations, from ${via}, each within its declared axioms.` };
   };
 }
 

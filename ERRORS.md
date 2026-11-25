@@ -1118,6 +1118,14 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `publish-model.identity` |  | `DK-46` | The holo names no model identity in its provenance, so a model published beside it could be held to nothing; publish-model writes nothing. |
 | `publish-model.model` |  | `DK-46` | The folder given to publish-model is not a LexLean project that can be published: it is absent, or its lexlean.toml names no entrypoint that is in it; publish-model writes nothing. |
 | `pull_verification_failed` | `PullVerificationError` | `CT-12` | A pulled image failed verification, so nothing was written. |
+| `push.github` |  | `OC-11` | GitHub refused to read or write the repository a push to github:<owner>/<repo> names, or answered otherwise than its API states; nothing is published. |
+| `push.github-auth` |  | `OC-11` | A push to github:<owner>/<repo> has no GitHub token (GH_TOKEN, GITHUB_TOKEN or gh auth token), or the token cannot write to that repository; nothing is published. |
+| `push.github-private` |  | `OC-11` | A push to github:<owner>/<repo> names a repository that is not public, so a browser that is not the author's could not read the holo; nothing is published. |
+| `push.github-repo` |  | `OC-11` | A push to github:<owner>/<repo> names a repository the token cannot see; nothing is published, and the message says how to make it, public. |
+| `push.reference` |  | `OC-11` | A push target is not github:<owner>/<repo>[@<branch>] with a valid owner, repository and branch name. |
+| `push.source` |  | `OC-11` | A push to GitHub was given something other than the bytes of a holo. |
+| `push.too-large` |  | `OC-11` | The holo a push to GitHub would publish is larger than GitHub takes as one file (100 MiB); nothing is published. |
+| `push.unconfirmed` |  | `OC-11` | The holo pushed to GitHub could not be read back as the bytes of its label within the wait, so no link is given; the file may still be served later. |
 | `reference_invalid` | `ReferenceInvalidError` | `CT-12` | The image reference is not valid. |
 | `referrers_unsupported` | `ReferrersUnsupportedError` | `CT-12` | The registry has no referrers API and the tag fallback is turned off. |
 | `registry_auth_failed` | `RegistryAuthError` | `CT-12` | The registry refused the credentials, or asked for credentials that were not given. |

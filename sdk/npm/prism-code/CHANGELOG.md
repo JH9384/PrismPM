@@ -6,6 +6,30 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.4](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.3...prism-code-v0.11.4) (2026-11-25)
+
+
+### Features Added
+
+* **prism-code:** any host can show an app for editing, the holospace among them ([1992fa8](https://github.com/UOR-Foundation/prismpm/commit/1992fa8fff7cf7dce1dbbc9f08771bbeb4284d0d))
+* **prism-code:** check reuses a judged model, run opens the browser and says what it builds ([c4b7d0e](https://github.com/UOR-Foundation/prismpm/commit/c4b7d0e004e22421dd1e366d0a1ebaf31f536aac))
+* **prism-code:** one prompt to a running app, an edit live in under a second, push gives one link ([f0dfda9](https://github.com/UOR-Foundation/prismpm/commit/f0dfda9e98fa56e815327edf6555a861ab85b547))
+* **prism-code:** one prompt to a running app: eval, exact-form diagnostics, a stateful card, run into the holospace ([9f3fa39](https://github.com/UOR-Foundation/prismpm/commit/9f3fa391f399a8f0b1b16662f7b08522d7940b8f))
+* **prism-code:** run --watch serves an edit in under a second; push github: gives one link anyone opens ([1855cb0](https://github.com/UOR-Foundation/prismpm/commit/1855cb07fe4b8aeb62e3dcd6802b80f8a8498bb0))
+* **prism-code:** the IDE shows an app's template project as the template keeps it ([#900](https://github.com/UOR-Foundation/prismpm/issues/900)) ([7b7e17f](https://github.com/UOR-Foundation/prismpm/commit/7b7e17f778999817b0a850b31c19ecfaed2b0a17))
+
+
+### Bugs Fixed
+
+* **prism-code:** push to GitHub is a client concern, kept out of the images module ([b5e4e51](https://github.com/UOR-Foundation/prismpm/commit/b5e4e5198e0e9907944fba78e459cf4a4fbf6b80))
+* **prism-code:** run serves the holospace page from what it keeps, so an open after the first is instant ([eae6749](https://github.com/UOR-Foundation/prismpm/commit/eae674973e2e8cde6c3314ad89ad786f12c8ce53))
+* **prism-code:** run serves the holospace page from what it keeps, so an open after the first is instant ([32fda0d](https://github.com/UOR-Foundation/prismpm/commit/32fda0d000af455d54a72fc82be5814fc784d76a))
+
+
+### Other Changes
+
+* **prism-code:** the IDE opens and rebuilds an app without redoing work it already did ([#901](https://github.com/UOR-Foundation/prismpm/issues/901)) ([42cc330](https://github.com/UOR-Foundation/prismpm/commit/42cc3304fadb641b0edeabb91b0b000b64a4f32e))
+
 ## [0.11.3](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.2...prism-code-v0.11.3) (2026-11-24)
 
 ### Features Added

@@ -210,8 +210,11 @@ export async function modelCheck(path, { project: explicit = null, env = process
   const kept = key ? cache.keptModel(project.dir, key) : null;
   if (kept) log(`The model is the one an earlier build judged (${key}): not checked or proved again.`);
   const gated = await gate(project, readSession(project.dir), { env, log, engine, reused: kept });
-  // check writes nothing, the lock included: LexLean's LLC0102 for a stale lock names lock and build as the remedy.
-  return answer('check', started, gated.code ?? EXIT.OK, kept ? { ...gated.summary, reused: { model: key } } : gated.summary, gated.diagnostics);
+  // check writes nothing, the lock included: it says that build writes a stale lock again, unless LexLean's own
+  // LLC0102 already says so, whose remedy names lock and build.
+  const stale = !engine && !gated.diagnostics.some((d) => d.code === 'LLC0102') && (await lockIsStale(project.dir));
+  const diagnostics = stale ? [...gated.diagnostics, diagnostic({ ...coded(new PrismCodeError('lock.stale', 'lexlean.lock is not the lock of the project as it is: lexlean.toml, a workspace file or a lexicon changed since it was written.')), file: 'lexlean.lock', remediation: 'prism-code build writes it again first, and keeps it only when LexLean accepts it; check writes nothing.' })] : gated.diagnostics;
+  return answer('check', started, gated.code ?? EXIT.OK, kept ? { ...gated.summary, reused: { model: key } } : gated.summary, diagnostics);
 }
 
 /** Bytes as the text they are, or as hex when they are not UTF-8. */

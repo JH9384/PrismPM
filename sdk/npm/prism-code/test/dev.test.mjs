@@ -48,11 +48,14 @@ const delay = (ms) => new Promise((done) => setTimeout(done, ms));
  */
 function save(root, path, text) {
   writeFileSync(join(root, `${path}.tmp`), text);
-  for (let attempt = 0; ; attempt++) {
+  // Tried until a deadline rather than a count: on a loaded machine the watcher's read of the file, every 50 ms, can
+  // hold it past any fixed number of short waits.
+  const end = Date.now() + 10000;
+  for (;;) {
     try {
       return renameSync(join(root, `${path}.tmp`), join(root, path));
     } catch (error) {
-      if (attempt >= 50 || !['EPERM', 'EACCES', 'EBUSY'].includes(error?.code)) throw error;
+      if (Date.now() > end || !['EPERM', 'EACCES', 'EBUSY'].includes(error?.code)) throw error;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
     }
   }

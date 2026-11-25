@@ -8,16 +8,20 @@
  * is sent anywhere; a file that is not on this machine is fetched once, as for `check` and `build`.
  */
 import { ensureLexleanWasm, lexleanModule } from './lexlean-wasm.mjs';
-import { ensureModelKernel, openModelKernel } from './model-prove.mjs';
+import { ensureModelKernel, openModelKernel, proofsHere } from './model-prove.mjs';
 import { relex, reprove } from './proof-record.mjs';
 
-/** `(holoBytes) => reprove(holoBytes, { kernel })`, the kernel being this machine's. */
+/**
+ * `(holoBytes) => reprove(holoBytes, { kernel, proofs })`, the kernel being this machine's and the proofs those it keeps or
+ * the stores it knows hold by the model's key (model-prove.mjs, `proofsHere`): judged by the kernel instead of found again.
+ */
 export function reproveHere({ env = process.env, log = () => {} } = {}) {
   const kernel = async () => {
     await ensureModelKernel({ env, log });
     return openModelKernel({ env });
   };
-  return (holoBytes) => reprove(holoBytes, { kernel });
+  const proofs = proofsHere({ env });
+  return (holoBytes) => reprove(holoBytes, { kernel, proofs });
 }
 
 /** `(holoBytes) => relex(holoBytes, { lexlean })`, LexLean being this machine's. */

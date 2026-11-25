@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { kappa } from '../src/blake3.mjs';
 import { HOLOSPACE_PAGE } from '../src/holospace-link.mjs';
 import { parseGithubTarget, pushToGithub, linkOf } from '../src/push-github.mjs';
+import { parseHoloLink, storeUrl } from '../src/journey/stores.mjs';
 
 const holo = new TextEncoder().encode('a holo, for the test');
 const label = kappa(holo);
@@ -22,7 +23,7 @@ function github({ repo = { private: false, visibility: 'public', default_branch:
         files.set(name, new Uint8Array(Buffer.from(JSON.parse(init.body).content, 'base64')));
         return json(201, {});
       }
-      return files.has(name) ? json(200, {}) : json(404, {});
+      return files.has(name) ? json(200, { content: Buffer.from(files.get(name)).toString('base64'), sha: 'held' }) : json(404, {});
     }
     const name = u.pathname.split('/').at(-1);
     const bytes = raw ?? files.get(name);
@@ -65,6 +66,28 @@ test('a push is refused where a stranger could not open it, or where nothing can
 test('no link is given while the address serves other bytes', async () => {
   const gh = github({ raw: new TextEncoder().encode('other bytes') });
   await assert.rejects(pushToGithub(holo, { owner: 'me', repo: 'apps', branch: null }, { token: 't', fetch: gh.fetch, wait: 600 }), { code: 'push.unconfirmed' });
+});
+
+test("a push puts the model's proofs beside the holo, by their label and the model's key, and gives the holo link", async () => {
+  const gh = github();
+  const target = { owner: 'me', repo: 'apps', branch: null };
+  const bundle = new TextEncoder().encode('{"schema":"prism/kernel-proofs/1"}');
+  const key = kappa(new TextEncoder().encode('the model key'));
+  const derived = `derived/${key.slice(7)}`;
+  const proofs = { key, bytes: bundle, theorems: 2 };
+  const result = await pushToGithub(holo, target, { token: 't', fetch: gh.fetch, proofs });
+  assert.equal(result.holo, `holo://${label}?from=github:me/apps`);
+  assert.deepEqual(parseHoloLink(result.holo), { label, stores: [storeUrl('github:me/apps')] });
+  assert.deepEqual(gh.files.get(kappa(bundle).slice(7)), bundle);
+  assert.equal(new TextDecoder().decode(gh.files.get(derived)), `${kappa(bundle)}\n`);
+  assert.deepEqual(result.proofs, { key, label: kappa(bundle), theorems: 2, size: bundle.byteLength, written: true });
+  // Pushed again, nothing is written; a key that leads elsewhere is written again to lead here.
+  assert.equal((await pushToGithub(holo, target, { token: 't', fetch: gh.fetch, proofs })).proofs.written, false);
+  gh.files.set(derived, new TextEncoder().encode('blake3:elsewhere'));
+  assert.equal((await pushToGithub(holo, target, { token: 't', fetch: gh.fetch, proofs })).proofs.written, true);
+  assert.equal(new TextDecoder().decode(gh.files.get(derived)), `${kappa(bundle)}\n`);
+  // A branch other than the default is named in the link.
+  assert.equal((await pushToGithub(holo, { ...target, branch: 'pages' }, { token: 't', fetch: gh.fetch })).holo, `holo://${label}?from=github:me/apps@pages`);
 });
 
 test('linkOf names the app by its label and the store, nothing else', () => {

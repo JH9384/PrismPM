@@ -357,6 +357,20 @@ Feature: sdk
     Then every file of the canonical template and of the app is listed in byte order with the model in app, and nothing init or the build wrote for itself
     And run serves it as it is on disk at each request, a holo outside a template project has none, and a project past the limits is neither served nor published
 
+  @DK-57 @build
+  Scenario: A holo is named anywhere by one link, holo://blake3:<hex>, with ?from=<store> naming the Prism stores that keep it, github:<owner>/<repo>[@<branch>] or an https address. prism-code push github: prints the link beside the holospace link and remembers the store; prism-code run holo://... and the holospace page (space.html#holo://...) resolve it as Hologram's KappaSync fetches: the stores the link names, then those the machine or browser learned, asked in order, and only bytes that are the label are taken, a store that serves other bytes being skipped, and the store they came from is learned. A link that is not holo://blake3:<64 hex> with only from stores is refused with holo.link, one no store asked holds with holo.unresolved, and a store outside the serverless boundary is never asked.
+    Given a holo kept in one store, a store that serves other bytes under its label, and a home that knows no store
+    When the holo link is read, written by push, and resolved over the stores it names and then over those learned
+    Then the bytes taken are the label's, from the store that holds them, the forged store is skipped and the store is learned
+    And a link of another form is refused with holo.link, one no store holds with holo.unresolved, and a store outside the boundary is never asked
+
+  @DK-58 @build
+  Scenario: A model's proofs are found once and checked everywhere else: a build keeps the proofs it found for every theorem as one bundle, prism/kernel-proofs/1, named by its BLAKE3 label and led to by a derivation key over the model's semantic_id, the kernel, its library and the lowering, and prism-code push github: publishes the bundle and derived/<key> beside the holo. A build, a re-proof and a holospace that meet the same model ask for the bundle by that key, kept here and then in the stores they know, and Lean's kernel judges its lines in that run, each theorem bound to the statement the lowering declared (LexBind.<name> : LexStmt.<name>); a bundle with a line that is not a name, level, expression or theorem, that leaves a theorem out, that the kernel does not accept whole, or under which a theorem would rest on axioms it does not declare, is set aside and the proofs are found again. The verdicts, and the proof record a holo carries, are the same either way.
+    Given the loan, seat and template-contract models proved once, their proofs kept by each model's key
+    When each is proved again from the kept bundle, and from bundles altered to add an axiom, swap two statements or leave a theorem out
+    Then the kept bundle proves every theorem with the same verdicts and the same proof record, and nothing is found again
+    And every altered bundle is set aside by its reason and the proofs are found again, proving every theorem
+
   @DK-44 @build
   Scenario: The prism-code system and auth command groups are the CLI of prism.system and prism.auth: system info and version name the package, the holo format, the runtime and the toolchain and builder image the project's prismpm.lock pins, events replays and follows create, start, die and destroy from the container store with since, until and filters, df counts every record and prune removes exited containers only and asks first unless forced; auth login checks the credential with the registry before storing it where Docker would, refuses a password on the command line, and no password reaches stdout, stderr or an error in any spelling, and logout names an ambient token it cannot clear.
     Given a PRISM_HOME with containers, a project with a prismpm.lock, a Docker config folder and an in-process registry

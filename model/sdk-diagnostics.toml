@@ -606,6 +606,16 @@ capability = "DK-41"
 statement = "The identities a holo states are not the identities of its bytes."
 
 [[error]]
+code = "holo.link"
+capability = "DK-57"
+statement = "A holo link is not holo://blake3:<64 hex digits> followed only by from=<store>, each store github:<owner>/<repo>[@<branch>] or an https address; nothing is fetched."
+
+[[error]]
+code = "holo.unresolved"
+capability = "DK-57"
+statement = "No store a holo link names, and none this machine knows, serves bytes that are the label the link names; bytes that are not that label are never taken, and nothing is run."
+
+[[error]]
 code = "identity_mismatch"
 class = "IdentityMismatchError"
 capability = "CT-12"

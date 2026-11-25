@@ -47,11 +47,11 @@ export function createSealer(dir, { inputs = null, env = process.env } = {}) {
     }
     const { wasmSnapshot } = await import('../journey/lexlean-wasm.mjs');
     const { kernelRecord } = await import('../journey/prove-core.mjs');
-    const { openModelKernel } = await import('../journey/model-prove.mjs');
+    const { openModelKernel, proofsHere } = await import('../journey/model-prove.mjs');
     const { EVALUATOR_GUEST } = await import('../journey/model-guest.mjs');
     const snap = await wasmSnapshot(dir, { env });
     if (!snap.ok) throw new PrismCodeError('edit.model', 'LexLean refused the model, so a page cannot be sealed until it checks');
-    const record = await kernelRecord(snap.snapshot, await openModelKernel({ env }));
+    const record = await kernelRecord(snap.snapshot, await openModelKernel({ env }), { proofs: proofsHere({ env }) });
     const proof = record.kernel && record.library && !record.refusal ? record : null;
     const sources = [...projectFiles(dir)].map(([path, bytes]) => ({ path: path.slice(1), bytes })).filter((file) => isSourcePath(file.path));
     const evaluator = readFileSync(new URL(`../journey/${EVALUATOR_GUEST.file}`, import.meta.url));

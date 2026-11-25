@@ -587,6 +587,11 @@
       "name": "volume"
     },
     {
+      "kind": "flag",
+      "place": "--watch",
+      "name": "watch"
+    },
+    {
       "kind": "namespace",
       "place": "prism-code container",
       "name": "container"

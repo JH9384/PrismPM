@@ -256,11 +256,12 @@ async function proveRuleApp(dir, session, { log, where, snapshot, gaps, kernel, 
  * its holo needs Lean's export, Rust and WebAssembly, which no step runs
  * without an image yet.
  */
-async function buildUnheld(dir, session, { log = () => {}, env = process.env, snapshot = null, gaps = gapLedger(), kernel = null, modelKernel = null, remote = null, wasm = null, sources = true, root = null } = {}) {
-  wasm ??= wasmProbe(await lexleanReady({ env, log }));
+async function buildUnheld(dir, session, { log = () => {}, env = process.env, snapshot = null, gaps = gapLedger(), kernel = null, modelKernel = null, remote = null, wasm = null, sources = true, root = null, reuse = null } = {}) {
+  // A reused model (build-cache.mjs) runs no LexLean, so its WebAssembly is not looked for or admitted again.
+  wasm ??= reuse ? wasmProbe(true) : wasmProbe(await lexleanReady({ env, log }));
   if (remote === 'github') return { ...failure(new PrismCodeError('build.publish-unavailable', `Publishing to GitHub writes the template's ID rows, scenarios and tests, and this prism-code does not yet write them from the model's semantic snapshot. ${NO_SERVER_BUILD}`)), stage: 'build' };
   if (isRuleApp(session)) return buildRuleApp(dir, session, { log, env, snapshot, gaps, kernel, wasm });
-  return buildModelApp(dir, session, { log, env, snapshot, gaps, kernel: modelKernel, wasm, sources, root });
+  return buildModelApp(dir, session, { log, env, snapshot, gaps, kernel: modelKernel, wasm, sources, root, reuse });
 }
 
 /**
@@ -311,7 +312,7 @@ function carriedSources(dir) {
  * holo alone can prove it again (proof-record.mjs). What is written is then read back as any holo is, and must
  * verify and answer its own acceptance vectors. A model the evaluator guest does not run yet is refused, by name, and nothing is written.
  */
-async function buildModelApp(dir, session, { log, env, snapshot, gaps, kernel, wasm, sources = true, root = null }) {
+async function buildModelApp(dir, session, { log, env, snapshot, gaps, kernel, wasm, sources = true, root = null, reuse = null }) {
   const started = Date.now();
   let frontend;
   try {
@@ -319,10 +320,13 @@ async function buildModelApp(dir, session, { log, env, snapshot, gaps, kernel, w
   } catch (error) {
     return { ...failure(error), stage: 'prove' };
   }
-  const provedNow = await proveModel(dir, session, { log, frontend, snapshot, gaps, kernel, env });
+  // A model whose every input a past build judged (build-cache.mjs, the model key) is that model: its snapshot, proof
+  // record and theorems are taken as that build kept them, and only the holo is written again.
+  if (reuse) log("The model is the one an earlier build judged, by the κ of its inputs: its snapshot and proof record are reused; only the holo is written again.");
+  const provedNow = reuse ? { ok: true, theorems: reuse.theorems } : await proveModel(dir, session, { log, frontend, snapshot, gaps, kernel, env });
   if (!provedNow.ok) return { ...provedNow, stage: 'prove' };
-  let taken;
-  try {
+  let taken = reuse ? { snapshot: reuse.snapshot, bytes: reuse.snapshotBytes } : null;
+  if (!taken) try {
     // LexLean's exact bytes name the snapshot in the holo's records; a stand-in for LexLean has none.
     taken = snapshot ? { snapshot: await snapshot(dir), bytes: null } : await wasmSnapshot(dir, { env });
   } catch (error) {
@@ -330,8 +334,8 @@ async function buildModelApp(dir, session, { log, env, snapshot, gaps, kernel, w
   }
   // The record of the proof is the kernel's verdict as a re-proof reaches it: from the snapshot alone, judged now.
   // It names the snapshot's exact bytes, so a stand-in for LexLean, which has none, gets no record.
-  let proof = null;
-  if (taken.bytes) {
+  let proof = reuse ? reuse.proof : null;
+  if (!reuse && taken.bytes) {
     try {
       const { kernelRecord } = await import('./prove-core.mjs');
       const record = await kernelRecord(taken.snapshot, kernel ?? (await (await import('./model-prove.mjs')).openModelKernel({ env })));
@@ -381,6 +385,9 @@ async function buildModelApp(dir, session, { log, env, snapshot, gaps, kernel, w
     semanticId: `sha256:${built.semanticId}`,
     bytes: built.bytes.length,
     theorems: provedNow.theorems,
+    // What this build judged, for build-cache.mjs to keep under the model's key.
+    kept: ok && taken.bytes && proof ? { snapshotBytes: taken.bytes, proof, theorems: provedNow.theorems } : null,
+    reused: reuse !== null,
     vectors: { passed: acceptance.passed, total: acceptance.total },
     // The vectors the built holo just answered as the model states, as bytes, for a caller that judges them further
     // (the template contract's R5 looks for a refusal among them). Empty unless every vector passed.

@@ -30,7 +30,7 @@ const sha = (bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex'
 
 test('every starter file is the bytes its index names, and no starter names a spec', () => {
   const all = starters();
-  assert.deepEqual(Object.keys(all).sort(), ['decision-app', 'rule-app', 'stateful-app']);
+  assert.deepEqual(Object.keys(all).sort(), ['arcade-app', 'decision-app', 'rule-app', 'stateful-app']);
   for (const [name, s] of Object.entries(all)) {
     assert.ok(s.files[`src/${s.module}.lex.tex`], `${name} carries its module`);
     for (const [path, want] of Object.entries(s.files)) {

@@ -33,6 +33,11 @@
     },
     {
       "kind": "verb",
+      "place": "prism-code eval",
+      "name": "eval"
+    },
+    {
+      "kind": "verb",
       "place": "prism-code export",
       "name": "export"
     },
@@ -563,6 +568,11 @@
     },
     {
       "kind": "flag",
+      "place": "--vectors",
+      "name": "vectors"
+    },
+    {
+      "kind": "flag",
       "place": "--verbose",
       "name": "verbose"
     },
@@ -575,6 +585,11 @@
       "kind": "flag",
       "place": "--volume",
       "name": "volume"
+    },
+    {
+      "kind": "flag",
+      "place": "--watch",
+      "name": "watch"
     },
     {
       "kind": "namespace",

@@ -39,7 +39,8 @@
  *                                                     watch the project, rebuild and re-check on every change, serve the local studio
  *   prism-code edit [<dir>] [--port N] [--no-open] [--project <dir>]
  *                                                     run the app and change its page on screen or in code, each change a sealed version
- *   prism-code push <app.holo> <reference>            put the holo and its attestations in a registry or a local store
+ *   prism-code push <app.holo> <reference>            put the holo and its attestations in a registry or a local store,
+ *                                                     or, to github:<owner>/<repo>, publish it with one link anyone opens
  *   prism-code pull <reference> [<out.holo>]          fetch a holo, verify it, then write it
  *   prism-code build [<dir>] [--out <dir>] [--no-sources] [--json]  check, then write the app, in this process
  *   prism-code verify <app.holo | dir> [--json]      replay every acceptance vector and prove the holo again; for a project, check it again first
@@ -88,10 +89,13 @@ const { version } = require('../package.json');
 const USAGE = `prism-code ${version}
 
 Usage:
-  prism-code run [<project>] [<input> | --input <text>] [--rm] [--port N] [--host H]
+  prism-code run [<project>] [<input> | --input <text>] [--rm] [--port N] [--host H] [--watch] [--no-open]
                                                     in a project, or given its folder: build it when the model changed,
                                                     proving every theorem and replaying every vector in this process,
-                                                    then run exactly the holo that build wrote, pinned by its digest
+                                                    then run exactly the holo that build wrote, pinned by its digest,
+                                                    and open it in the browser on a terminal (--no-open: do not).
+                                                    --watch builds it again on every save, reusing what did not change,
+                                                    and every open page, the app's and its holospace, opens the new holo
   prism-code run <app.holo> [--policy <file>] [--capabilities <file>] [--capability-set <name>] [--record <file>] [--port N] [--host H]
                                                     check the holo, then serve its view; POST /_hologram/intent
                                                     dispatches. A holo that fails check is refused (exit 1, 2 for
@@ -169,6 +173,11 @@ Usage:
                                                     put the holo in an OCI registry or a local store, each attestation
                                                     a referrer; a signer also signs a statement naming the manifest;
                                                     with no holo, the image of that name in the local image store
+  prism-code push [<app.holo>] github:<owner>/<repo>[@<branch>]
+                                                    publish the holo to a public GitHub repository, named by its BLAKE3
+                                                    label, read it back, and print one link that opens it in any
+                                                    browser, which takes the bytes only if they are that label; with no
+                                                    holo, in a project: build it and publish what the build wrote
   prism-code pull <reference> [<out.holo> | dir://store:tag] [--policy <file>] [--store <dir>]
                                                     fetch a holo and write it only after it verifies: digests, archive,
                                                     verdict, attestations; the verify-attestation flags add a signer policy;
@@ -183,6 +192,14 @@ Usage:
                                                     the model, then Lean's kernel, as WebAssembly, proves every theorem.
                                                     All in this process; writes nothing. Exit 0 passed, 1 a theorem is not
                                                     proved or the template contract is broken, 2 the manifest or the model
+                                                    does not check
+  prism-code eval [<request>...] [--project <dir>] [--vectors] [--json]
+                                                    what the model on disk answers each request, before anything is
+                                                    built: LexLean as WebAssembly reads the model and its own program
+                                                    runs each request on a fresh instance. --vectors also runs every
+                                                    acceptance vector the model states and says which it no longer
+                                                    answers as stated. Proves nothing, writes nothing. Exit 0 every
+                                                    answer came, 1 a request faulted or a vector differs, 2 the model
                                                     does not check
   prism-code build [<dir>] [--project <dir>] [--out <dir>] [--no-sources] [--json]
                                                     check, then write the app under .prism/build with nothing compiled,
@@ -567,6 +584,8 @@ async function commandExport(positional, options) {
 async function commandTransfer(verb, positional, options) {
   const bad = missingValue(options);
   if (bad) return usage(`--${bad} takes a value`);
+  // A push to GitHub publishes for browsers (push-github.mjs, a client concern); every other push goes to a registry or store.
+  if (verb === 'push' && /^github:/.test(positional.at(-1) ?? '')) return (await import('../src/push-github.mjs')).runPushGithub(positional, options, usage);
   const cli = await import('../src/push-pull-cli.mjs');
   return verb === 'push' ? cli.runPush(positional, options, usage) : cli.runPull(positional, options, usage);
 }
@@ -730,18 +749,23 @@ async function buildToRun(dir, options) {
     process.stderr.write(`running ${basename(kept.path)}, the build of the model as it is on disk\n`);
     return pinned(kept.path);
   }
-  const built = await model.modelBuild(dir, { project: options.project ?? null });
+  // The model changed: say what runs while it is checked, proved and built, rather than leave the terminal silent.
+  process.stderr.write('building: the project changed since its last build\n');
+  const built = await model.modelBuild(dir, { project: options.project ?? null, log: (line) => process.stderr.write(`  ${line}\n`) });
   if (built.code !== 0) {
     process.stderr.write(model.formatReport(built.report));
     process.stderr.write('run refused: the project did not build. Fix what the report names, then run again.\n');
     return { code: built.code };
   }
-  const { artifact, theoremsVerified, vectorsPassed } = built.report.summary;
+  const { artifact, theoremsVerified, vectorsPassed, reused } = built.report.summary;
   if (!/\.holo$/i.test(artifact)) {
     process.stderr.write(`run refused: the project builds ${artifact}, which is not a holo; replay it with prism-code verify\n`);
     return { code: CHECK_EXIT.NO_VERDICT };
   }
-  process.stderr.write(`built ${artifact}: ${theoremsVerified} theorem${theoremsVerified === 1 ? '' : 's'} proved, ${vectorsPassed} acceptance vector${vectorsPassed === 1 ? '' : 's'} replayed, in this process\n`);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  process.stderr.write(reused
+    ? `built ${artifact}: ${plural(theoremsVerified, 'theorem')} proved by the earlier build that judged this model\n`
+    : `built ${artifact}: ${plural(theoremsVerified, 'theorem')} proved, ${plural(vectorsPassed, 'acceptance vector')} replayed, in this process\n`);
   return pinned(artifact);
 }
 
@@ -773,7 +797,16 @@ async function reprovedToRun(path) {
 
 async function commandRun(positional, options) {
   if (positional.length > 2) return usage('run takes one artifact and at most one input');
+  // `--watch` keeps a project running as it changes: every save is built again (only what changed, build-cache.mjs),
+  // and every open page, the app's own and its holospace, opens the new holo.
+  const watching = options.watch === true;
+  // On a terminal, run opens the app in the browser itself, unless told not to; a script or CI gets the address only.
+  const opening = options['no-open'] !== true && process.stdout.isTTY === true && !process.env.CI;
+  delete options['no-open'];
+  const watched = { path: positional[0] ?? '.', project: options.project ?? null };
+  delete options.watch;
   // No artifact, or a project folder: build the project and run what it built.
+  if (watching && positional.length > 0 && !isProject(positional[0], options.project ?? null)) return usage('--watch builds a project as it changes; name a project folder, or run it in one, not a holo');
   if (positional.length === 0 || isProject(positional[0], options.project ?? null)) {
     if (positional.length === 0 && !isProject('.', options.project ?? null)) return usage('run takes a holo, or runs the project in this folder: there is no project here');
     if (options.policy !== undefined || options['allow-unverified'] !== undefined) return usage('--policy and --allow-unverified judge a holo; a project is built and proved here before it runs');
@@ -822,18 +855,76 @@ async function commandRun(positional, options) {
   // template's own tree (template-workspace.mjs). The holo itself carries only what decides its model.
   const { workspaceOfHolo } = await import('../src/template-workspace.mjs');
   const project = workspaceOfHolo(positional[0]);
-  const { url, holospaceUrl, close } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell, workspace: project?.read ?? null });
-  if (holospaceUrl) process.stdout.write(`open: ${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}\n`);
+  const { url, holospaceUrl, close, swap } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell, workspace: project?.read ?? null, live: watching });
+  const opens = holospaceUrl ? `${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}` : url;
+  if (holospaceUrl) process.stdout.write(`open: ${opens}\n`);
   process.stdout.write(`${app.name ?? 'application'} (${app.kind}) at ${url}\n`);
   process.stdout.write(app.capabilities.set === null ? 'capabilities: none granted\n' : `capabilities: set ${app.capabilities.set} of ${options.capabilities}\n`);
   if (app.world?.contract) process.stdout.write(`world: ${app.world.contract} within the grant, ${app.world.pure ? 'pure' : `impure (${app.world.effects.join(', ')})`}\n`);
   if (options.record) process.stdout.write(`recording: every dispatch to ${options.record}\n`);
   process.stdout.write(gate.verdict?.passed ? `check: passed, ${gate.verdict.level}, policy ${gate.verdict.policy.name}\n` : 'check: NOT PASSED, running unverified\n');
   if (holospaceUrl && project) process.stdout.write(`workspace: ${project.root}, shown in the IDE as the template keeps it\n`);
+  const stopWatching = watching ? await watchProject(watched, options, swap) : () => {};
+  // The browser opens once everything is said, on the server that is now listening.
+  if (opening) (await import('../src/dev-cli.mjs')).openBrowser(opens);
   await new Promise((done) => {
-    for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => close().then(done));
+    for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { stopWatching(); close().then(done); });
   });
   return 0;
+}
+
+// What a save writes that is not an edit: build output, tools' state, and the files a build writes itself.
+const NOT_AN_EDIT = /(^|[\\/])(\.prism|\.lexlean|\.lake|node_modules|\.git|\.claude|\.agents|\.qortara)([\\/]|$)|(^|[\\/])(session\.json|CONFORMANCE\.md)$/;
+
+/**
+ * `run --watch`: build the project again after each save and serve what it built. A build reuses what did not change
+ * (build-cache.mjs), so a page edit is written in about a second and nothing unchanged is proved again; the new holo
+ * runs under a policy that pins it by digest, as the first did, and `swap` tells every open page its label. A save
+ * that does not build leaves the last build serving and prints why. Resolves a function that stops watching.
+ */
+async function watchProject(watched, options, swap) {
+  const { watch } = await import('node:fs');
+  const model = await import('../src/model-cli.mjs');
+  const root = resolve(watched.path);
+  let timer = null;
+  let building = false;
+  let again = false;
+  const rebuild = async () => {
+    if (building) {
+      again = true;
+      return;
+    }
+    building = true;
+    const started = Date.now();
+    try {
+      const built = await model.modelBuild(watched.path, { project: watched.project });
+      if (built.code !== 0) {
+        process.stderr.write(model.formatReport(built.report));
+        process.stderr.write('watch: this change does not build; the last build is still served\n');
+      } else {
+        const path = resolve(built.report.summary.artifact);
+        const next = await open(path, { ...options, policy: await pinnedPolicy(path, 'built-here') });
+        const { label, changed } = swap(next, new Uint8Array(await readFile(path)));
+        const reused = built.report.summary.reused;
+        process.stdout.write(`watch: ${label} served in ${Date.now() - started} ms${reused?.build ? ', every input as before' : reused?.model ? ', the model as before: only the page was built again' : ', proved again'}; ${changed ? 'open pages reload' : 'the holo is unchanged: no page reloads'}\n`);
+      }
+    } catch (error) {
+      process.stderr.write(`watch: ${error?.message ?? error}\n`);
+    } finally {
+      building = false;
+      if (again) {
+        again = false;
+        rebuild();
+      }
+    }
+  };
+  const watcher = watch(root, { recursive: true }, (event, file) => {
+    if (!file || NOT_AN_EDIT.test(String(file))) return;
+    clearTimeout(timer);
+    timer = setTimeout(rebuild, 60);
+  });
+  process.stdout.write(`watch: building ${root} again on every save\n`);
+  return () => watcher.close();
 }
 
 async function commandManifest(positional, options) {
@@ -921,6 +1012,19 @@ async function commandModel(verb, positional, options) {
   else if (verb === 'check' || (verb === 'build' && options.check)) result = await model.modelCheck(positional[0], shared);
   else if (verb === 'build') result = await model.modelBuild(positional[0], { ...shared, out: options.out ?? null, sources: options['no-sources'] !== true });
   else result = await model.modelVerify(positional[0], { ...shared, policy: options.policy ?? null });
+  process.stdout.write(options.json ? `${JSON.stringify(result.report, null, 2)}\n` : model.formatReport(result.report));
+  return result.code;
+}
+
+/** `eval`: what the model on disk answers, before anything is built (src/model-cli.mjs, modelEval). */
+async function commandEval(positional, options) {
+  const unknown = Object.keys(options).find((name) => !['project', 'vectors', 'json'].includes(name));
+  if (unknown) return usage(`eval has no option --${unknown}`);
+  const bad = missingValue(options);
+  if (bad) return usage(`--${bad} takes a value`);
+  if (positional.length === 0 && options.vectors !== true) return usage('eval takes one or more requests, or --vectors');
+  const model = await import('../src/model-cli.mjs');
+  const result = await model.modelEval(null, { project: options.project ?? null, requests: positional, vectors: options.vectors === true });
   process.stdout.write(options.json ? `${JSON.stringify(result.report, null, 2)}\n` : model.formatReport(result.report));
   return result.code;
 }
@@ -1076,6 +1180,8 @@ ${error.remediation}
     case 'build':
     case 'verify':
       return commandModel(command, positional, options);
+    case 'eval':
+      return commandEval(positional, options);
     default:
       return commandPlugin(command, rest);
   }

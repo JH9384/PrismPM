@@ -12,6 +12,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createPrism, loadArchive, loadClosure } from './index.mjs';
 import { createAuth } from './auth.mjs';
 import { fail } from './errors.mjs';
+import { kappa } from './blake3.mjs';
 import { fileImageStore, imagesDirectory } from './image-store.mjs';
 
 /** Whether anything is at this path; the client opens a stored image only when nothing is (#347). */
@@ -56,6 +57,30 @@ const CONTENT_TYPES = {
  * code writes them; inline and remote scripts are not.
  */
 export const VIEW_CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+
+/** `run --watch`: the events that say a new holo is served, and the script that listens to them. */
+export const LIVE_EVENTS_PATH = '/_hologram/live';
+export const LIVE_SCRIPT_PATH = '/_hologram/live.js';
+// The app's own page reloads; the holospace page opens the new holo by its label, which it admits only if the bytes
+// served at /_hologram/app.holo are that label. The first event names the holo already open and changes nothing.
+const LIVE_SCRIPT = `(() => {
+  let open = null;
+  const events = new EventSource('/_hologram/live');
+  events.addEventListener('holo', (event) => {
+    const label = event.data;
+    if (open === null) { open = label; return; }
+    if (label === open) return;
+    open = label;
+    if (location.pathname.endsWith('/space.html')) {
+      const asked = new URLSearchParams(location.hash.slice(1));
+      asked.set('app', label);
+      asked.set('holo', '/_hologram/blake3/' + label.slice(7));
+      location.hash = asked.toString();
+      location.reload();
+    } else location.reload();
+  });
+})();
+`;
 
 function toPath(source) {
   if (source instanceof URL) return fileURLToPath(source);
@@ -217,6 +242,8 @@ function readBody(request, limit) {
 
 /** Where a served holo is, beside its page: under the reserved `_hologram/` path, so no page file can take it. */
 export const SERVED_HOLO_PATH = '/_hologram/app.holo';
+/** Where a served holo is also found by its κ-label: `/_hologram/blake3/<64 hex>`. */
+export const SERVED_LABEL_PATH = '/_hologram/blake3/';
 /** Where the holospace page is served, beside the app: one origin for both, so the page reads the holo as its own. */
 export const SERVED_SHELL_PATH = '/holospace/';
 /** Where the template project the holo was built in is served, beside the holo (template-workspace.mjs). */
@@ -326,11 +353,25 @@ async function shellFile(shell, release, path) {
  * With `workspace` too (a function giving the template project's workspace, template-workspace.mjs), it is served at
  * `SERVED_WORKSPACE_PATH`, read again on each request, so the IDE shows the project's own tree as it is on disk now.
  */
-export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, shell = null, workspace = null } = {}) {
-  const files = app.view.files;
-  const entry = app.view.entry ?? 'index.html';
+export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, shell = null, workspace = null, live = false } = {}) {
+  // With `live` (`run --watch`), `swap` replaces the app and its holo while the server runs, and every page this
+  // server gives, the app's own and the holospace's, is told the new holo's label and opens it again. The script that
+  // listens is added to the page as it is served, never to the holo, and only while live.
+  let current = app;
+  let files = app.view.files;
+  let entry = app.view.entry ?? 'index.html';
   const bodyLimit = 65536 + (app.limits?.request ?? 65536);
-  const holoBytes = holo instanceof Uint8Array ? Buffer.from(holo) : null;
+  let holoBytes = holo instanceof Uint8Array ? Buffer.from(holo) : null;
+  let label = holoBytes ? kappa(new Uint8Array(holoBytes)) : null;
+  // Every holo this server has given, by label: the one running and, while live, the ones before it this run.
+  const served = new Map(label ? [[label, holoBytes]] : []);
+  const listeners = new Set();
+  const withLive = (name, bytes) => {
+    if (!live || !/\.html$/.test(name)) return bytes;
+    const text = Buffer.from(bytes).toString('utf8');
+    const tag = `<script src="${LIVE_SCRIPT_PATH}"></script>`;
+    return Buffer.from(text.includes('</body>') ? text.replace('</body>', () => `${tag}</body>`) : `${text}${tag}`);
+  };
   const hosted = holoBytes !== null && typeof shell?.base === 'string' && typeof shell?.dir === 'string';
   // The release kept is served at once, for as long as this server runs, so a page never mixes two releases; the one
   // published is kept in the background, whole, and served from the next run on. A first run, with none kept, takes
@@ -346,6 +387,26 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
       if (body === null) { response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found'); return; }
       response.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
       response.end(request.method === 'HEAD' ? undefined : body);
+      return;
+    }
+    if (live && url.pathname === LIVE_EVENTS_PATH) {
+      response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+      response.write(`event: holo\ndata: ${label ?? ''}\n\n`);
+      listeners.add(response);
+      request.on('close', () => listeners.delete(response));
+      return;
+    }
+    if (live && url.pathname === LIVE_SCRIPT_PATH) {
+      response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+      response.end(LIVE_SCRIPT);
+      return;
+    }
+    // A holo this server gives, by its κ-label: one address per holo, so no cache between a page and this server can
+    // hand back an earlier holo for a later one. Bytes are only ever the label's own.
+    const named = url.pathname.startsWith(SERVED_LABEL_PATH) ? served.get(`blake3:${url.pathname.slice(SERVED_LABEL_PATH.length)}`) : undefined;
+    if (hosted && named !== undefined) {
+      response.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': named.length, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
+      response.end(request.method === 'HEAD' ? undefined : named);
       return;
     }
     if (hosted && (url.pathname === SERVED_HOLO_PATH || url.pathname.startsWith(SERVED_SHELL_PATH))) {
@@ -364,8 +425,9 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
         response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found');
         return;
       }
-      response.writeHead(200, { 'content-type': CONTENT_TYPES[extname(path)] ?? found.type ?? 'application/octet-stream', 'content-length': found.bytes.length, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
-      response.end(request.method === 'HEAD' ? undefined : found.bytes);
+      const served = path === 'space.html' ? withLive(path, found.bytes) : found.bytes;
+      response.writeHead(200, { 'content-type': CONTENT_TYPES[extname(path)] ?? found.type ?? 'application/octet-stream', 'content-length': served.length, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+      response.end(request.method === 'HEAD' ? undefined : served);
       return;
     }
     if (request.method === 'POST' && url.pathname === '/_hologram/intent') {
@@ -375,7 +437,7 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
         if (body.version !== INTENT_VERSION || body.name !== INTENT_NAME || typeof body.payload !== 'string') {
           throw new Error('not an application.invoke intent');
         }
-        const result = await app.dispatch(encoder.encode(body.payload));
+        const result = await current.dispatch(encoder.encode(body.payload));
         outputs = [decoder.decode(result)].slice(0, MAX_INTENT_OUTPUTS);
       } catch (error) {
         response.writeHead(400, { 'content-type': 'application/json; charset=utf-8' });
@@ -391,7 +453,7 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
       return;
     }
     const name = url.pathname === '/' ? entry : decodeURIComponent(url.pathname.slice(1));
-    const content = files.get(name);
+    const content = files.get(name) ? withLive(name, files.get(name)) : null;
     if (!content) {
       response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found');
       return;
@@ -416,7 +478,28 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
     url: urlOf,
     holospaceUrl: hosted ? new URL(`${SERVED_SHELL_PATH}space.html`, urlOf).href : null,
     shellSynced,
-    close: () => new Promise((resolveClose) => server.close(() => resolveClose())),
+    /**
+     * `live` only: serve `next` and its holo from now on, and tell every page listening the new holo's label. A holo
+     * with the label already running reloads no page, so a save that changes nothing keeps every page's state.
+     * Returns `{ label, changed }`.
+     */
+    swap: (next, nextHolo) => {
+      if (!live) throw new TypeError('swap needs a server started with live');
+      const before = label;
+      current = next;
+      files = next.view.files;
+      entry = next.view.entry ?? 'index.html';
+      if (nextHolo instanceof Uint8Array) holoBytes = Buffer.from(nextHolo);
+      label = holoBytes ? kappa(new Uint8Array(holoBytes)) : null;
+      if (label) served.set(label, holoBytes);
+      const changed = label === null || label !== before;
+      if (changed) for (const listener of listeners) listener.write(`event: holo\ndata: ${label ?? ''}\n\n`);
+      return { label, changed };
+    },
+    close: () => new Promise((resolveClose) => {
+      for (const listener of listeners) listener.end();
+      server.close(() => resolveClose());
+    }),
   };
 }
 

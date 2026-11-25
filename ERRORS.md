@@ -1028,6 +1028,7 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `edit.refused` |  | `DK-53` | An edit the editor does not make: a request from another origin or not JSON, a value that is not a token the page defines or the editor's scale declares, a property or selector the editor does not write, or a file that is not the page's or is prism.js; nothing is written. |
 | `edit.source` |  | `DK-53` | An on-screen edit names an element whose text index.html does not hold as plain text, or a page that links no stylesheet of its own; nothing is written. |
 | `edit.store` |  | `DK-53` | A file kept by prism-code edit does not derive to the BLAKE3 label it is kept under, or a label is not a BLAKE3 label; the version is not written back. |
+| `eval.model` |  | `DK-46` | prism-code eval was asked for an answer from a model LexLean refuses, so the model has no program to run; nothing is answered, and check names what to fix. |
 | `export.directory` |  | `OC-11` | The export directory or the release tarball cannot be read: the directory is absent or unreadable, or the tarball is not a well-formed ustar archive. |
 | `export.exists` |  | `OC-11` | A file or directory the export would write already exists; an export never replaces one. |
 | `export.reference` |  | `OC-11` | The release reference given to export is not a registry-qualified immutable reference, NAME@sha256:DIGEST. |
@@ -1117,6 +1118,14 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `publish-model.identity` |  | `DK-46` | The holo names no model identity in its provenance, so a model published beside it could be held to nothing; publish-model writes nothing. |
 | `publish-model.model` |  | `DK-46` | The folder given to publish-model is not a LexLean project that can be published: it is absent, or its lexlean.toml names no entrypoint that is in it; publish-model writes nothing. |
 | `pull_verification_failed` | `PullVerificationError` | `CT-12` | A pulled image failed verification, so nothing was written. |
+| `push.github` |  | `OC-11` | GitHub refused to read or write the repository a push to github:<owner>/<repo> names, or answered otherwise than its API states; nothing is published. |
+| `push.github-auth` |  | `OC-11` | A push to github:<owner>/<repo> has no GitHub token (GH_TOKEN, GITHUB_TOKEN or gh auth token), or the token cannot write to that repository; nothing is published. |
+| `push.github-private` |  | `OC-11` | A push to github:<owner>/<repo> names a repository that is not public, so a browser that is not the author's could not read the holo; nothing is published. |
+| `push.github-repo` |  | `OC-11` | A push to github:<owner>/<repo> names a repository the token cannot see; nothing is published, and the message says how to make it, public. |
+| `push.reference` |  | `OC-11` | A push target is not github:<owner>/<repo>[@<branch>] with a valid owner, repository and branch name. |
+| `push.source` |  | `OC-11` | A push to GitHub was given something other than the bytes of a holo. |
+| `push.too-large` |  | `OC-11` | The holo a push to GitHub would publish is larger than GitHub takes as one file (100 MiB); nothing is published. |
+| `push.unconfirmed` |  | `OC-11` | The holo pushed to GitHub could not be read back as the bytes of its label within the wait, so no link is given; the file may still be served later. |
 | `reference_invalid` | `ReferenceInvalidError` | `CT-12` | The image reference is not valid. |
 | `referrers_unsupported` | `ReferrersUnsupportedError` | `CT-12` | The registry has no referrers API and the tag fallback is turned off. |
 | `registry_auth_failed` | `RegistryAuthError` | `CT-12` | The registry refused the credentials, or asked for credentials that were not given. |

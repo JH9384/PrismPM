@@ -558,6 +558,10 @@ path = "sdk/npm/prism-code/src/push-core.mjs"
 module = "images"
 
 [[owner]]
+path = "sdk/npm/prism-code/src/push-github.mjs"
+module = "client"
+
+[[owner]]
 path = "sdk/npm/prism-code/src/push-pull-cli.mjs"
 module = "images"
 

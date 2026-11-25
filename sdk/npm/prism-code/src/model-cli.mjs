@@ -65,7 +65,7 @@ function stepDiagnostics(result, fallback, dir = null) {
   // A stale lock names a command prism-code does not ship; this one does the same, and LexLean checks what it writes.
   const relock = (d) => (d.code === 'LLC0102' ? 'Run prism-code lock: it writes lexlean.lock again for the project as it is, and LexLean checks it. Never edit the lock by hand.' : null);
   const titled = (d) => (/^\\title\{/.test(d.line ?? '') ? 'A \\title is a phrase a lexicon of the module defines (language/*/entries), not free text. Keep the title the module had, or add the phrase as a lexicon entry.' : null);
-  const own = (result.diagnostics ?? []).map((d) => diagnostic({ code: d.code, message: d.message, at: d.at, remediation: relock(d) ?? titled(d) ?? (d.didYouMean?.length ? `Write ${d.didYouMean.map((n) => `\`${n}\``).join(' or ')} instead.` : null) }));
+  const own = (result.diagnostics ?? []).map((d) => diagnostic({ code: d.code, message: d.message, at: d.at, remediation: relock(d) ?? titled(d) ?? (d.notation ? `Write ${d.notation}.` : null) ?? (d.near ? `The problem is at ⟨here⟩ in \`${d.near}\`.` : null) ?? (d.didYouMean?.length ? `Write ${d.didYouMean.map((n) => `\`${n}\``).join(' or ')} instead.` : null) }));
   if (own.length > 0) {
     if (own[0].remediation === null) own[0].remediation = result.message ?? null;
     return own;
@@ -123,8 +123,18 @@ async function statedVectors(dir, env) {
   }
 }
 
+/** The acceptance vectors a semantic snapshot states, as statedVectors reads them; none when it states no text application. */
+async function vectorsOf(snapshot) {
+  const { modelProgram } = await import('./journey/model-eval.mjs');
+  try {
+    return modelProgram(snapshot).application.acceptanceVectors;
+  } catch {
+    return [];
+  }
+}
+
 /** Check then prove, on `session`. Resolves `{ code, summary, diagnostics }`; `code` is null when both passed. */
-async function gate(project, session, { env, log, engine, write = false }) {
+async function gate(project, session, { env, log, engine, write = false, reused = null }) {
   const { check, prove } = engine ?? (await import('./journey/engine.mjs'));
   const summary = { modulesChecked: sourceFiles(project.dir).length, lexiconEntriesBound: lexiconEntries(project.dir), theoremsDeclared: 0, theoremsVerified: 0, contractViolations: 0 };
   const diagnostics = [...project.diagnostics];
@@ -151,9 +161,13 @@ async function gate(project, session, { env, log, engine, write = false }) {
   const design = await designDiagnostics(project.dir);
   summary.designViolations = design.length;
   diagnostics.push(...design);
-  const checked = await check(project.dir, session, { env, log });
-  if (!checked.ok) return { code: EXIT.REFUSED, summary, diagnostics: [...diagnostics, ...stepDiagnostics(checked, new PrismCodeError('model.unchecked', ''), project.dir)] };
-  const proved = await prove(project.dir, session, { env, log });
+  // A model whose inputs a past build judged (build-cache.mjs) is not checked or proved again: its theorems are the
+  // ones that build's kernel judged, and its stated vectors are read from that build's snapshot.
+  if (!reused) {
+    const checked = await check(project.dir, session, { env, log });
+    if (!checked.ok) return { code: EXIT.REFUSED, summary, diagnostics: [...diagnostics, ...stepDiagnostics(checked, new PrismCodeError('model.unchecked', ''), project.dir)] };
+  }
+  const proved = reused ? { ok: true, theorems: reused.theorems } : await prove(project.dir, session, { env, log });
   const judged = proved.theorems ?? proved.guarantees ?? [];
   summary.theoremsDeclared = judged.length;
   summary.theoremsVerified = proved.ok ? judged.length : judged.filter((t) => String(t.status).startsWith('proved')).length;
@@ -165,7 +179,7 @@ async function gate(project, session, { env, log, engine, write = false }) {
     // R5 (template/2): every registered failure is the response of an acceptance vector the model states. build
     // replays every one of them, and refuses a build whose app answers one otherwise.
     // Only contract 2 registers failures; a template/1 workspace takes no second snapshot.
-    const refused = isContract2(root) ? checkRefusals(root, await statedVectors(project.dir, env)) : { diagnostics: [] };
+    const refused = isContract2(root) ? checkRefusals(root, reused ? await vectorsOf(reused.snapshot) : await statedVectors(project.dir, env)) : { diagnostics: [] };
     for (const d of refused.diagnostics) diagnostics.push(contractDiagnostic(d));
     summary.contractViolations += refused.diagnostics.length;
   }
@@ -187,8 +201,78 @@ export async function modelCheck(path, { project: explicit = null, env = process
   const started = Date.now();
   const project = await openProject(path, explicit);
   if (project.refused) return answer('check', started, EXIT.REFUSED, {}, project.diagnostics);
-  const gated = await gate(project, readSession(project.dir), { env, log, engine });
-  return answer('check', started, gated.code ?? EXIT.OK, gated.summary, gated.diagnostics);
+  // A model whose inputs a past build judged (build-cache.mjs) is not checked or proved again, as in build; the
+  // contract and the design gate still judge the files as they are now.
+  const cache = engine ? null : await import('./journey/build-cache.mjs');
+  // The model is judged the same whether its build carries sources or not: either build's record serves.
+  const keys = cache ? ['sources=true', 'sources=false'].map((salt) => cache.buildKeys(project.root, project.dir, { salt }).model) : [];
+  const key = keys.find((k) => cache.keptModel(project.dir, k)) ?? null;
+  const kept = key ? cache.keptModel(project.dir, key) : null;
+  if (kept) log(`The model is the one an earlier build judged (${key}): not checked or proved again.`);
+  const gated = await gate(project, readSession(project.dir), { env, log, engine, reused: kept });
+  return answer('check', started, gated.code ?? EXIT.OK, kept ? { ...gated.summary, reused: { model: key } } : gated.summary, gated.diagnostics);
+}
+
+/** Bytes as the text they are, or as hex when they are not UTF-8. */
+const shownBytes = (bytes) => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return `0x${Buffer.from(bytes).toString('hex')}`;
+  }
+};
+
+/**
+ * `eval`: what the model on disk answers, before anything is built. Each request runs on a fresh instance of the
+ * model's own program (journey/model-eval.mjs, the meaning a built guest is held to), so an author can write an
+ * acceptance vector from the answer the rules give, and read it, rather than work it out by hand. With `vectors`,
+ * every example the model states is run too, and each says whether the model still answers it as stated: the list to
+ * review after a rule changed. Proves nothing and writes nothing; `check` and `build` remain the gates.
+ */
+export async function modelEval(path, { project: explicit = null, requests = [], vectors = false, env = process.env } = {}) {
+  const started = Date.now();
+  const project = await openProject(path, explicit);
+  if (project.refused) return answer('eval', started, EXIT.REFUSED, {}, project.diagnostics);
+  const { wasmSnapshot } = await import('./journey/lexlean-wasm.mjs');
+  const { modelProgram } = await import('./journey/model-eval.mjs');
+  const taken = await wasmSnapshot(project.dir, { env });
+  if (!taken.ok) {
+    return answer('eval', started, EXIT.REFUSED, {}, [diagnostic({ ...coded(new PrismCodeError('eval.model', 'LexLean refused the model, so it has no program to run.')), remediation: 'Run prism-code check, fix what it names, then ask again.' })]);
+  }
+  let program;
+  try {
+    program = modelProgram(taken.snapshot);
+  } catch (error) {
+    return answer('eval', started, EXIT.REFUSED, {}, [diagnostic({ code: error.code ?? 'eval.model', message: error.message, remediation: 'The model states no text application this evaluator runs; check its application record.' })]);
+  }
+  const run = (bytes) => {
+    const at = performance.now();
+    try {
+      const out = program.dispatch(bytes);
+      return { response: shownBytes(out), bytes: out, ms: Math.round((performance.now() - at) * 1000) / 1000 };
+    } catch (error) {
+      return { fault: `${error.code ?? 'eval.fault'}: ${error.message}`, ms: Math.round((performance.now() - at) * 1000) / 1000 };
+    }
+  };
+  const answers = requests.map((request) => {
+    const { bytes, ...said } = run(new TextEncoder().encode(request));
+    return { request, ...said };
+  });
+  const stated = vectors
+    ? program.application.acceptanceVectors.map((v, index) => {
+        const got = run(v.request);
+        const passed = got.bytes !== undefined && Buffer.from(got.bytes).equals(Buffer.from(v.response));
+        return { index, request: shownBytes(v.request), stated: shownBytes(v.response), ...(passed ? {} : { answered: got.response ?? null, fault: got.fault }), passed };
+      })
+    : null;
+  const faults = answers.filter((a) => a.fault).length;
+  const failing = stated ? stated.filter((v) => !v.passed).length : 0;
+  const summary = { answers, ...(stated ? { vectors: stated, vectorsPassed: stated.length - failing, vectorsTotal: stated.length } : {}) };
+  const diagnostics = [
+    ...answers.filter((a) => a.fault).map((a) => diagnostic({ code: 'eval.fault', message: `${JSON.stringify(a.request)}: ${a.fault}`, remediation: 'The model did not answer this request; a total function answers every one, a refusal included.' })),
+    ...(stated ?? []).filter((v) => !v.passed).map((v) => diagnostic({ code: 'eval.vector', message: `Acceptance vector ${v.index} states ${JSON.stringify(v.stated.slice(0, 80))}, and the model answers ${JSON.stringify(String(v.answered ?? v.fault).slice(0, 80))}.`, remediation: 'Change the rule or the example in the model; the answer above is what the rule gives now.' })),
+  ];
+  return answer('eval', started, faults + failing === 0 ? EXIT.OK : EXIT.FAILED, summary, diagnostics);
 }
 
 /**
@@ -258,10 +342,37 @@ export async function modelBuild(path, { project: explicit = null, out = null, s
   const project = await openProject(path, explicit);
   if (project.refused) return answer('build', started, EXIT.REFUSED, {}, project.diagnostics);
   const session = readSession(project.dir);
-  const gated = await gate(project, session, { env, log, engine, write: true });
+  // Nothing unchanged runs again (build-cache.mjs): the same inputs answer the kept build, whose holo must still be the
+  // bytes of its label; the same model with a new page reuses the judged model and writes only the holo. A stand-in
+  // engine (tests) is never given what a real one kept.
+  const cache = await import('./journey/build-cache.mjs');
+  const keys = engine ? null : cache.buildKeys(project.root, project.dir, { salt: `sources=${sources}` });
+  const hit = keys ? cache.keptBuild(project.dir, keys.build) : null;
+  if (hit) {
+    const root = contractRoot(project.root, project.dir, dirname(project.dir));
+    if (root && isContract2(root)) {
+      try {
+        writeConformance(root);
+      } catch (error) {
+        if (!(error instanceof PrismCodeError)) throw error;
+      }
+    }
+    log(`Every input is the one the build named ${keys.build} read, and its holo is still ${hit.address}: nothing ran again.`);
+    let artifact = hit.holo;
+    if (out) {
+      mkdirSync(resolve(out), { recursive: true });
+      artifact = join(resolve(out), basename(hit.holo));
+      copyFileSync(hit.holo, artifact);
+    }
+    session.status.lastBuild = { source: sourceDigest(project.dir), result: { ok: true, address: hit.address } };
+    writeSession(project.dir, session);
+    return answer('build', started, EXIT.OK, { ...hit.summary, artifact: forward(relative(process.cwd(), artifact) || artifact), reused: { build: keys.build } }, hit.diagnostics);
+  }
+  const kept = keys ? cache.keptModel(project.dir, keys.model) : null;
+  const gated = await gate(project, session, { env, log, engine, write: true, reused: kept });
   if (gated.code !== null) return answer('build', started, gated.code, gated.summary, gated.diagnostics);
   const { build } = engine ?? (await import('./journey/engine.mjs'));
-  const built = await build(project.dir, session, { env, log, sources, root: project.root });
+  const built = await build(project.dir, session, { env, log, sources, root: project.root, ...(kept ? { reuse: kept } : {}) });
   if (built.ok) session.status.lastBuild = { source: sourceDigest(project.dir), result: { ok: true, address: built.address } };
   writeSession(project.dir, session);
   const summary = { ...gated.summary, vectorsPassed: built.vectors?.passed ?? 0, vectorsTotal: built.vectors?.total ?? 0, ...(built.carries ? { carries: built.carries } : {}), ...(built.page ? { page: built.page } : {}), ...(built.design ? { design: { components: built.design.components.length, sheet: built.design.sheet, runtime: built.design.runtime } } : {}) };
@@ -273,7 +384,12 @@ export async function modelBuild(path, { project: explicit = null, out = null, s
     artifact = join(resolve(out), basename(written));
     copyFileSync(written, artifact);
   }
-  return answer('build', started, EXIT.OK, { ...summary, ...holospaceMember(built, forward(relative(process.cwd(), artifact) || artifact)), artifact: forward(relative(process.cwd(), artifact) || artifact), address: built.address, bytes: built.bytes ?? statSync(written).size, site: built.site ? forward(relative(process.cwd(), built.site) || built.site) : null }, gated.diagnostics);
+  const done = { ...summary, ...holospaceMember(built, forward(relative(process.cwd(), artifact) || artifact)), artifact: forward(relative(process.cwd(), artifact) || artifact), address: built.address, bytes: built.bytes ?? statSync(written).size, site: built.site ? forward(relative(process.cwd(), built.site) || built.site) : null };
+  if (keys) {
+    if (built.kept) cache.keepModel(project.dir, keys.model, built.kept);
+    cache.keepBuild(project.dir, keys.build, { holo: resolve(written), address: built.address, summary: done, diagnostics: gated.diagnostics });
+  }
+  return answer('build', started, EXIT.OK, kept ? { ...done, reused: { model: keys.model } } : done, gated.diagnostics);
 }
 
 /**
@@ -399,14 +515,17 @@ export function formatReport(r) {
   const lines = [`${r.ok ? 'ok      ' : 'failed  '} ${r.command}, in ${r.durationMs} ms`];
   const s = r.summary;
   if (s.lockfile) lines.push(`  lock       ${s.lockfile}: ${s.written ? 'written again, and checked by LexLean' : s.current ? 'current, as LexLean checks it' : 'not current'}; ${s.packages} package${s.packages === 1 ? '' : 's'}`);
-  if (s.modulesChecked !== undefined) lines.push(`  model      ${s.modulesChecked} module${s.modulesChecked === 1 ? '' : 's'}; ${s.theoremsVerified} of ${s.theoremsDeclared} theorems proved by Lean's kernel in this process`);
+  if (s.modulesChecked !== undefined) lines.push(`  model      ${s.modulesChecked} module${s.modulesChecked === 1 ? '' : 's'}; ${s.theoremsVerified} of ${s.theoremsDeclared} theorems proved by Lean's kernel${s.reused ? ', in the earlier build named below' : ' in this process'}`);
   if (s.idsRegistered !== undefined) lines.push(`  contract   ${s.idsRegistered} IDs, ${s.scenarios} scenarios, ${s.authorities} authorities, ${s.claims} claims; ${s.contractViolations} violation${s.contractViolations === 1 ? '' : 's'}`);
   if (s.artifact) lines.push(`  artifact   ${s.artifact}${s.address ? ` (${s.address})` : ''}`);
   if (s.vectorsTotal !== undefined) lines.push(`  vectors    ${s.vectorsPassed} of ${s.vectorsTotal} acceptance vectors pass`);
-  if (s.holospace) lines.push(`  holospace  open ${s.holospace.link}`, `             and choose ${s.holospace.choose}: the app runs there, in its own holospace, in your browser`);
+  if (s.holospace) lines.push(...(s.holospace.run ? [`  holospace  ${s.holospace.run}: builds when the model changed, then opens the app in its own holospace on this machine`, `             or open ${s.holospace.link}`] : [`  holospace  open ${s.holospace.link}`]), `             and choose ${s.holospace.choose}: the app runs there, in its own holospace, in your browser`);
   if (s.identitiesVerified !== undefined) lines.push(`  identities ${s.identitiesVerified ? 'verified' : 'NOT verified'}${s.level ? `; assurance level ${s.level}` : ''}`);
   if (s.reproved) lines.push(`  reproved   ${s.reproved.passed ? `Lean's kernel accepted a proof of all ${s.reproved.theorems.length} theorems again, from the holo alone` : `NOT proved again: ${s.reproved.reason}`}`);
   if (s.sources) lines.push(`  sources    ${!s.sources.present ? 'not carried' : s.sources.matchesSnapshot === true ? "LexLean, on the sources the holo carries, writes its snapshot" : s.sources.matchesSnapshot === null ? 'carried, not read again' : `do NOT give the snapshot: ${s.sources.reason}`}`);
+  if (s.reused?.build) lines.push(`  reused     every input is the one an earlier build read (${s.reused.build}), and its holo is unchanged: nothing ran again`);
+  if (s.reused?.model) lines.push(`  reused     the model is the one an earlier build judged (${s.reused.model}): not checked or proved again${r.command === 'build' ? '; the holo was written with the new page' : ''}`);
+  for (const a of s.answers ?? []) lines.push(`  asked      ${JSON.stringify(a.request)}`, `  answered   ${a.fault ? `FAULT ${a.fault}` : JSON.stringify(a.response)} (${a.ms} ms)`);
   if (s.carries) lines.push(`  carries    ${['snapshot', 'sources', 'proof'].map((member) => `${member === 'proof' ? 'proof record' : member} ${s.carries[member] ? 'yes' : 'no'}`).join(', ')}`);
   for (const d of r.diagnostics) {
     lines.push(`  ${d.severity === 'warning' ? 'warning' : 'error  '} ${d.file ? `${d.file}${d.line ? `:${d.line}${d.column ? `:${d.column}` : ''}` : ''}: ` : ''}${d.code}: ${d.message.replace(/\n/g, '\n    ')}`);

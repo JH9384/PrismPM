@@ -1,0 +1,11 @@
+[application]
+name = "lumen"
+version = "0.1.0"
+description = "A maze chase: a light gathers sparks while four shades hunt it, one tick a request."
+
+[model]
+source = "src"
+watch = ["src/**/*.lex.tex", "language/**/*.toml", "lexlean.toml"]
+
+# Deny by default: an empty set grants the holo nothing.
+[capabilities]

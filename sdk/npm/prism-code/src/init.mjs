@@ -9,7 +9,7 @@
  * The application's own name lives in `prism.toml` (#280).
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fail } from './errors.mjs';
 import { parseManifest, MANIFEST_FILE } from './manifest.mjs';
@@ -112,16 +112,46 @@ export function planInit({ name, template = DEFAULT_TEMPLATE }) {
  * wrote the project: a bare `npx prism-code` in a folder that installs nothing runs whichever version npx last
  * kept, which may be an older one whose verbs differ.
  */
-export function nextSteps(directory) {
+export function nextSteps(directory, { shadow = null } = {}) {
   const run = `npx prism-code@${VERSION}`;
   const step = (verb, what) => `  ${`${run} ${verb}`.padEnd(run.length + 18)}${what}`;
+  // npx runs the first prism-code it finds in a node_modules at or above the folder before it fetches one asked for
+  // by name alone, and that one may be older, with other verbs. Say which, so the pinned spelling is not a matter of taste.
+  const warning = shadow ? [`Note: prism-code ${shadow.version} is installed in ${shadow.folder}: a bare \`npx prism-code\` here runs it, not ${VERSION}. Use the commands below, which name ${VERSION}, or remove that install.`, ''] : [];
   return [
+    ...warning,
     'Next, every step in this process:',
     `  cd ${directory}`,
     step('check --json', 'the model checks and every theorem is proved'),
     step('build --json', 'check, then write the app'),
     step('verify --json', 'judge what was built and replay every acceptance vector'),
-    step('run', 'build when the model changed, then serve the app; --input <text> for one request'),
+    step('run', 'build when the model changed, then open the app in its own holospace; --input <text> for one request'),
     '',
   ].join('\n');
+}
+
+/**
+ * The prism-code a bare `npx prism-code` would run in `directory` instead of this one: the nearest
+ * node_modules/prism-code at or above it, when its version is not this package's; otherwise null. Reads package.json
+ * files only, and never fails: a folder it cannot read is a folder with no install.
+ */
+export function shadowingInstall(directory, { readText = (path) => readFileSync(path, 'utf8'), version = VERSION } = {}) {
+  for (let at = resolve(directory); ; at = dirname(at)) {
+    let text = null;
+    try {
+      text = readText(join(at, 'node_modules', 'prism-code', 'package.json'));
+    } catch {
+      text = null;
+    }
+    if (text !== null) {
+      let found = null;
+      try {
+        found = JSON.parse(text).version ?? null;
+      } catch {
+        found = null;
+      }
+      return found && found !== version ? { version: found, folder: join(at, 'node_modules') } : null;
+    }
+    if (dirname(at) === at) return null;
+  }
 }

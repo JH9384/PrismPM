@@ -61,8 +61,9 @@ export function buildCommand(flag, manifest) {
   return command;
 }
 
-function openBrowser(url) {
-  const [command, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+/** Open `url` in the default browser. On Windows not through cmd, whose `&` would cut a link with more than one parameter. */
+export function openBrowser(url) {
+  const [command, args] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   const child = spawn(command, args, { stdio: 'ignore', detached: true });
   // No opener is no failure: the address is already on the terminal.
   child.on('error', () => {});

@@ -26,6 +26,15 @@
         "src/DinnerSeats.lex.tex": "sha256:5c2b64c8fcb0cd69b7c5e29b211ef1e0954ea235991383ca862f4f0b931b866e",
         "src/DinnerSeatsProofs.lex.tex": "sha256:5a8cd8ab8c7ce395715723109f8ba3ba35fda9464d85c4f5a1c8cf73efaa90ce"
       }
+    },
+    "arcade-app": {
+      "module": "Arcade",
+      "shape": "a game whose whole state travels in each request and comes back one tick later; its rules, refusals and guarantees are LexLean definitions and theorems, and its numbers use subtract, quotient, remainder, let and the bytes primitives",
+      "files": {
+        "prism.toml": "sha256:f9ef0b9126807bb71177264f60ec9ec8d03726570e68dab126879e5840b6435a",
+        "src/Arcade.lex.tex": "sha256:5a617e399f5671364a67fafe3e274303329cd9732a5736be2a6b0213f2911035",
+        "src/Game.lex.tex": "sha256:cc12b6fcbdcc23730dc0a84c2ad6c4f91453c4aea3fc24d81d5c9f6f8e0880a6"
+      }
     }
   }
 }

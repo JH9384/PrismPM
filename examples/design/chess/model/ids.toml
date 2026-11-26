@@ -35,75 +35,75 @@ spec = "template/2"
 [[id]]
 id = "CH-01"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A move is played only when both squares are on the board, it changes square, it moves a piece of the side to move, it does not capture that side's own piece and it fits the moving piece's rule; otherwise the app answers illegal move"
-theorems = ["Contract.legal_applies_every_rule", "Contract.stays_on_board", "Contract.never_stands_still", "Contract.moves_only_own_piece", "Contract.never_captures_own_piece", "Contract.obeys_piece_rule"]
+theorems = ["App.legal_applies_every_rule", "App.stays_on_board", "App.never_stands_still", "App.moves_only_own_piece", "App.never_captures_own_piece", "App.obeys_piece_rule"]
 failure = "illegal move"
 negative = "CH-01"
 
 [[id]]
 id = "CH-02"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "The king's step never reaches a square more than one rank or one file away; castling is its only longer move"
-theorems = ["Contract.king_moves_one_square"]
+theorems = ["App.king_moves_one_square"]
 
 [[id]]
 id = "CH-03"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "After each played move the turn passes from white to black and from black to white"
-theorems = ["Contract.turn_passes"]
+theorems = ["App.turn_passes"]
 
 [[id]]
 id = "CH-04"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A request longer than 1024 bytes is never accepted and is answered invalid request"
-theorems = ["Contract.refuses_oversized_request"]
+theorems = ["App.refuses_oversized_request"]
 failure = "invalid request"
 negative = "CH-04"
 
 [[id]]
 id = "CH-05"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A move that would leave the mover's own king attacked is never played, and the app answers leaves king in check"
-theorems = ["Contract.never_exposes_king"]
+theorems = ["App.never_exposes_king"]
 failure = "leaves king in check"
 negative = "CH-05"
 
 [[id]]
 id = "CH-06"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A king castles only while its side holds the right, with the rook in its corner, across empty squares, not out of check and not through an attacked square"
-theorems = ["Contract.castles_only_with_right", "Contract.castles_only_with_rook", "Contract.castles_only_across_empty_squares", "Contract.never_castles_out_of_check", "Contract.never_castles_through_attack"]
+theorems = ["App.castles_only_with_right", "App.castles_only_with_rook", "App.castles_only_across_empty_squares", "App.never_castles_out_of_check", "App.never_castles_through_attack"]
 
 [[id]]
 id = "CH-07"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A pawn takes en passant only on the file the position names, landing on the rank behind the passed pawn, and takes only a pawn of the other side"
-theorems = ["Contract.en_passant_only_on_named_file", "Contract.en_passant_only_to_landing_rank", "Contract.en_passant_takes_only_enemy_pawn"]
+theorems = ["App.en_passant_only_on_named_file", "App.en_passant_only_to_landing_rank", "App.en_passant_takes_only_enemy_pawn"]
 
 [[id]]
 id = "CH-08"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A pawn reaching the last rank is played only when the move names a knight, bishop, rook or queen, it becomes that piece of its own side, and no other move may name one"
-theorems = ["Contract.promotes_when_required", "Contract.promotes_to_four_pieces", "Contract.promotes_only_on_last_rank", "Contract.promoted_piece_is_own"]
+theorems = ["App.promotes_when_required", "App.promotes_to_four_pieces", "App.promotes_only_on_last_rank", "App.promoted_piece_is_own"]
 
 [[id]]
 id = "CH-09"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "The status after a move is mate only when the side to move is in check with no legal move, stalemate only when it is not in check and has none, and a check is never reported as play"
-theorems = ["Contract.mate_only_in_check_without_moves", "Contract.stalemate_only_without_check_or_moves", "Contract.check_is_always_reported"]
+theorems = ["App.mate_only_in_check_without_moves", "App.stalemate_only_without_check_or_moves", "App.check_is_always_reported"]
 
 [[id]]
 id = "CH-10"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "The moves the app lists for a square are judged by the same rule a played move must meet"
-theorems = ["Contract.listed_moves_are_legal"]
+theorems = ["App.listed_moves_are_legal"]

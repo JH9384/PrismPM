@@ -252,11 +252,11 @@ test('in a template workspace, check runs the contract ratchet: a kept contract 
     mkdirSync(join(root, path, '..'), { recursive: true });
     writeFileSync(join(root, path), body);
   };
-  // The template as init writes it keeps its own contract: two IDs, each proved, one of them a refusal.
+  // The template as init writes it keeps its own contract: one ID, proved.
   const kept = run(['check', '--json'], { cwd: root, env: OFFLINE });
   assert.equal(kept.code, 0, kept.out);
   const report = JSON.parse(kept.out);
-  assert.deepEqual([report.summary.spec, report.summary.idsRegistered, report.summary.scenarios, report.summary.contractViolations], ['template/2', 2, 2, 0]);
+  assert.deepEqual([report.summary.spec, report.summary.idsRegistered, report.summary.scenarios, report.summary.contractViolations], ['template/2', 1, 1, 0]);
   assert.ok(report.summary.lexiconEntriesBound > 0, 'the template binds its lexicon');
 
   // A scenario for an ID nobody registered: the model still proves, and the gate fails on the contract alone.
@@ -293,19 +293,19 @@ test('R6: a lockfile whose digest is not the project\'s is refused by check, by 
 });
 
 // init is the one entry point, so an app of either kind must go from it to a running holo under its own module names:
-// the template's entrypoint, src/Contract.lex.tex, is then gone, and the lock that pins lexlean.toml stays as it is.
+// the template's entrypoint, src/App.lex.tex, is then gone, and the lock that pins lexlean.toml stays as it is.
 for (const [starter, theorem, input] of [['decision-app', 'ParkingFeeTierProofs.inv001Holds', '0 car'], ['stateful-app', 'DinnerSeatsProofs.startInBounds', 'x'], ['arcade-app', 'Game.tunnel_keeps_board', 'new']]) {
   test(`init, then a ${starter} model under its own module names: check, build, verify and run`, { timeout: 600000 }, () => {
     const root = scratch();
     assert.equal(run(['init', root], { cwd: root }).code, 0);
     const src = join(root, 'app', 'src');
-    rmSync(join(src, 'Contract.lex.tex'));
+    rmSync(join(src, 'App.lex.tex'));
     const from = new URL(`./fixtures/starters/${starter}/src/`, import.meta.url);
     for (const file of readdirSync(from)) writeFileSync(join(src, file), readFileSync(new URL(file, from)));
-    // The registers name the app's own guarantee in place of the template's two.
+    // The registers name the app's own guarantee in place of the template's one.
     const ids = readFileSync(join(root, 'model', 'ids.toml'), 'utf8');
     writeFileSync(join(root, 'model', 'ids.toml'), `${ids.slice(0, ids.indexOf('[[id]]'))}[[id]]\nid = "AP-01"\nlevel = "build"\nsuite = "app"\nstatement = "The first guarantee holds"\ntheorems = ["${theorem}"]\n`);
-    rmSync(join(root, 'features', 'suites', 'contract.feature'));
+    rmSync(join(root, 'features', 'suites', 'app.feature'));
     writeFileSync(join(root, 'features', 'suites', 'app.feature'), 'Feature: app\n\n  @AP-01 @build\n  Scenario: The first guarantee holds\n    Given the model in app/src\n    When prism-code check has the kernel prove it\n    Then it holds\n');
     const build = run(['build', '--json'], { cwd: root, env: OFFLINE });
     assert.equal(build.code, 0, build.out + build.err);
@@ -366,9 +366,9 @@ test('init gives each project an ID of its own, keeps it, and no build reads it'
   assert.equal(readFileSync(join(two, 'prism.project'), 'utf8'), 'id = "not an id"\n');
 });
 
-test('one model, one address: the folder a project was started in, its name and its prism.toml do not move it', { timeout: 600000 }, () => {
-  // Three projects from the one template, named for three folders, as init names an app.
-  const roots = ['app', 'prism-template-v9eydd', 'another-name'].map((name) => {
+test('one model, one address: the folder a project was started in and its prism.toml do not move it; its name does', { timeout: 600000 }, () => {
+  // Three projects of one name from the one template, in three folders, as init names an app for its folder.
+  const roots = ['same', 'same', 'same'].map((name) => {
     const root = join(scratch(), name);
     mkdirSync(root);
     assert.equal(run(['init', root], { cwd: root }).code, 0);
@@ -377,7 +377,7 @@ test('one model, one address: the folder a project was started in, its name and 
   });
   // The third also changes what else prism.toml holds, and the fourth has no prism.toml at all, as a page's build has none.
   writeFileSync(join(roots[2], 'prism.toml'), readFileSync(join(roots[2], 'prism.toml'), 'utf8').replace('version = "0.1.0"', 'version = "9.9.9"').replace(/^description = .*$/m, 'description = "Something else."'));
-  const bare = join(scratch(), 'bare');
+  const bare = join(scratch(), 'same');
   mkdirSync(bare);
   assert.equal(run(['init', bare], { cwd: bare }).code, 0);
   rmSync(join(bare, 'prism.toml'));
@@ -388,11 +388,18 @@ test('one model, one address: the folder a project was started in, its name and 
     // The address is the BLAKE3 kappa-label of the holo's bytes, and the holo holds no prism.toml and none of its names.
     const holo = readFileSync(join(root, artifact));
     assert.equal(kappa(new Uint8Array(holo)), address);
-    assert.equal(holo.includes(Buffer.from('prism-template-v9eydd')) || holo.includes(Buffer.from('another-name')) || holo.includes(Buffer.from('Something else.')), false);
+    assert.equal(holo.includes(Buffer.from(root)) || holo.includes(Buffer.from('Something else.')), false);
     return address;
   });
   assert.deepEqual(built, [built[0], built[0], built[0], built[0]]);
   assert.match(built[0], /^blake3:[0-9a-f]{64}$/);
+  // The name is the app's own, in its model: another name is another app, at another address.
+  const other = join(scratch(), 'another-name');
+  mkdirSync(other);
+  assert.equal(run(['init', other], { cwd: other }).code, 0);
+  const renamed = JSON.parse(run(['build', '--json'], { cwd: other, env: OFFLINE }).out).summary;
+  assert.match(renamed.artifact, /another-name\.holo$/);
+  assert.notEqual(renamed.address, built[0]);
 });
 
 test('lock writes the lock again after the project changes, and only what LexLean accepts', { timeout: 600000 }, () => {
@@ -412,7 +419,7 @@ test('lock writes the lock again after the project changes, and only what LexLea
   assert.equal(lock(), shipped);
 
   // The app takes its own name. check then refuses the lock, and says which command writes it again.
-  writeFileSync(join(app, 'lexlean.toml'), config().replace('name = "prism-template-contract"', 'name = "chess"'));
+  writeFileSync(join(app, 'lexlean.toml'), config().replace(/^name = "[^"\n]*"$/m, 'name = "chess"'));
   const refused = JSON.parse(run(['check', '--json'], { cwd: root, env: OFFLINE }).out);
   assert.equal(refused.diagnostics.at(-1).code, 'LLC0102');
   assert.match(refused.diagnostics.at(-1).remediation, /prism-code lock/);

@@ -10,8 +10,8 @@ Rebuild it from nothing but prism-code:
 node examples/design/build.mjs messenger <out-dir>
 ```
 
-This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/Contract.lex.tex`), the
-page (`app/view/`), its look (`app/design/theme.json` and the words in `app/DESIGN.md`), the register (`model/ids.toml`), its scenarios (`features/suites/contract.feature`) and the
+This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/App.lex.tex`), the
+page (`app/view/`), its look (`app/design/theme.json` and the words in `app/DESIGN.md`), the register (`model/ids.toml`), its scenarios (`features/suites/app.feature`) and the
 `CONFORMANCE.md` that `build` generates from them. `lexlean.toml` and `lexlean.lock` are the template's, unchanged.
 
 ## The protocol
@@ -138,5 +138,5 @@ own and no colour of its own. The theme is the `terracotta` preset as it stands.
 - Messages and failed bubbles belong to the page, because the state holds only counts and ids. They are gone on reload.
 - `decrement` (a `match`) is out of reach of `linear_arithmetic`. So the model never counts down: a conversation records
   the id its contact is due to reach.
-- The overlay cannot delete a template file, so the scenarios live in the template's `contract.feature` under the suite
+- The overlay cannot delete a template file, so the scenarios live in the template's `app.feature` under the suite
   `contract`.

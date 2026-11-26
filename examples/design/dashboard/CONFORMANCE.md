@@ -16,40 +16,40 @@ The three honesty levels (R2):
 | `build` | Constructed here and proved by Lean's kernel. |
 | `open` | Measured and reported. **Never asserted.** |
 
-## contract
+## app
 
 | ID | Level | Statement | Evidence |
 | --- | --- | --- | --- |
-| `SD-01` | `build` | The open pipeline is the sum of the lead, qualified and proposal values, and the revenue is the won value | `Contract.pipeline_is_sum_of_open_stages` |
-| `SD-02` | `build` | The deal count is the sum of the five stage counts: it starts so, and adding a deal, moving one and setting the target keep it so | `Contract.empty_pipeline_counts_nothing`, `Contract.add_keeps_count`, `Contract.advance_keeps_count`, `Contract.advance_keeps_worth`, `Contract.loss_keeps_count`, `Contract.loss_keeps_worth`, `Contract.target_keeps_count` |
-| `SD-03` | `build` | A new deal joins the pipeline as a lead: the pipeline rises by exactly its value, and revenue and the target do not change | `Contract.new_deal_joins_the_pipeline` |
-| `SD-04` | `build` | Advancing an open deal one stage leaves the pipeline and the revenue unchanged | `Contract.advance_keeps_pipeline` |
-| `SD-05` | `build` | Winning a deal moves exactly its value out of the pipeline and into revenue | `Contract.win_moves_value_to_revenue` |
-| `SD-06` | `build` | Losing a deal takes exactly its value out of the pipeline and leaves revenue unchanged | `Contract.loss_leaves_revenue` |
-| `SD-07` | `build` | Won revenue never falls, and it grows only when a proposal is won: no add, no target and no other move changes it | `Contract.revenue_grows_only_on_a_win`, `Contract.add_leaves_revenue`, `Contract.target_leaves_revenue` |
-| `SD-08` | `build` | A refused request leaves the ledger unchanged | `Contract.refused_add_leaves_ledger`, `Contract.refused_change_leaves_ledger`, `Contract.refused_target_leaves_ledger` |
-| `SD-09` | `build` | The win rate is a whole percentage from 0 to 100: 0 when no deal is closed, 100 when every closed deal is won, 0 when none is | `Contract.win_rate_at_most_100`, `Contract.win_rate_without_closed_deals`, `Contract.win_rate_all_won`, `Contract.win_rate_none_won` |
-| `SD-10` | `build` | The target is met exactly when revenue reaches it, and the gap is the target less the revenue, or nothing once it is met | `Contract.target_met_exactly`, `Contract.gap_is_target_minus_revenue` |
-| `SD-11` | `build` | The change reported beside a figure is exact: up or down by the difference from the state the request carried, or flat when equal | `Contract.change_is_exact` |
-| `SD-12` | `build` | An accepted deal has a whole value above zero and under a billion, a known owner and a name of 1 to 24 bytes, and so has every deal line the model reads | `Contract.accepted_deal_is_well_formed`, `Contract.value_reads_as_whole_number`, `Contract.stored_deal_is_well_formed` |
-| `SD-13` | `build` | A move is accepted exactly when the deal exists, is open, and goes one stage on or to lost | `Contract.accepted_move_is_legal`, `Contract.legal_move_is_accepted` |
-| `SD-14` | `build` | A filter shows a deal exactly when its stage and its owner are the ones asked for, or all were asked for, and counts only those | `Contract.filter_matches_exactly`, `Contract.tally_counts_only_matches` |
-| `SD-20` | `build` | A deal whose value is zero or negative is refused | `Contract.non_positive_value_refused`, refuses with `A deal is worth more than zero.` |
-| `SD-21` | `build` | A value or target that is not a whole number is refused | `Contract.not_a_number_refused`, refuses with `Write a whole number, like 12000.` |
-| `SD-22` | `build` | A value or target of ten digits or more is refused | `Contract.too_large_refused`, refuses with `Keep it under a billion.` |
-| `SD-23` | `build` | A deal or a filter naming an owner outside the four is refused | `Contract.unknown_owner_refused`, refuses with `Unknown owner: choose ana, ben, cleo or dev.` |
-| `SD-24` | `build` | A deal with no name is refused | `Contract.nameless_deal_refused`, refuses with `A deal needs a name.` |
-| `SD-25` | `build` | A deal whose name is over 24 bytes is refused | `Contract.long_name_refused`, refuses with `The name is too long: keep it to 24 bytes.` |
-| `SD-26` | `build` | A twenty-fifth deal is refused | `Contract.full_pipeline_refused`, refuses with `The pipeline is full: it holds 24 deals.` |
-| `SD-27` | `build` | A move of a deal number the pipeline does not hold is refused | `Contract.missing_deal_refused`, refuses with `No such deal.` |
-| `SD-28` | `build` | A move or a filter naming a stage outside the five is refused | `Contract.unknown_stage_refused`, refuses with `Unknown stage: choose lead, qualified, proposal, won or lost.` |
-| `SD-29` | `build` | A won deal is closed: every move out of won is refused | `Contract.won_deal_stays_won`, refuses with `A won deal is closed: it cannot move.` |
-| `SD-30` | `build` | A lost deal is closed: every move out of lost is refused | `Contract.lost_deal_stays_lost`, refuses with `A lost deal is closed: it cannot move.` |
-| `SD-31` | `build` | A move to the stage the deal is already at is refused | `Contract.same_stage_refused`, refuses with `The deal is already at that stage.` |
-| `SD-32` | `build` | A move back to an earlier stage is refused | `Contract.backward_move_refused`, refuses with `A deal does not move back a stage.` |
-| `SD-33` | `build` | A move that skips a stage is refused | `Contract.skipped_stage_refused`, refuses with `A deal moves one stage at a time.` |
-| `SD-34` | `build` | A target of zero or less is refused, and an accepted target is a whole number above zero | `Contract.non_positive_target_refused`, refuses with `A target is more than zero.` |
-| `SD-35` | `build` | A request over 2,048 bytes is refused, as is a command the model does not read or a state it did not write | `Contract.oversized_request_refused`, refuses with `invalid request` |
+| `SD-01` | `build` | The open pipeline is the sum of the lead, qualified and proposal values, and the revenue is the won value | `App.pipeline_is_sum_of_open_stages` |
+| `SD-02` | `build` | The deal count is the sum of the five stage counts: it starts so, and adding a deal, moving one and setting the target keep it so | `App.empty_pipeline_counts_nothing`, `App.add_keeps_count`, `App.advance_keeps_count`, `App.advance_keeps_worth`, `App.loss_keeps_count`, `App.loss_keeps_worth`, `App.target_keeps_count` |
+| `SD-03` | `build` | A new deal joins the pipeline as a lead: the pipeline rises by exactly its value, and revenue and the target do not change | `App.new_deal_joins_the_pipeline` |
+| `SD-04` | `build` | Advancing an open deal one stage leaves the pipeline and the revenue unchanged | `App.advance_keeps_pipeline` |
+| `SD-05` | `build` | Winning a deal moves exactly its value out of the pipeline and into revenue | `App.win_moves_value_to_revenue` |
+| `SD-06` | `build` | Losing a deal takes exactly its value out of the pipeline and leaves revenue unchanged | `App.loss_leaves_revenue` |
+| `SD-07` | `build` | Won revenue never falls, and it grows only when a proposal is won: no add, no target and no other move changes it | `App.revenue_grows_only_on_a_win`, `App.add_leaves_revenue`, `App.target_leaves_revenue` |
+| `SD-08` | `build` | A refused request leaves the ledger unchanged | `App.refused_add_leaves_ledger`, `App.refused_change_leaves_ledger`, `App.refused_target_leaves_ledger` |
+| `SD-09` | `build` | The win rate is a whole percentage from 0 to 100: 0 when no deal is closed, 100 when every closed deal is won, 0 when none is | `App.win_rate_at_most_100`, `App.win_rate_without_closed_deals`, `App.win_rate_all_won`, `App.win_rate_none_won` |
+| `SD-10` | `build` | The target is met exactly when revenue reaches it, and the gap is the target less the revenue, or nothing once it is met | `App.target_met_exactly`, `App.gap_is_target_minus_revenue` |
+| `SD-11` | `build` | The change reported beside a figure is exact: up or down by the difference from the state the request carried, or flat when equal | `App.change_is_exact` |
+| `SD-12` | `build` | An accepted deal has a whole value above zero and under a billion, a known owner and a name of 1 to 24 bytes, and so has every deal line the model reads | `App.accepted_deal_is_well_formed`, `App.value_reads_as_whole_number`, `App.stored_deal_is_well_formed` |
+| `SD-13` | `build` | A move is accepted exactly when the deal exists, is open, and goes one stage on or to lost | `App.accepted_move_is_legal`, `App.legal_move_is_accepted` |
+| `SD-14` | `build` | A filter shows a deal exactly when its stage and its owner are the ones asked for, or all were asked for, and counts only those | `App.filter_matches_exactly`, `App.tally_counts_only_matches` |
+| `SD-20` | `build` | A deal whose value is zero or negative is refused | `App.non_positive_value_refused`, refuses with `A deal is worth more than zero.` |
+| `SD-21` | `build` | A value or target that is not a whole number is refused | `App.not_a_number_refused`, refuses with `Write a whole number, like 12000.` |
+| `SD-22` | `build` | A value or target of ten digits or more is refused | `App.too_large_refused`, refuses with `Keep it under a billion.` |
+| `SD-23` | `build` | A deal or a filter naming an owner outside the four is refused | `App.unknown_owner_refused`, refuses with `Unknown owner: choose ana, ben, cleo or dev.` |
+| `SD-24` | `build` | A deal with no name is refused | `App.nameless_deal_refused`, refuses with `A deal needs a name.` |
+| `SD-25` | `build` | A deal whose name is over 24 bytes is refused | `App.long_name_refused`, refuses with `The name is too long: keep it to 24 bytes.` |
+| `SD-26` | `build` | A twenty-fifth deal is refused | `App.full_pipeline_refused`, refuses with `The pipeline is full: it holds 24 deals.` |
+| `SD-27` | `build` | A move of a deal number the pipeline does not hold is refused | `App.missing_deal_refused`, refuses with `No such deal.` |
+| `SD-28` | `build` | A move or a filter naming a stage outside the five is refused | `App.unknown_stage_refused`, refuses with `Unknown stage: choose lead, qualified, proposal, won or lost.` |
+| `SD-29` | `build` | A won deal is closed: every move out of won is refused | `App.won_deal_stays_won`, refuses with `A won deal is closed: it cannot move.` |
+| `SD-30` | `build` | A lost deal is closed: every move out of lost is refused | `App.lost_deal_stays_lost`, refuses with `A lost deal is closed: it cannot move.` |
+| `SD-31` | `build` | A move to the stage the deal is already at is refused | `App.same_stage_refused`, refuses with `The deal is already at that stage.` |
+| `SD-32` | `build` | A move back to an earlier stage is refused | `App.backward_move_refused`, refuses with `A deal does not move back a stage.` |
+| `SD-33` | `build` | A move that skips a stage is refused | `App.skipped_stage_refused`, refuses with `A deal moves one stage at a time.` |
+| `SD-34` | `build` | A target of zero or less is refused, and an accepted target is a whole number above zero | `App.non_positive_target_refused`, refuses with `A target is more than zero.` |
+| `SD-35` | `build` | A request over 2,048 bytes is refused, as is a command the model does not read or a state it did not write | `App.oversized_request_refused`, refuses with `invalid request` |
 
 ## Cited authorities
 

@@ -16,27 +16,27 @@ The three honesty levels (R2):
 | `build` | Constructed here and proved by Lean's kernel. |
 | `open` | Measured and reported. **Never asserted.** |
 
-## contract
+## app
 
 | ID | Level | Statement | Evidence |
 | --- | --- | --- | --- |
-| `BG-01` | `build` | The total spent is the sum of the four category totals | `Contract.spent_is_sum_of_categories` |
-| `BG-02` | `build` | While the month is within its budget, what is left plus what is spent is the budget | `Contract.left_is_budget_minus_spent` |
-| `BG-03` | `build` | The month is over exactly when spent exceeds the budget, and then it is over by spent minus the budget | `Contract.over_by_is_spent_minus_budget`, `Contract.over_exactly_when_spent_exceeds_budget` |
-| `BG-04` | `build` | Adding an expense adds exactly its amount to its category, to spent and to the count | `Contract.add_adds_exactly_its_amount` |
-| `BG-05` | `build` | Removing an expense takes exactly its amount away from spent and one from the count | `Contract.remove_takes_exactly_its_amount` |
-| `BG-06` | `build` | A refused request leaves the ledger unchanged | `Contract.refused_add_leaves_ledger`, `Contract.refused_remove_leaves_ledger`, `Contract.refused_budget_leaves_ledger` |
-| `BG-07` | `build` | An accepted expense is a positive number of cents, in a known category, with a short description, in a month with room | `Contract.accepted_expense_is_well_formed` |
-| `BG-08` | `build` | An amount reads as euros: a number with one to six whole digits and at most two decimals | `Contract.amount_reads_as_euros` |
-| `BG-10` | `build` | An expense of zero or less is refused | `Contract.non_positive_amount_refused`, refuses with `An expense is more than zero.` |
-| `BG-11` | `build` | An expense in an unknown category is refused | `Contract.unknown_category_refused`, refuses with `Unknown category: choose food, home, travel or fun.` |
-| `BG-12` | `build` | An amount that is not a number of euros is refused | `Contract.not_a_number_refused`, refuses with `Write it in euros, like 12.50.` |
-| `BG-13` | `build` | An amount of a million euros or more is refused | `Contract.too_large_refused`, refuses with `Keep it under a million euros.` |
-| `BG-14` | `build` | A description longer than 40 bytes is refused | `Contract.long_description_refused`, refuses with `The description is too long.` |
-| `BG-15` | `build` | An expense in a month that already holds 24 is refused | `Contract.full_month_refused`, refuses with `The month is full: remove an expense first.` |
-| `BG-16` | `build` | Removing an expense the month does not hold is refused | `Contract.remove_only_existing`, refuses with `No such expense.` |
-| `BG-17` | `build` | A budget of zero or less is refused | `Contract.non_positive_budget_refused`, refuses with `A budget is more than zero.` |
-| `BG-18` | `build` | A request that is not a command and a ledger the model wrote is refused | `Contract.oversized_request_refused`, refuses with `invalid request` |
+| `BG-01` | `build` | The total spent is the sum of the four category totals | `App.spent_is_sum_of_categories` |
+| `BG-02` | `build` | While the month is within its budget, what is left plus what is spent is the budget | `App.left_is_budget_minus_spent` |
+| `BG-03` | `build` | The month is over exactly when spent exceeds the budget, and then it is over by spent minus the budget | `App.over_by_is_spent_minus_budget`, `App.over_exactly_when_spent_exceeds_budget` |
+| `BG-04` | `build` | Adding an expense adds exactly its amount to its category, to spent and to the count | `App.add_adds_exactly_its_amount` |
+| `BG-05` | `build` | Removing an expense takes exactly its amount away from spent and one from the count | `App.remove_takes_exactly_its_amount` |
+| `BG-06` | `build` | A refused request leaves the ledger unchanged | `App.refused_add_leaves_ledger`, `App.refused_remove_leaves_ledger`, `App.refused_budget_leaves_ledger` |
+| `BG-07` | `build` | An accepted expense is a positive number of cents, in a known category, with a short description, in a month with room | `App.accepted_expense_is_well_formed` |
+| `BG-08` | `build` | An amount reads as euros: a number with one to six whole digits and at most two decimals | `App.amount_reads_as_euros` |
+| `BG-10` | `build` | An expense of zero or less is refused | `App.non_positive_amount_refused`, refuses with `An expense is more than zero.` |
+| `BG-11` | `build` | An expense in an unknown category is refused | `App.unknown_category_refused`, refuses with `Unknown category: choose food, home, travel or fun.` |
+| `BG-12` | `build` | An amount that is not a number of euros is refused | `App.not_a_number_refused`, refuses with `Write it in euros, like 12.50.` |
+| `BG-13` | `build` | An amount of a million euros or more is refused | `App.too_large_refused`, refuses with `Keep it under a million euros.` |
+| `BG-14` | `build` | A description longer than 40 bytes is refused | `App.long_description_refused`, refuses with `The description is too long.` |
+| `BG-15` | `build` | An expense in a month that already holds 24 is refused | `App.full_month_refused`, refuses with `The month is full: remove an expense first.` |
+| `BG-16` | `build` | Removing an expense the month does not hold is refused | `App.remove_only_existing`, refuses with `No such expense.` |
+| `BG-17` | `build` | A budget of zero or less is refused | `App.non_positive_budget_refused`, refuses with `A budget is more than zero.` |
+| `BG-18` | `build` | A request that is not a command and a ledger the model wrote is refused | `App.oversized_request_refused`, refuses with `invalid request` |
 
 ## Cited authorities
 

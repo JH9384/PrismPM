@@ -12,8 +12,8 @@ Rebuild it from nothing but prism-code:
 node examples/design/build.mjs messenger <out-dir>
 ```
 
-This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/Contract.lex.tex`), the
-page (`app/view/`), its look (`app/design/theme.json` and the words in `app/DESIGN.md`), the register (`model/ids.toml`), its scenarios (`features/suites/contract.feature`) and the
+This folder holds only the files that differ from a fresh `prism-code init`: the model (`app/src/App.lex.tex`), the
+page (`app/view/`), its look (`app/design/theme.json` and the words in `app/DESIGN.md`), the register (`model/ids.toml`), its scenarios (`features/suites/app.feature`) and the
 `CONFORMANCE.md` that `build` generates from them. `lexlean.toml` and `lexlean.lock` are the template's, unchanged.
 
 ## app/DESIGN.md
@@ -43,7 +43,7 @@ Hearth is a warm messenger, set on paper rather than white, with one accent.
 ## app/view/app.js
 
 ```js
-// The messenger's page. The model (app/src/Contract.lex.tex) decides every answer: whether a message is sent, its id,
+// The messenger's page. The model (app/src/App.lex.tex) decides every answer: whether a message is sent, its id,
 // the unread counts, which conversation is read and what each contact replies. This file holds what the model
 // answered and draws it. prism.js gives globalThis.prism and prism-ui.js gives globalThis.ui; scripts never import.
 //
@@ -272,7 +272,7 @@ start();
   <!--
     The messenger's page, built from the Prism design system: components named with data-slot and utilities with
     Tailwind's names, bound to the theme's tokens (prism-code design lists them all; check refuses anything else).
-    Every rule is the model's (app/src/Contract.lex.tex). The build writes prism.css, prism-ui.js and prism.js beside
+    Every rule is the model's (app/src/App.lex.tex). The build writes prism.css, prism-ui.js and prism.js beside
     these files; the page asks the model with
     const { invoke } = globalThis.prism;  const answer = await invoke(text);
   -->

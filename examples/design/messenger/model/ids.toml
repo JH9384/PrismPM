@@ -35,63 +35,63 @@ spec = "template/2"
 [[id]]
 id = "MS-01"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "Opening a conversation marks it read: its unread count becomes zero and its messages stay as they were"
-theorems = ["Contract.opening_marks_read"]
+theorems = ["App.opening_marks_read"]
 
 [[id]]
 id = "MS-02"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A sent message is appended once, with the id after the conversation's last, and a refused send changes nothing"
-theorems = ["Contract.sent_message_is_appended_once", "Contract.refused_send_changes_nothing"]
+theorems = ["App.sent_message_is_appended_once", "App.refused_send_changes_nothing"]
 
 [[id]]
 id = "MS-03"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "The messenger refuses an empty or whitespace-only message with empty message"
-theorems = ["Contract.empty_is_refused"]
+theorems = ["App.empty_is_refused"]
 failure = "empty message"
 negative = "MS-03"
 
 [[id]]
 id = "MS-04"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "The messenger refuses a message longer than 280 bytes with message too long, and accepts only a message within the bounds"
-theorems = ["Contract.too_long_is_refused", "Contract.accepted_send_is_valid"]
+theorems = ["App.too_long_is_refused", "App.accepted_send_is_valid"]
 failure = "message too long"
 negative = "MS-04"
 
 [[id]]
 id = "MS-05"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "The messenger refuses a send to a conversation that would pass 99 messages with conversation full"
-theorems = ["Contract.full_is_refused"]
+theorems = ["App.full_is_refused"]
 failure = "conversation full"
 negative = "MS-05"
 
 [[id]]
 id = "MS-06"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "Every reply is the model's: a demo contact's reply is appended after the conversation's last message, and a reply into the open conversation leaves it read"
-theorems = ["Contract.reply_follows_every_message", "Contract.reply_to_open_stays_read"]
+theorems = ["App.reply_follows_every_message", "App.reply_to_open_stays_read"]
 
 [[id]]
 id = "MS-07"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "Every state the messenger answers keeps each unread count within the conversation's messages and at most 9, and each conversation within 99 messages"
-theorems = ["Contract.initial_state_is_valid", "Contract.send_keeps_invariant", "Contract.reply_keeps_invariant", "Contract.open_keeps_invariant"]
+theorems = ["App.initial_state_is_valid", "App.send_keeps_invariant", "App.reply_keeps_invariant", "App.open_keeps_invariant"]
 
 [[id]]
 id = "MS-08"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "The messenger refuses a request it cannot read, or one longer than 1024 bytes, with invalid request"
-theorems = ["Contract.refuses_oversized_request"]
+theorems = ["App.refuses_oversized_request"]
 failure = "invalid request"
 negative = "MS-08"

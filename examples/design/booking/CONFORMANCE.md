@@ -16,29 +16,29 @@ The three honesty levels (R2):
 | `build` | Constructed here and proved by Lean's kernel. |
 | `open` | Measured and reported. **Never asserted.** |
 
-## contract
+## app
 
 | ID | Level | Statement | Evidence |
 | --- | --- | --- | --- |
-| `BK-01` | `build` | No two bookings of one stylist share a half-hour: bookings kept in order share none, the order carries along the whole book, and an accepted booking is in order with every line it was checked against | `Contract.ordered_bookings_share_no_slot`, `Contract.order_is_transitive`, `Contract.accepted_booking_is_ordered`, `Contract.clash_count_never_forgets` |
-| `BK-02` | `build` | A state is accepted only when every line is a booking the model would accept and follows the line before it | `Contract.checked_line_follows_the_last`, `Contract.checked_line_becomes_the_last`, `Contract.state_line_is_a_valid_booking` |
-| `BK-03` | `build` | An accepted booking is for a known service and stylist, on an open day, inside opening hours, ending by closing, clashing with nothing, in a book with room, under a name of 1 to 24 bytes | `Contract.accepted_booking_is_well_formed`, `Contract.every_service_takes_time`, `Contract.hours_are_within_the_day`, `Contract.clock_time_is_a_half_hour` |
-| `BK-04` | `build` | A free time listed is one that books, and a time that books is listed | `Contract.listed_time_books` |
-| `BK-05` | `build` | A refused request leaves the bookings unchanged | `Contract.refused_book_leaves_bookings`, `Contract.refused_cancel_leaves_bookings` |
-| `BK-06` | `build` | A booking adds exactly its half-hours, and a cancel frees exactly its half-hours: every time inside it is in order with its neighbours again | `Contract.book_adds_exactly_its_slots`, `Contract.cancel_frees_exactly_its_slots`, `Contract.cancelled_slots_are_free_again` |
-| `BK-10` | `build` | A service the salon does not offer is refused | `Contract.unknown_service_refused`, refuses with `Unknown service.` |
-| `BK-11` | `build` | A stylist the salon does not have is refused | `Contract.unknown_stylist_refused`, refuses with `Unknown stylist.` |
-| `BK-12` | `build` | A booking on the day the salon is closed is refused | `Contract.closed_day_refused`, refuses with `The salon is closed that day.` |
-| `BK-13` | `build` | A time before opening or at or after closing is refused | `Contract.outside_hours_refused`, refuses with `That time is outside opening hours.` |
-| `BK-14` | `build` | A service that would run past closing is refused | `Contract.past_closing_refused`, refuses with `That service would run past closing.` |
-| `BK-15` | `build` | A time the stylist is already booked for, in any of its half-hours, is refused, and only then | `Contract.taken_time_refused`, `Contract.taken_only_when_a_slot_is_shared`, refuses with `That stylist is already booked then.` |
-| `BK-16` | `build` | A booking with no name is refused | `Contract.missing_name_refused`, refuses with `A booking needs a name.` |
-| `BK-17` | `build` | A name of more than 24 bytes is refused | `Contract.long_name_refused`, refuses with `The name is too long.` |
-| `BK-18` | `build` | A booking into a book that holds 48 is refused | `Contract.full_book_refused`, refuses with `The book is full: cancel a booking first.` |
-| `BK-19` | `build` | Cancelling a booking the book does not hold is refused | `Contract.cancel_only_existing`, refuses with `No such booking.` |
-| `BK-20` | `build` | A day that is not one of the week is refused | `Contract.unknown_day_refused`, refuses with `Unknown day.` |
-| `BK-21` | `build` | A time that is not a half-hour of the day, written HH:MM, is refused | `Contract.malformed_time_refused`, refuses with `Choose a time on the half-hour, like 10:30.` |
-| `BK-22` | `build` | A request that is too long, or is not a command and bookings the model wrote, is refused | `Contract.oversized_request_refused`, refuses with `invalid request` |
+| `BK-01` | `build` | No two bookings of one stylist share a half-hour: bookings kept in order share none, the order carries along the whole book, and an accepted booking is in order with every line it was checked against | `App.ordered_bookings_share_no_slot`, `App.order_is_transitive`, `App.accepted_booking_is_ordered`, `App.clash_count_never_forgets` |
+| `BK-02` | `build` | A state is accepted only when every line is a booking the model would accept and follows the line before it | `App.checked_line_follows_the_last`, `App.checked_line_becomes_the_last`, `App.state_line_is_a_valid_booking` |
+| `BK-03` | `build` | An accepted booking is for a known service and stylist, on an open day, inside opening hours, ending by closing, clashing with nothing, in a book with room, under a name of 1 to 24 bytes | `App.accepted_booking_is_well_formed`, `App.every_service_takes_time`, `App.hours_are_within_the_day`, `App.clock_time_is_a_half_hour` |
+| `BK-04` | `build` | A free time listed is one that books, and a time that books is listed | `App.listed_time_books` |
+| `BK-05` | `build` | A refused request leaves the bookings unchanged | `App.refused_book_leaves_bookings`, `App.refused_cancel_leaves_bookings` |
+| `BK-06` | `build` | A booking adds exactly its half-hours, and a cancel frees exactly its half-hours: every time inside it is in order with its neighbours again | `App.book_adds_exactly_its_slots`, `App.cancel_frees_exactly_its_slots`, `App.cancelled_slots_are_free_again` |
+| `BK-10` | `build` | A service the salon does not offer is refused | `App.unknown_service_refused`, refuses with `Unknown service.` |
+| `BK-11` | `build` | A stylist the salon does not have is refused | `App.unknown_stylist_refused`, refuses with `Unknown stylist.` |
+| `BK-12` | `build` | A booking on the day the salon is closed is refused | `App.closed_day_refused`, refuses with `The salon is closed that day.` |
+| `BK-13` | `build` | A time before opening or at or after closing is refused | `App.outside_hours_refused`, refuses with `That time is outside opening hours.` |
+| `BK-14` | `build` | A service that would run past closing is refused | `App.past_closing_refused`, refuses with `That service would run past closing.` |
+| `BK-15` | `build` | A time the stylist is already booked for, in any of its half-hours, is refused, and only then | `App.taken_time_refused`, `App.taken_only_when_a_slot_is_shared`, refuses with `That stylist is already booked then.` |
+| `BK-16` | `build` | A booking with no name is refused | `App.missing_name_refused`, refuses with `A booking needs a name.` |
+| `BK-17` | `build` | A name of more than 24 bytes is refused | `App.long_name_refused`, refuses with `The name is too long.` |
+| `BK-18` | `build` | A booking into a book that holds 48 is refused | `App.full_book_refused`, refuses with `The book is full: cancel a booking first.` |
+| `BK-19` | `build` | Cancelling a booking the book does not hold is refused | `App.cancel_only_existing`, refuses with `No such booking.` |
+| `BK-20` | `build` | A day that is not one of the week is refused | `App.unknown_day_refused`, refuses with `Unknown day.` |
+| `BK-21` | `build` | A time that is not a half-hour of the day, written HH:MM, is refused | `App.malformed_time_refused`, refuses with `Choose a time on the half-hour, like 10:30.` |
+| `BK-22` | `build` | A request that is too long, or is not a command and bookings the model wrote, is refused | `App.oversized_request_refused`, refuses with `invalid request` |
 
 ## Cited authorities
 

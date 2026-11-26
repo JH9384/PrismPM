@@ -2,7 +2,7 @@
 
 Written by scripts/design-reference.mjs from examples/design/ in the PrismPM repository. Imitate its structure; take the model's protocol from your own model.
 
-Klondike solitaire, draw one, built on Prism's design system (DK-54) from the catalogue alone. The model in `app/src/Contract.lex.tex` decides every deal, draw and move; the page in `app/view/` only draws the table the model answers. It is a reference for any stateful app: the state travels in each request and the next state comes back in the answer.
+Klondike solitaire, draw one, built on Prism's design system (DK-54) from the catalogue alone. The model in `app/src/App.lex.tex` decides every deal, draw and move; the page in `app/view/` only draws the table the model answers. It is a reference for any stateful app: the state travels in each request and the next state comes back in the answer.
 
 Rebuild it from nothing but prism-code:
 

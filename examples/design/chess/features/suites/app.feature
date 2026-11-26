@@ -12,69 +12,69 @@ Feature: chess
 
   @CH-01 @build @rejects
   Scenario: A move is played only when it obeys every movement rule
-    Given the chess model in app/src/Contract.lex.tex
-    When prism-code check has Lean's kernel prove Contract.legal_applies_every_rule, Contract.stays_on_board, Contract.never_stands_still, Contract.moves_only_own_piece, Contract.never_captures_own_piece and Contract.obeys_piece_rule
+    Given the chess model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.legal_applies_every_rule, App.stays_on_board, App.never_stands_still, App.moves_only_own_piece, App.never_captures_own_piece and App.obeys_piece_rule
     Then legal is exactly the conjunction of those rules
     And prism-code build replays e2e5, e7e5, a1a3 and a blocked castle from the start, each answered illegal move
 
   @CH-02 @build
   Scenario: The king's step never reaches a square more than one rank or one file away
-    Given the chess model in app/src/Contract.lex.tex
-    When prism-code check has Lean's kernel prove Contract.king_moves_one_square
+    Given the chess model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.king_moves_one_square
     Then kingShape is false for every target farther than one rank or one file
 
   @CH-03 @build
   Scenario: After each played move the turn passes to the other side
-    Given the chess model in app/src/Contract.lex.tex
-    When prism-code check has Lean's kernel prove Contract.turn_passes
+    Given the chess model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.turn_passes
     Then the turn after white is black and the turn after black is white
     And prism-code build replays moves answered with b and with w
 
   @CH-04 @build @rejects
   Scenario: A request longer than 1024 bytes is never accepted
-    Given the chess model in app/src/Contract.lex.tex
-    When prism-code check has Lean's kernel prove Contract.refuses_oversized_request
+    Given the chess model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.refuses_oversized_request
     Then accepts is false for every length over 1024
     And prism-code build replays a request of 1025 bytes, an empty request, a malformed position, a square off the board and an unknown promotion, each answered invalid request
 
   @CH-05 @build @rejects
   Scenario: A move that would leave the mover's own king attacked is never played
-    Given the chess model in app/src/Contract.lex.tex
-    When prism-code check has Lean's kernel prove Contract.never_exposes_king
+    Given the chess model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.never_exposes_king
     Then legalWith is false whenever the king is exposed
     And prism-code build replays a pinned bishop's move answered leaves king in check, and its square listing no move
 
   @CH-06 @build
   Scenario: A king castles only when every condition of castling holds
-    Given the chess model in app/src/Contract.lex.tex
-    When prism-code check has Lean's kernel prove Contract.castles_only_with_right, Contract.castles_only_with_rook, Contract.castles_only_across_empty_squares, Contract.never_castles_out_of_check and Contract.never_castles_through_attack
+    Given the chess model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.castles_only_with_right, App.castles_only_with_rook, App.castles_only_across_empty_squares, App.never_castles_out_of_check and App.never_castles_through_attack
     Then castleWith is false when any one of them fails
     And prism-code build replays both castles, a castle through an attacked square and a castle out of check
 
   @CH-07 @build
   Scenario: A pawn takes en passant only as the position allows
-    Given the chess model in app/src/Contract.lex.tex
-    When prism-code check has Lean's kernel prove Contract.en_passant_only_on_named_file, Contract.en_passant_only_to_landing_rank and Contract.en_passant_takes_only_enemy_pawn
+    Given the chess model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.en_passant_only_on_named_file, App.en_passant_only_to_landing_rank and App.en_passant_takes_only_enemy_pawn
     Then enPassantWith is false when any one of them fails
     And prism-code build replays a capture en passant that removes the passed pawn, and the same move refused when the position names no file
 
   @CH-08 @build
   Scenario: A pawn reaching the last rank becomes the piece the move names
-    Given the chess model in app/src/Contract.lex.tex
-    When prism-code check has Lean's kernel prove Contract.promotes_when_required, Contract.promotes_to_four_pieces, Contract.promotes_only_on_last_rank and Contract.promoted_piece_is_own
+    Given the chess model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.promotes_when_required, App.promotes_to_four_pieces, App.promotes_only_on_last_rank and App.promoted_piece_is_own
     Then a promotion names a knight, bishop, rook or queen of the mover's side, and only a pawn on the last rank names one
     And prism-code build replays promotions to a queen and to a knight, the four choices listed, and a promotion without a choice refused
 
   @CH-09 @build
   Scenario: Mate and stalemate are reported only when they hold
-    Given the chess model in app/src/Contract.lex.tex
-    When prism-code check has Lean's kernel prove Contract.mate_only_in_check_without_moves, Contract.stalemate_only_without_check_or_moves and Contract.check_is_always_reported
+    Given the chess model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.mate_only_in_check_without_moves, App.stalemate_only_without_check_or_moves and App.check_is_always_reported
     Then statusOf names mate, stalemate, check and play exactly by check and mobility
     And prism-code build replays fool's mate, scholar's mate, a back-rank mate, a stalemate and a check
 
   @CH-10 @build
   Scenario: The moves listed for a square are judged by the rule a move must meet
-    Given the chess model in app/src/Contract.lex.tex
-    When prism-code check has Lean's kernel prove Contract.listed_moves_are_legal
+    Given the chess model in app/src/App.lex.tex
+    When prism-code check has Lean's kernel prove App.listed_moves_are_legal
     Then listed is legal
     And prism-code build replays the moves listed for a pawn, a knight, a castling king, a pawn that can take en passant and a pawn that promotes

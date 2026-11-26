@@ -16,18 +16,18 @@ The three honesty levels (R2):
 | `build` | Constructed here and proved by Lean's kernel. |
 | `open` | Measured and reported. **Never asserted.** |
 
-## contract
+## app
 
 | ID | Level | Statement | Evidence |
 | --- | --- | --- | --- |
-| `MS-01` | `build` | Opening a conversation marks it read: its unread count becomes zero and its messages stay as they were | `Contract.opening_marks_read` |
-| `MS-02` | `build` | A sent message is appended once, with the id after the conversation's last, and a refused send changes nothing | `Contract.sent_message_is_appended_once`, `Contract.refused_send_changes_nothing` |
-| `MS-03` | `build` | The messenger refuses an empty or whitespace-only message with empty message | `Contract.empty_is_refused`, refuses with `empty message` |
-| `MS-04` | `build` | The messenger refuses a message longer than 280 bytes with message too long, and accepts only a message within the bounds | `Contract.too_long_is_refused`, `Contract.accepted_send_is_valid`, refuses with `message too long` |
-| `MS-05` | `build` | The messenger refuses a send to a conversation that would pass 99 messages with conversation full | `Contract.full_is_refused`, refuses with `conversation full` |
-| `MS-06` | `build` | Every reply is the model's: a demo contact's reply is appended after the conversation's last message, and a reply into the open conversation leaves it read | `Contract.reply_follows_every_message`, `Contract.reply_to_open_stays_read` |
-| `MS-07` | `build` | Every state the messenger answers keeps each unread count within the conversation's messages and at most 9, and each conversation within 99 messages | `Contract.initial_state_is_valid`, `Contract.send_keeps_invariant`, `Contract.reply_keeps_invariant`, `Contract.open_keeps_invariant` |
-| `MS-08` | `build` | The messenger refuses a request it cannot read, or one longer than 1024 bytes, with invalid request | `Contract.refuses_oversized_request`, refuses with `invalid request` |
+| `MS-01` | `build` | Opening a conversation marks it read: its unread count becomes zero and its messages stay as they were | `App.opening_marks_read` |
+| `MS-02` | `build` | A sent message is appended once, with the id after the conversation's last, and a refused send changes nothing | `App.sent_message_is_appended_once`, `App.refused_send_changes_nothing` |
+| `MS-03` | `build` | The messenger refuses an empty or whitespace-only message with empty message | `App.empty_is_refused`, refuses with `empty message` |
+| `MS-04` | `build` | The messenger refuses a message longer than 280 bytes with message too long, and accepts only a message within the bounds | `App.too_long_is_refused`, `App.accepted_send_is_valid`, refuses with `message too long` |
+| `MS-05` | `build` | The messenger refuses a send to a conversation that would pass 99 messages with conversation full | `App.full_is_refused`, refuses with `conversation full` |
+| `MS-06` | `build` | Every reply is the model's: a demo contact's reply is appended after the conversation's last message, and a reply into the open conversation leaves it read | `App.reply_follows_every_message`, `App.reply_to_open_stays_read` |
+| `MS-07` | `build` | Every state the messenger answers keeps each unread count within the conversation's messages and at most 9, and each conversation within 99 messages | `App.initial_state_is_valid`, `App.send_keeps_invariant`, `App.reply_keeps_invariant`, `App.open_keeps_invariant` |
+| `MS-08` | `build` | The messenger refuses a request it cannot read, or one longer than 1024 bytes, with invalid request | `App.refuses_oversized_request`, refuses with `invalid request` |
 
 ## Cited authorities
 

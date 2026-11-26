@@ -926,6 +926,7 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `archive.directory` |  | `AL-07` | The application directory of the .holo archive is missing, has no wasm layer, or names a label that is not a content blob of the archive. |
 | `archive.extension` |  | `AL-07` | An extension section of the .holo archive is shorter than its name length or its name overruns the section. |
 | `archive.flags` |  | `AL-07` | The .holo archive header carries flags other than 0, which this version does not read. |
+| `archive.identity` |  | `AL-07` | The .holo archive has no application identity: it does not verify, or its layers have no AppManifest form, so no application κ is derived (ADR-019). |
 | `archive.input` |  | `AL-07` | The archive was given as something other than bytes (a Uint8Array or an ArrayBuffer). |
 | `archive.kind` |  | `AL-07` | A section of the .holo archive has a kind this version does not know; it is refused, never skipped. |
 | `archive.magic` |  | `AL-07` | The bytes do not start with the .holo magic, so they are not a holo archive. |

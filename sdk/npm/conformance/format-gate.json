@@ -78,6 +78,10 @@
     {
       "files": ["crates/prismpm/src/holo/archive.rs"],
       "reason": "Signing and stripping a holo v6 in Rust keep it a v6: attach_attestations and strip_attestations reseal with the holo's own format, as prism-code's appendAttestations and stripAttestations do since #798. The format is the one the v6 scenarios pin; attest::tests::a_holo_v6_is_signed_with_blake3_and_sha256_subjects_and_verifies holds the Rust side. No byte of a v5 changes."
+    },
+    {
+      "files": ["crates/prismpm/src/holo/archive.rs"],
+      "reason": "ADR-019 step 1 adds a reader-side derivation, application_identity, that names an application by the κ of its AppManifest; no reader accepts or refuses a different holo and no writer emits a different byte. Its κ is not yet in any verdict or inspection a scenario can observe, so tests/data/holo-app-identity.json holds the Rust and JavaScript derivations to one κ per application instead. ADR-019 step 3 surfaces the κ in the verdict and adds the scenario check."
     }
   ]
 }

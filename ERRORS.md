@@ -949,6 +949,13 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `attestation.subject` |  | `AL-07` | A statement subject has no digest set, or its digests are not exactly blake3 and sha256 as 64 lowercase hex characters (ADR-015). |
 | `attestation_not_found` | `AttestationNotFoundError` | `CT-12` | Verify-attestation found no attestation bundle for the holo. |
 | `auth.unavailable` |  | `SE-09` | prism.auth reads and writes Docker's credential stores, which this build of prism-code leaves out; use it in Node. |
+| `brief.defect-missed` |  | `DK-41` | A defect model/brief.toml names was planted in a copy of the workspace, and the model still checked and answered every stated example as before: the guarantee it names does not catch it. |
+| `brief.defect-unplantable` |  | `DK-41` | A defect model/brief.toml names cannot be planted: its file is not in the workspace, or its find text does not occur exactly once. |
+| `brief.limit-untested` |  | `DK-41` | A limit model/brief.toml names has no stated acceptance vector for its request below, at or above the threshold. |
+| `brief.missing` |  | `DK-41` | prism-code defects was run in a workspace with no model/brief.toml to read defects from. |
+| `brief.page-decides` |  | `DK-41` | The app page's scripts hold a limit or constant model/brief.toml names as a literal, with no page_may_show reason, so the page would decide what the model decides. |
+| `brief.schema` |  | `DK-41` | model/brief.toml cannot be read, is not prism/brief/1, or a row lacks a field it needs. |
+| `brief.workspace` |  | `DK-41` | prism-code brief or defects was run outside a Prism workspace: there is no model/ids.toml there or above. |
 | `build.failed` |  | `DK-41` | A build did not produce an app it can stand behind, and the step that failed named no code of its own. |
 | `build.frontend-unavailable` |  | `DK-46` | LexLean's front end is not available: LexLean as WebAssembly is not on this machine and could not be fetched, or PRISM_CODE_TIER=offline fetches nothing. Nothing about the app is sent anywhere instead. |
 | `build.guest-differs` |  | `DK-50` | The app's holo is not built: its guest answered a request otherwise than the model's own definitions do. This is a fault of the builder and says nothing about the app. |

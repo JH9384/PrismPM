@@ -25,6 +25,8 @@ export const REFERENCE_V5_PATH = here('../corpus/Calculator.v5.holo');
 export const REFERENCE_V6_PATH = here('../corpus/Calculator.v6.holo');
 /** A holo v6 that prism-code built with nothing compiled: the canonical template, with its proof record (ADR-018). */
 export const EVALUATOR_V6_PATH = here('../corpus/TemplateContract.evaluator.v6.holo');
+/** The reference application as canonical v4, embedding its JSON manifest (ADR-019). */
+export const REFERENCE_CANONICAL_V4_PATH = here('../corpus/Calculator.v4.holo');
 export const LOCK_PATH = here('../corpus/archives.lock.json');
 
 const KIND_EXTENSION = 14;
@@ -391,6 +393,21 @@ export const ARCHIVES = Object.freeze({
   // semantic snapshot, its sources and one unsigned kernel-proof statement. Committed, not derived: `prism-code build`
   // wrote it from the canonical template, and the same file is crates/prismpm/testdata/evaluator-proof-record.v6.holo.
   'evaluator-v6': () => new Uint8Array(readFileSync(EVALUATOR_V6_PATH)),
+  // The same application as canonical v4 (ADR-019): the AppManifest, the source manifest, the directory, the JSON
+  // manifest byte for byte and the provenance, then every content object. Committed, not derived: prism-code's
+  // upgradeToV4 wrote it from reference-v6, keeping every content object and the application's κ.
+  'reference-canonical-v4': () => new Uint8Array(readFileSync(REFERENCE_CANONICAL_V4_PATH)),
+  // Its embedded manifest's `requires` changed by one hex digit and the footer resealed: the frame and the JSON still
+  // hold, but the AppManifest derived from the manifest is no longer the AppManifest section.
+  'reference-canonical-v4-requires-disagrees': () => {
+    const bytes = new Uint8Array(readFileSync(REFERENCE_CANONICAL_V4_PATH));
+    const field = new TextEncoder().encode('"requires":"blake3:');
+    let at = -1;
+    for (let i = 0; i + field.length <= bytes.length && at < 0; i++) if (field.every((b, j) => bytes[i + j] === b)) at = i + field.length;
+    bytes[at] = bytes[at] === 0x30 ? 0x31 : 0x30;
+    bytes.set(blake3(bytes.subarray(0, bytes.length - 32)), bytes.length - 32);
+    return bytes;
+  },
   // One byte of its model object flipped: the BLAKE3 seal no longer matches.
   'reference-v6-seal-broken': () => {
     const bytes = new Uint8Array(readFileSync(REFERENCE_V6_PATH));

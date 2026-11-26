@@ -671,8 +671,16 @@ fn a_holo_v6_is_re_emitted_as_the_canonical_v4_javascript_writes() {
         }
         let v4 = upgrade_application_v4(&bytes).unwrap_or_else(|error| panic!("{name}: {error:?}"));
         assert_eq!(v4_label(&v4), case["v4_kappa"].as_str().unwrap(), "{name}");
-        assert_eq!(v4.len() as u64, case["v4_length"].as_u64().unwrap(), "{name}");
-        assert_eq!(upgrade_application_v4(&bytes).unwrap(), v4, "{name}: two runs");
+        assert_eq!(
+            v4.len() as u64,
+            case["v4_length"].as_u64().unwrap(),
+            "{name}"
+        );
+        assert_eq!(
+            upgrade_application_v4(&bytes).unwrap(),
+            v4,
+            "{name}: two runs"
+        );
         let expected = case["application_kappa"].as_str().unwrap();
         assert_eq!(application_identity(&v4).unwrap(), expected, "{name}");
         assert_eq!(application_identity(&bytes).unwrap(), expected, "{name}");
@@ -691,24 +699,30 @@ fn a_canonical_v4_holo_whose_rows_disagree_is_refused() {
     let mut changed = v4.clone();
     changed[300] ^= 1;
     assert!(parse_application(&changed).is_err());
-    // A resealed change to the embedded manifest's name leaves its JSON canonical,
-    // so only the rows can catch it: the provenance no longer names this manifest.
-    let manifest_at = v4
-        .windows(b"\"name\":\"".len())
-        .position(|window| window == b"\"name\":\"")
+    // A resealed change to the embedded manifest's `requires` keeps its JSON
+    // canonical and the frame whole, but the AppManifest it derives is no
+    // longer the AppManifest section.
+    let field = b"\"requires\":\"blake3:";
+    let at = v4
+        .windows(field.len())
+        .position(|window| window == field)
         .unwrap()
-        + b"\"name\":\"".len();
-    let mut renamed = v4.clone();
-    renamed[manifest_at] = if renamed[manifest_at] == b'Z' { b'Y' } else { b'Z' };
-    let footer = renamed.len() - 32;
-    let digest = blake3::hash(&renamed[..footer]);
-    renamed[footer..].copy_from_slice(digest.as_bytes());
-    assert!(parse_application(&renamed).is_err());
+        + field.len();
+    let mut retargeted = v4.clone();
+    retargeted[at] = if retargeted[at] == b'0' { b'1' } else { b'0' };
+    let footer = retargeted.len() - 32;
+    let digest = blake3::hash(&retargeted[..footer]);
+    retargeted[footer..].copy_from_slice(digest.as_bytes());
+    assert!(parse_application(&retargeted).is_err());
     // A signed holo, and a v4 one, are not upgraded.
-    let signed = std::fs::read(root.join("crates/prismpm/testdata/evaluator-proof-record.v6.holo")).unwrap();
+    let signed =
+        std::fs::read(root.join("crates/prismpm/testdata/evaluator-proof-record.v6.holo")).unwrap();
     assert_eq!(upgrade_application_v4(&signed).unwrap_err().code, "PP3016");
     assert_eq!(upgrade_application_v4(&v4).unwrap_err().code, "PP3001");
     // The legacy v4 holo keeps its own reader and its identity.
     let legacy = std::fs::read(root.join("sdk/npm/conformance/corpus/Calculator.holo")).unwrap();
-    assert_eq!(application_identity(&legacy).unwrap(), application_identity(&v4).unwrap());
+    assert_eq!(
+        application_identity(&legacy).unwrap(),
+        application_identity(&v4).unwrap()
+    );
 }

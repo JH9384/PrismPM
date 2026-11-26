@@ -1880,8 +1880,7 @@ pub fn upgrade_application_v6(bytes: &[u8]) -> Result<Vec<u8>, PrismError> {
 
 /// A canonical v4 holo's JSON manifest, the `prism/holo/6` object byte for byte
 /// (ADR-019, decided for step 2).
-pub const HOLO_MANIFEST_EXTENSION: &str =
-    "https://uor.foundation/extension/prism-holo-manifest/v1";
+pub const HOLO_MANIFEST_EXTENSION: &str = "https://uor.foundation/extension/prism-holo-manifest/v1";
 const ATTESTATION_EXTENSION: &str = "https://uor.foundation/extension/attestation-bundle/v1";
 
 /// The wire kind codes of a canonical v4 application holo (`Foundation.Holo.V1.Format`).
@@ -1911,15 +1910,18 @@ fn canonical_v4_sections(bytes: &[u8]) -> Result<Option<Vec<(u8, Vec<u8>)>>, Pri
         )?;
         sections.push((kind.first().copied().unwrap_or(0), body));
     }
-    let embeds = sections
-        .iter()
-        .any(|(kind, body)| *kind == KIND_EXTENSION && extension_key(body) == Some(HOLO_MANIFEST_EXTENSION.as_bytes()));
+    let embeds = sections.iter().any(|(kind, body)| {
+        *kind == KIND_EXTENSION && extension_key(body) == Some(HOLO_MANIFEST_EXTENSION.as_bytes())
+    });
     if !embeds {
         return Ok(None);
     }
     let footer = bytes.len() - 32;
     if blake3::hash(&bytes[..footer]).as_bytes().as_slice() != &bytes[footer..] {
-        return Err(PrismError::new("PP3004", "archive footer does not match its body"));
+        return Err(PrismError::new(
+            "PP3004",
+            "archive footer does not match its body",
+        ));
     }
     Ok(Some(sections))
 }
@@ -1999,7 +2001,10 @@ fn provenance_naming(provenance: &[u8], kappa: &str) -> Result<Vec<u8>, PrismErr
     let object = value
         .as_object_mut()
         .ok_or_else(|| PrismError::new("PP3015", "model provenance is not a JSON object"))?;
-    object.insert("application_kappa".to_owned(), serde_json::Value::String(kappa.to_owned()));
+    object.insert(
+        "application_kappa".to_owned(),
+        serde_json::Value::String(kappa.to_owned()),
+    );
     encode_value(&value)
 }
 
@@ -2041,10 +2046,19 @@ pub fn upgrade_application_v4(bytes: &[u8]) -> Result<Vec<u8>, PrismError> {
         section(wire::SectionKind::Metadata, objects[1].to_vec()),
         section(
             wire::SectionKind::Extension,
-            extension_body(DIRECTORY_EXTENSION, &canonical_directory(&manifest, &parsed.blobs)?)?,
+            extension_body(
+                DIRECTORY_EXTENSION,
+                &canonical_directory(&manifest, &parsed.blobs)?,
+            )?,
         ),
-        section(wire::SectionKind::Extension, extension_body(HOLO_MANIFEST_EXTENSION, objects[0])?),
-        section(wire::SectionKind::Extension, extension_body(PRISM_EXTENSION, &provenance)?),
+        section(
+            wire::SectionKind::Extension,
+            extension_body(HOLO_MANIFEST_EXTENSION, objects[0])?,
+        ),
+        section(
+            wire::SectionKind::Extension,
+            extension_body(PRISM_EXTENSION, &provenance)?,
+        ),
     ];
     for (label, content) in &parsed.blobs {
         let mut payload = label.as_bytes().to_vec();
@@ -2095,32 +2109,67 @@ fn parse_application_canonical_v4(
                 let label = String::from_utf8(label.to_vec())
                     .map_err(|_| PrismError::new("PP3008", "a content blob label is not UTF-8"))?;
                 if label != v4_label(content) {
-                    return Err(PrismError::new("PP3008", format!("content blob {label} is not the κ of its bytes")));
+                    return Err(PrismError::new(
+                        "PP3008",
+                        format!("content blob {label} is not the κ of its bytes"),
+                    ));
                 }
                 blobs.insert(label, content.to_vec());
             }
-            _ => return Err(PrismError::new("PP3003", "a canonical v4 application holo holds a section of another kind")),
+            _ => {
+                return Err(PrismError::new(
+                    "PP3003",
+                    "a canonical v4 application holo holds a section of another kind",
+                ))
+            }
         }
     }
-    let missing = |what: &str| PrismError::new("PP3003", format!("the canonical v4 holo has no {what}"));
+    let missing =
+        |what: &str| PrismError::new("PP3003", format!("the canonical v4 holo has no {what}"));
     let app_manifest = app_manifest.ok_or_else(|| missing("AppManifest"))?;
     let metadata = metadata.ok_or_else(|| missing("source manifest"))?;
-    let extension = |key: &str| extensions.get(key.as_bytes()).cloned().ok_or_else(|| missing(key));
+    let extension = |key: &str| {
+        extensions
+            .get(key.as_bytes())
+            .cloned()
+            .ok_or_else(|| missing(key))
+    };
     let directory = extension(DIRECTORY_EXTENSION)?;
     let manifest_bytes = extension(HOLO_MANIFEST_EXTENSION)?;
     let provenance = extension(PRISM_EXTENSION)?;
-    let allowed = [DIRECTORY_EXTENSION, HOLO_MANIFEST_EXTENSION, PRISM_EXTENSION, ATTESTATION_EXTENSION];
-    if extensions.keys().any(|key| !allowed.iter().any(|name| name.as_bytes() == key.as_slice())) {
-        return Err(PrismError::new("PP3013", "the canonical v4 holo carries an unknown extension"));
+    let allowed = [
+        DIRECTORY_EXTENSION,
+        HOLO_MANIFEST_EXTENSION,
+        PRISM_EXTENSION,
+        ATTESTATION_EXTENSION,
+    ];
+    if extensions
+        .keys()
+        .any(|key| !allowed.iter().any(|name| name.as_bytes() == key.as_slice()))
+    {
+        return Err(PrismError::new(
+            "PP3013",
+            "the canonical v4 holo carries an unknown extension",
+        ));
     }
     let manifest: ManifestV5 = serde_json::from_slice(&manifest_bytes)
         .map_err(|error| PrismError::new("PP3012", format!("holo manifest: {error}")))?;
     let object = |role: &str| -> Result<&Vec<u8>, PrismError> {
-        let row = manifest.objects.iter().find(|row| row.role == role).ok_or_else(|| {
-            PrismError::new("PP3012", format!("the embedded manifest lists no {role}"))
-        })?;
+        let row = manifest
+            .objects
+            .iter()
+            .find(|row| row.role == role)
+            .ok_or_else(|| {
+                PrismError::new("PP3012", format!("the embedded manifest lists no {role}"))
+            })?;
         blobs.get(&row.kappa).ok_or_else(|| {
-            PrismError::new("PP3012", format!("the embedded manifest's {role} {} is not a blob of the holo", row.kappa))
+            PrismError::new(
+                "PP3012",
+                format!(
+                    "the embedded manifest's {role} {} is not a blob of the holo",
+                    row.kappa
+                ),
+            )
         })
     };
     let optional = optional_roles(v5::Format::V6, &manifest_bytes);
@@ -2132,23 +2181,40 @@ fn parse_application_canonical_v4(
     for role in ROLES_V5[CONTENT_OBJECTS].iter().chain(optional.iter()) {
         v6_objects.push(object(role)?.clone());
     }
-    if v6_objects.len() - 2 != blobs.len() {
-        return Err(PrismError::new("PP3012", "the canonical v4 holo holds a blob its embedded manifest does not name"));
+    if v6_objects.len() - 3 != blobs.len() {
+        return Err(PrismError::new(
+            "PP3012",
+            "the canonical v4 holo holds a blob its embedded manifest does not name",
+        ));
     }
     if let Some(attestations) = extensions.get(ATTESTATION_EXTENSION.as_bytes()) {
         v6_objects.push(attestations.clone());
     }
     let v6 = parse_application_v5(&v5::write_objects_as(v5::Format::V6, &v6_objects))?;
-    let derived = app_manifest_of(&manifest.layers, object("capabilities")?, object("guest")?, object("view")?)?;
+    let derived = app_manifest_of(
+        &manifest.layers,
+        object("capabilities")?,
+        object("guest")?,
+        object("view")?,
+    )?;
     if derived != app_manifest {
-        return Err(PrismError::new("PP3011", "the AppManifest derived from the embedded manifest is not the AppManifest section"));
+        return Err(PrismError::new(
+            "PP3011",
+            "the AppManifest derived from the embedded manifest is not the AppManifest section",
+        ));
     }
     let application_kappa = v4_label(&app_manifest);
     if provenance != provenance_naming(&provenance, &application_kappa)? {
-        return Err(PrismError::new("PP3015", "the provenance does not name the AppManifest's κ, or is not canonical"));
+        return Err(PrismError::new(
+            "PP3015",
+            "the provenance does not name the AppManifest's κ, or is not canonical",
+        ));
     }
     if directory != canonical_directory(&manifest, &blobs)? {
-        return Err(PrismError::new("PP3012", "the application directory is not the one the embedded manifest and blobs give"));
+        return Err(PrismError::new(
+            "PP3012",
+            "the application directory is not the one the embedded manifest and blobs give",
+        ));
     }
     Ok(ParsedApplicationArchive {
         application_manifest: app_manifest,

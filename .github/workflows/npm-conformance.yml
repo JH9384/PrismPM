@@ -101,7 +101,8 @@ jobs:
             // 272 KiB for the derived v6 archives carrying a snapshot and sources, and their scenarios (ADR-018): 267.8 KiB measured.
             // 448 KiB for a holo v6 built with nothing compiled, corpus/TemplateContract.evaluator.v6.holo, 174.8 KiB, of which
             // its semantic snapshot is about 105 KiB and its sources about 30 KiB (ADR-018): 445.3 KiB measured.
-            if (pack.unpackedSize > 458752) throw new Error("package exceeds 448 KiB");
+            // 456 KiB for canonical v4, derived from the v6 reference in src/corpus.mjs, and its two load scenarios (ADR-019): 450.3 KiB measured.
+            if (pack.unpackedSize > 466944) throw new Error("package exceeds 456 KiB");
             const paths = pack.files.map((f) => f.path);
             const stray = paths.filter((p) => /^(test|scripts)\//.test(p) || p === "runtimes.json" || p === "format-gate.json");
             if (stray.length) throw new Error(`repository files in the package: ${stray}`);

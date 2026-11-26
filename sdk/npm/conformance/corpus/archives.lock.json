@@ -22,6 +22,8 @@
   "manifest-uri": "93781f8da688fef77c933d6c7919dbc71e50f5b3494ffc8d545548dcf87d4895",
   "model-flipped": "4744a24445907d4e826be0d655198282666163538d8f82fe833ab28ac5a07758",
   "reference": "84371aaac82af6b2a81a25a81d43d4097892985f55ae4919cfdcfa8b6e3486e7",
+  "reference-canonical-v4": "042732c1c1c9f6e5bbaafdab40e24f619a289e7b6f454fd18547b3479ca2b524",
+  "reference-canonical-v4-requires-disagrees": "93a6b1204b08300240095467ebe3f5d8023b4fea073be411411b7330f082cb64",
   "reference-v5": "579982050f4ae916d5d97f6d87d22f6a6228dd92ed1535529ad7b84416ba7581",
   "reference-v6": "f85d66deda95a92a86442a5dbaebd4f0aec504584584b23ea809da07fcf933d3",
   "reference-v6-carried": "4ce8c58c06da59647ac4a10cdcb1566cccaadeecbd26224b8eb357d4ccf0134b",

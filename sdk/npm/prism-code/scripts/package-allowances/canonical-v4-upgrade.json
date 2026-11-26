@@ -1,0 +1,4 @@
+{
+  "kib": 9,
+  "reason": "ADR-019 step 2: src/archive.mjs writes canonical v4 (upgradeToV4, and encodeArchive moved from attestations.mjs) and checks a canonical v4 holo's embedded manifest against its rows (canonicalV4Of), about 8.6 KiB net."
+}

@@ -64,6 +64,38 @@
       }
     },
     {
+      "id": "load.reference-canonical-v4.opens",
+      "title": "The reference application as canonical v4, embedding its JSON manifest, opens with the same name, limits and vectors as the v6 reference (ADR-019).",
+      "op": "load",
+      "archive": "reference-canonical-v4",
+      "expect": {
+        "ok": true,
+        "result": {
+          "kind": "holo",
+          "name": "Calculator",
+          "verified": true,
+          "limits": {
+            "request": 52,
+            "response": 27,
+            "guestAllocation": 65536
+          },
+          "vectors": 22
+        }
+      }
+    },
+    {
+      "id": "load.refuse.canonical-v4-requires-disagrees",
+      "title": "A canonical v4 holo whose embedded manifest names another capability set than its AppManifest section is refused as altered, though its footer holds (ADR-019).",
+      "op": "load",
+      "archive": "reference-canonical-v4-requires-disagrees",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "digest_mismatch"
+        }
+      }
+    },
+    {
       "id": "load.reference-v6-carried.opens",
       "title": "The reference holo v6 carrying its semantic snapshot and sources opens with the same name, limits and vectors (ADR-018).",
       "op": "load",

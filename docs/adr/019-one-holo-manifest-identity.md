@@ -99,11 +99,18 @@ Each step ends in a gate.
 - **The Holospace runtime** gets one verifier, one frame and one application name. It is the first consumer.
 - **Register first.** Register `holo-app-identity` vectors and any new diagnostic in `model/*.toml` before citing them (AGENTS.md).
 
+## Decided for step 2 (2026-11-26)
+- **Session-world applications stay v6 until step 1a lands** (was open question 4). Writers emit canonical v4 for the `core-wasm@1` shape. They keep emitting v6 for a `core-wasm@2` or `@3` guest until `appManifestOf` is generated, then emit v4 for every shape. Step 2 does not wait for step 1a.
+- **A v4 holo carries `prismpm/model-provenance/3`** in its prismpm-model extension (was open question 3). Every κ in it is a `blake3:` label, as ADR-018 §1 requires, so no object gets a second name. Readers accept `/1` in a legacy v4 holo and `/3` in a canonical one.
+- **The application-directory extension stays** (was open question 2). hologram, foundry and the PrismPM oracles read the `15, 8, 14, 14, 16…` layout. Retiring the extension is a later byte change of its own.
+- **Every canonical v4 holo embeds its JSON manifest**, the `prism/holo/6` object of a v6 holo, byte for byte, as the extension `https://uor.foundation/extension/prism-holo-manifest/v1`.
+  - It is the only record of the application's `name`, its SDK `basis`, and the role, κ and length of each object, so v4 loses nothing v6 held.
+  - It is a presentation (§1): a reader refuses the holo unless the `AppManifest` derived from it equals the `AppManifest` section, and every object row names a blob of the holo.
+  - It costs one section, about 1 KB. Readers that expect exactly eight sections (hologram, foundry, the PrismPM oracles) learn the new extension.
+- **A v6 holo's optional snapshot and sources objects become `ContentBlob` sections** of the v4 holo. Each is labelled by its `blake3:` κ, sorted with the other blobs (ADR-016 §2.5), and named by its row in the embedded manifest, as in v6. Fat and thin packaging (ADR-016 §4.1) treat them like any other blob.
+
 ## Open questions
 1. For how many releases do readers keep accepting v5 and v6?
-2. Should the application-directory extension, which restates the `AppManifest`, be retired from the application profile? Retiring it changes the bytes of every application holo once.
-3. Which provenance schema does an upgraded v6 holo carry in v4: `prismpm/model-provenance/1`, or `/3` with its `blake3:` labels?
-4. Until step 1a lands, step 2 cannot re-emit a session-world v6 holo as v4. Does step 2 wait for step 1a, or do session-world applications stay v6 for one release?
 
 ## References
 - PrismPM `docs/adr/016-holo-canonical-bytes-and-version-policy.md` §1 to §5, open question 5

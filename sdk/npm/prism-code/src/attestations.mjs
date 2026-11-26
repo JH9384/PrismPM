@@ -15,8 +15,7 @@
  */
 import { fail } from './errors.mjs';
 import { writeObjects } from './uorc.mjs';
-import { asBytes, parseArchive, KIND, MAGIC, VERSION, HEADER_LENGTH, TABLE_ENTRY_LENGTH, FOOTER_LENGTH } from './archive.mjs';
-import { blake3 } from './blake3.mjs';
+import { asBytes, parseArchive, encodeArchive, KIND } from './archive.mjs';
 
 export const ATTESTATION_EXTENSION = 'https://uor.foundation/extension/attestation-bundle/v1';
 export const BUNDLE_MEDIA_TYPE = 'application/vnd.dev.sigstore.bundle.v0.3+json';
@@ -177,32 +176,8 @@ export function readAttestations(source) {
   return splitLines(row.payload).map((line, index) => ({ index, ...decodeBundle(line, labels) }));
 }
 
-/**
- * Encode a physical v4 archive from its rows: header, table, contiguous bodies,
- * then the BLAKE3 footer over every earlier byte.
- */
-export function encodeArchive(sections, { version = VERSION, flags = 0 } = {}) {
-  if (sections.length > 0xffff) fail('archive.bounds', 'more than 65535 sections');
-  const tableEnd = HEADER_LENGTH + sections.length * TABLE_ENTRY_LENGTH;
-  const bodyLength = sections.reduce((n, s) => n + s.body.length, tableEnd);
-  const out = new Uint8Array(bodyLength + FOOTER_LENGTH);
-  const view = new DataView(out.buffer);
-  for (let i = 0; i < 4; i++) out[i] = MAGIC.charCodeAt(i);
-  view.setUint16(4, version, true);
-  view.setUint16(6, flags, true);
-  view.setUint16(8, sections.length, true);
-  let offset = tableEnd;
-  sections.forEach((section, i) => {
-    const at = HEADER_LENGTH + i * TABLE_ENTRY_LENGTH;
-    view.setBigUint64(at, BigInt(section.kind), true);
-    view.setBigUint64(at + 8, BigInt(offset), true);
-    view.setBigUint64(at + 16, BigInt(section.body.length), true);
-    out.set(section.body, offset);
-    offset += section.body.length;
-  });
-  out.set(blake3(out.subarray(0, bodyLength)), bodyLength);
-  return out;
-}
+// The physical v4 encoder lives in archive.mjs, which also writes canonical v4 (ADR-019); it is exported here as before.
+export { encodeArchive };
 
 function extensionBody(name, payload) {
   const nameBytes = encoder.encode(name);

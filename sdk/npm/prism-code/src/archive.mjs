@@ -20,7 +20,7 @@
  * blob. A content blob starts with its 71-byte `blake3:<hex>` label.
  */
 import { DigestMismatchError, fail } from './errors.mjs';
-import { blake3Hex, kappa as v4Label } from './blake3.mjs';
+import { blake3, blake3Hex, kappa as v4Label } from './blake3.mjs';
 import { isUorc, labelOf, layout, readObjects, writeObjects } from './uorc.mjs';
 import { sha256HexSync } from './sha256.mjs';
 
@@ -119,6 +119,8 @@ export const TABLE_ENTRY_LENGTH = 24;
 
 export const DIRECTORY_EXTENSION = 'https://hologram.foundation/extension/application-directory/v1';
 export const MODEL_EXTENSION = 'https://uor.foundation/extension/prismpm-model/v1';
+/** A canonical v4 holo's JSON manifest, the `prism/holo/6` object byte for byte (ADR-019, decided for step 2). */
+export const HOLO_MANIFEST_EXTENSION = 'https://uor.foundation/extension/prism-holo-manifest/v1';
 export const APP_MANIFEST_URI = 'https://hologram.foundation/realization/app-manifest';
 /** `Foundation.Holo.V1.Wire`: `wireManifestPrefix` is 57 bytes, the manifest 356, `wireManifestSuffix` the 86 bytes below. */
 export const MANIFEST_LENGTH = 356;
@@ -515,6 +517,9 @@ export function resolveArchive(parsed) {
     parsed.manifest.labels.includes(viewLayer.content_kappa) &&
     parsed.manifest.labels.includes(directory.requires_kappa) &&
     parsed.manifest.uri === APP_MANIFEST_URI;
+  // A canonical v4 holo (ADR-019) also carries its JSON manifest; a legacy one does not.
+  const manifestExtension = extension(HOLO_MANIFEST_EXTENSION);
+  const canonical = manifestExtension ? canonicalV4Of(parsed, manifestExtension, modelExtension, provenance) : null;
 
   let modelDocument;
   try {
@@ -525,6 +530,7 @@ export function resolveArchive(parsed) {
 
   return {
     directory,
+    ...(canonical ? { manifest: canonical.manifest, problem: canonical.problem } : {}),
     provenance,
     modelDocument,
     guest,
@@ -538,11 +544,60 @@ export function resolveArchive(parsed) {
       viewKappa: view.label,
       modelKappa: model.label,
       capabilitiesKappa: capabilities.label,
-      applicationKappa: provenance.application_kappa ?? null,
-      verified: parsed.verification.footer && parsed.verification.labels && consistent,
-      consistent,
+      applicationKappa: canonical ? v4Label(parsed.sections[parsed.manifest.section].body) : (provenance.application_kappa ?? null),
+      ...(canonical ? { archiveKappa: v4Label(parsed.bytes) } : {}),
+      verified: parsed.verification.footer && parsed.verification.labels && consistent && !canonical?.problem,
+      consistent: consistent && !canonical?.problem,
     },
   };
+}
+
+/**
+ * The embedded JSON manifest of a canonical v4 holo (ADR-019, decided for step 2), and the first way it disagrees
+ * with the holo, or null: it is canonical `prism/holo/6` JSON; the AppManifest derived from it is the AppManifest
+ * section; its rows name the metadata section and every content blob, each by κ and length, and nothing else; the
+ * provenance is a v6 one, canonical, naming the AppManifest's κ and the rows' guest, model and view; and a snapshot
+ * or sources object holds as it does in a v6 holo.
+ */
+function canonicalV4Of(parsed, manifestExtension, modelExtension, provenance) {
+  let manifest;
+  try {
+    manifest = JSON.parse(manifestExtension.text);
+  } catch (error) {
+    return { manifest: null, problem: `the embedded manifest is not JSON: ${error.message}` };
+  }
+  const problem = (() => {
+    if (canonicalJson(manifest) !== manifestExtension.text) return 'the embedded manifest is not canonical JSON';
+    if (manifest?.schema !== MANIFEST_SCHEMA_V6) return `the embedded manifest schema is ${JSON.stringify(manifest?.schema)}, expected ${MANIFEST_SCHEMA_V6}`;
+    const layers = Array.isArray(manifest.layers) ? manifest.layers : [];
+    const [wasm, view] = layers;
+    if (layers.length !== 2 || wasm?.kind !== 'wasm' || view?.kind !== 'view') return 'the embedded manifest does not hold one wasm layer then one view layer';
+    if (wasm.contract !== CORE_WASM_V1 || wasm.entry !== 'holo_run' || view.entry !== 'index.html' || view.surface !== 'portable') return 'the embedded manifest names a layer shape the AppManifest section cannot hold';
+    const derived = appManifestBytes(manifest.requires, wasm.kappa, view.kappa);
+    const section = parsed.sections[parsed.manifest.section].body;
+    if (blake3HexOf(derived) !== blake3HexOf(section)) return 'the AppManifest derived from the embedded manifest is not the AppManifest section';
+    const rows = Array.isArray(manifest.objects) ? manifest.objects : [];
+    const metadata = parsed.sections[parsed.metadata?.section]?.body;
+    const expected = [{ role: 'source-manifest', kappa: metadata ? v4Label(metadata) : null, length: metadata?.length }];
+    const roleOf = new Map(rows.map((row) => [row?.kappa, row?.role]));
+    for (const blob of parsed.blobs) expected.push({ role: roleOf.get(blob.label), kappa: blob.label, length: blob.content.length });
+    const known = new Set(['source-manifest', 'capabilities', 'guest', 'view', 'model', ...OPTIONAL_ROLES_V6]);
+    if (rows.length !== expected.length) return `the embedded manifest lists ${rows.length} objects; the holo holds ${expected.length}`;
+    for (const want of expected) {
+      const row = rows.find((r) => r?.kappa === want.kappa);
+      if (!row || row.length !== want.length || !known.has(row.role)) return `the embedded manifest does not list ${want.kappa} with its length and a known role`;
+    }
+    const at = (role) => parsed.blobs.find((b) => b.label === rows.find((r) => r.role === role)?.kappa);
+    if (at('capabilities')?.label !== manifest.requires || at('guest')?.label !== wasm.kappa || at('view')?.label !== view.kappa || !at('model')) return 'the embedded manifest names the wrong capability set, guest, view or model';
+    if (!(provenance.schema === PROVENANCE_SCHEMA_V6 || provenance.schema === EVALUATOR_PROVENANCE_SCHEMA)) return `the provenance schema is ${JSON.stringify(provenance.schema)}, expected ${PROVENANCE_SCHEMA_V6}`;
+    if (canonicalJson(provenance) !== modelExtension.text) return 'the provenance is not canonical JSON';
+    if (provenance.application_kappa !== v4Label(section)) return "the provenance's application_kappa is not the AppManifest's κ";
+    if (provenance.guest_content_kappa !== wasm.kappa || provenance.model_content_kappa !== at('model').label || provenance.view_binding?.view_content_kappa !== view.kappa) return 'the provenance names a guest, model or view the manifest does not';
+    const optional = OPTIONAL_ROLES_V6.filter((role) => rows.some((r) => r.role === role));
+    const objects = [...ROLES_V5.map(() => ({ bytes: new Uint8Array(0) })), ...optional.map((role) => ({ bytes: at(role).content }))];
+    return optionalProblemOf(optional, objects, parsed.metadata.text);
+  })();
+  return { manifest, problem };
 }
 
 function resolveArchiveV5(parsed) {
@@ -651,6 +706,95 @@ export function upgradeToV6(source) {
   objects[0] = manifestBytes;
   objects[2] = encoder.encode(canonicalJson(provenance.value));
   return writeObjects(objects, 6);
+}
+
+/**
+ * Encode a physical v4 archive from its rows: header, table, contiguous bodies,
+ * then the BLAKE3 footer over every earlier byte.
+ */
+export function encodeArchive(sections, { version = VERSION, flags = 0 } = {}) {
+  if (sections.length > 0xffff) fail('archive.bounds', 'more than 65535 sections');
+  const tableEnd = HEADER_LENGTH + sections.length * TABLE_ENTRY_LENGTH;
+  const bodyLength = sections.reduce((n, s) => n + s.body.length, tableEnd);
+  const out = new Uint8Array(bodyLength + FOOTER_LENGTH);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < 4; i++) out[i] = MAGIC.charCodeAt(i);
+  view.setUint16(4, version, true);
+  view.setUint16(6, flags, true);
+  view.setUint16(8, sections.length, true);
+  let offset = tableEnd;
+  sections.forEach((section, i) => {
+    const at = HEADER_LENGTH + i * TABLE_ENTRY_LENGTH;
+    view.setBigUint64(at, BigInt(section.kind), true);
+    view.setBigUint64(at + 8, BigInt(offset), true);
+    view.setBigUint64(at + 16, BigInt(section.body.length), true);
+    out.set(section.body, offset);
+    offset += section.body.length;
+  });
+  out.set(blake3(out.subarray(0, bodyLength)), bodyLength);
+  return out;
+}
+
+const extensionSection = (name, payload) => {
+  const key = encoder.encode(name);
+  const body = new Uint8Array(2 + key.length + payload.length);
+  body[0] = key.length & 0xff;
+  body[1] = key.length >> 8;
+  body.set(key, 2);
+  body.set(payload, 2 + key.length);
+  return { kind: KIND.EXTENSION, body };
+};
+
+/**
+ * The canonical v4 holo of a verified, unsigned holo v5 or v6 (ADR-019 §3, §4). Every content object keeps its
+ * bytes, so the application κ, the κ of its AppManifest, is unchanged. Rows, in ADR-016 §2.5 order: the AppManifest;
+ * the source manifest as metadata; the application directory, the JSON manifest byte for byte, and the provenance
+ * naming the AppManifest, as extensions in key order; then every content object, snapshot and sources included, as a
+ * blob in κ order. A session-world guest has no AppManifest form yet and stays v6, so it is refused, and so is a
+ * signed holo: its statements name the old container; sign the v4 holo again.
+ *
+ * @param {Uint8Array | ArrayBuffer | object} source a holo v5 or v6, or a parsed one
+ * @returns {Uint8Array} the canonical v4 holo
+ */
+export function upgradeToV4(source) {
+  let parsed = source && typeof source === 'object' && Array.isArray(source.sections) ? source : parseArchive(asBytes(source));
+  if (!(parsed.format >= 5)) fail('archive.version', 'only a holo v5 or v6 is upgraded to canonical v4; this one is already v4');
+  if (parsed.format === 5) parsed = parseArchive(upgradeToV6(parsed));
+  if (parsed.sections.length !== ROLES_V5.length + parsed.optional.length) fail('attestation.format', 'a signed holo is not upgraded: its statements name the v6 container; strip them, upgrade, and sign the canonical v4 holo');
+  const resolved = resolveArchive(parsed);
+  if (!resolved.identities.verified) fail('archive.manifest', 'only a holo that verifies is upgraded to canonical v4');
+  const { manifest: appManifest, kappa: applicationKappa } = applicationIdentity(parsed);
+  const objects = parsed.sections.map((section) => section.body);
+  const blobs = parsed.blobs.map(({ label, content }) => ({ label, content })).sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
+  if (blobs.some((blob, i) => i > 0 && blob.label === blobs[i - 1].label)) fail('archive.blob', 'two content objects of the holo have the same κ');
+  const [wasm, view] = parsed.holoManifest.layers;
+  // The legacy v4 directory, field for field in the order PrismPM's Rust writer serializes it.
+  const directory = {
+    schema_version: 1,
+    primary_layer: 0,
+    requires_kappa: parsed.holoManifest.requires,
+    layers: [
+      { position: 0, kind: 'wasm', content_kappa: wasm.kappa, entry: wasm.entry, contract: wasm.contract, architecture: null, surface: null, engine: null },
+      { position: 1, kind: 'view', content_kappa: view.kappa, entry: view.entry, contract: null, architecture: null, surface: view.surface, engine: null },
+    ],
+    children: [],
+    blobs: blobs.map((blob) => ({ kappa: blob.label, byte_length: blob.content.length })),
+  };
+  const provenance = encoder.encode(canonicalJson({ ...resolved.provenance, application_kappa: applicationKappa }));
+  const blobSection = ({ label, content }) => {
+    const body = new Uint8Array(LABEL_LENGTH + content.length);
+    body.set(encoder.encode(label), 0);
+    body.set(content, LABEL_LENGTH);
+    return { kind: KIND.CONTENT_BLOB, body };
+  };
+  return encodeArchive([
+    { kind: KIND.APP_MANIFEST, body: appManifest },
+    { kind: KIND.METADATA, body: objects[1] },
+    extensionSection(DIRECTORY_EXTENSION, encoder.encode(JSON.stringify(directory))),
+    extensionSection(HOLO_MANIFEST_EXTENSION, objects[0]),
+    extensionSection(MODEL_EXTENSION, provenance),
+    ...blobs.map(blobSection),
+  ]);
 }
 
 /**

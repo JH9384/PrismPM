@@ -332,6 +332,45 @@ function v6Carried({ wrongSnapshot = false, outsideSources = false } = {}) {
  * guest, its contract and the document differ. The wasm layer is entered
  * where the contract's world says: holo_step for the session worlds.
  */
+/** The 86 bytes after the three labels of the one AppManifest shape `Foundation.Holo.V1.Wire.appManifest` writes. */
+const APP_MANIFEST_SUFFIX = '52000000' + '00000000020000000008000000' + '686f6c6f5f72756e' + '1a000000' +
+  '686f6c6f6772616d3a67756573742f636f72652d7761736d4031' + '030a000000' + '696e6465782e68746d6c' + '08000000' + '706f727461626c65' + '00000000';
+
+/**
+ * The canonical v4 holo of an unsigned holo v6 with a core-Wasm v1 guest (ADR-019 §3): the AppManifest; the source
+ * manifest; the application directory, the JSON manifest byte for byte and the provenance naming the AppManifest, as
+ * extensions in key order; every content object as a blob in κ order. Written from the format alone, so the lock
+ * holds prism-code's and the Rust runtime's writers to the same bytes.
+ */
+function canonicalV4From(v6) {
+  const objects = readV5(v6);
+  const manifest = JSON.parse(dec.decode(objects[0]));
+  const [wasm, view] = manifest.layers;
+  const suffix = Uint8Array.from(APP_MANIFEST_SUFFIX.match(/../g), (pair) => parseInt(pair, 16));
+  const appManifest = concat([enc.encode('https://hologram.foundation/realization/app-manifest'), Uint8Array.of(0, 3, 0, 0, 0), enc.encode(manifest.requires), enc.encode(wasm.kappa), enc.encode(view.kappa), suffix]);
+  const blobs = objects.slice(3).map((content) => ({ label: kappaV6(content), content })).sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
+  const directory = {
+    schema_version: 1,
+    primary_layer: 0,
+    requires_kappa: manifest.requires,
+    layers: [
+      { position: 0, kind: 'wasm', content_kappa: wasm.kappa, entry: wasm.entry, contract: wasm.contract, architecture: null, surface: null, engine: null },
+      { position: 1, kind: 'view', content_kappa: view.kappa, entry: view.entry, contract: null, architecture: null, surface: view.surface, engine: null },
+    ],
+    children: [],
+    blobs: blobs.map((blob) => ({ kappa: blob.label, byte_length: blob.content.length })),
+  };
+  const provenance = enc.encode(canonicalV5({ ...JSON.parse(dec.decode(objects[2])), application_kappa: kappaV6(appManifest) }));
+  return assemble([
+    { kind: 15, body: appManifest },
+    { kind: 8, body: objects[1] },
+    { kind: KIND_EXTENSION, body: extensionBody('https://hologram.foundation/extension/application-directory/v1', enc.encode(JSON.stringify(directory))) },
+    { kind: KIND_EXTENSION, body: extensionBody('https://uor.foundation/extension/prism-holo-manifest/v1', objects[0]) },
+    { kind: KIND_EXTENSION, body: extensionBody('https://uor.foundation/extension/prismpm-model/v1', provenance) },
+    ...blobs.map((blob) => ({ kind: KIND_BLOB, body: concat([enc.encode(blob.label), blob.content]) })),
+  ]);
+}
+
 function v5With({ guest, contract, modelDocument, entry = null }) {
   const objects = readV5(new Uint8Array(readFileSync(REFERENCE_V5_PATH)));
   const json = (i) => JSON.parse(new TextDecoder().decode(objects[i]));
@@ -391,6 +430,21 @@ export const ARCHIVES = Object.freeze({
   // semantic snapshot, its sources and one unsigned kernel-proof statement. Committed, not derived: `prism-code build`
   // wrote it from the canonical template, and the same file is crates/prismpm/testdata/evaluator-proof-record.v6.holo.
   'evaluator-v6': () => new Uint8Array(readFileSync(EVALUATOR_V6_PATH)),
+  // The same application as canonical v4 (ADR-019): the AppManifest, the source manifest, the directory, the JSON
+  // manifest byte for byte and the provenance, then every content object. Derived here from reference-v6, apart from
+  // prism-code's upgradeToV4 and the Rust upgrade_application_v4, and pinned to the bytes both of them write.
+  'reference-canonical-v4': () => canonicalV4From(new Uint8Array(readFileSync(REFERENCE_V6_PATH))),
+  // Its embedded manifest's `requires` changed by one hex digit and the footer resealed: the frame and the JSON still
+  // hold, but the AppManifest derived from the manifest is no longer the AppManifest section.
+  'reference-canonical-v4-requires-disagrees': () => {
+    const bytes = canonicalV4From(new Uint8Array(readFileSync(REFERENCE_V6_PATH)));
+    const field = new TextEncoder().encode('"requires":"blake3:');
+    let at = -1;
+    for (let i = 0; i + field.length <= bytes.length && at < 0; i++) if (field.every((b, j) => bytes[i + j] === b)) at = i + field.length;
+    bytes[at] = bytes[at] === 0x30 ? 0x31 : 0x30;
+    bytes.set(blake3(bytes.subarray(0, bytes.length - 32)), bytes.length - 32);
+    return bytes;
+  },
   // One byte of its model object flipped: the BLAKE3 seal no longer matches.
   'reference-v6-seal-broken': () => {
     const bytes = new Uint8Array(readFileSync(REFERENCE_V6_PATH));

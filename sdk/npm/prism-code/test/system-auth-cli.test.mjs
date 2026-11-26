@@ -123,6 +123,19 @@ test('system version and info name the package, the holo format, the runtime and
 
   const bare = await call(systemCli, 'info', [], { env, cwd: folder('empty') });
   assert.match(bare.out, /^Lock: +none in this project$/m);
+  // The holospace run opens an app in, as this machine keeps it: none before a first run, then its release and labels.
+  assert.match(bare.out, /^Holospace: +none kept yet; the first run fetches the published release$/m);
+  assert.equal(json.holospace, null);
+  const kept = join(env.PRISM_HOME, 'cache', 'holospace-shell');
+  const label = (c) => `blake3:${c.repeat(64)}`;
+  mkdirSync(join(kept, 'releases', 'r1', 'kernels'), { recursive: true });
+  mkdirSync(join(kept, 'loose'), { recursive: true });
+  writeFileSync(join(kept, 'release.json'), JSON.stringify({ version: 'r1', files: ['kernels/kernel.json'] }));
+  writeFileSync(join(kept, 'releases', 'r1', 'kernels', 'kernel.json'), JSON.stringify({ blake3: label('a') }));
+  writeFileSync(join(kept, 'loose', 'ide.json'), JSON.stringify({ label: label('b') }));
+  const withKept = await call(systemCli, 'info', [], { env, cwd: folder('empty') });
+  assert.match(withKept.out, /^Holospace: +release r1, kernel blake3:a{12}…, IDE blake3:b{12}…; run takes a newer release when one is published$/m);
+  assert.deepEqual(JSON.parse((await call(systemCli, 'info', ['--json'], { env, cwd: folder('empty') })).out).holospace, { release: 'r1', kernel: label('a'), ide: label('b') });
   assert.match((await call(systemCli, 'version', [], { env, cwd: folder('empty') })).out, /^Toolchain: +no prismpm\.lock here$/m);
 });
 

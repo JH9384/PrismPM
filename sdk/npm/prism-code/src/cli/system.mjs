@@ -9,8 +9,9 @@
  * the stream is open is its destroy. Without `--until` it follows the store, as
  * The container tool's `events` follows the daemon, until interrupted.
  */
-import { resolve } from 'node:path';
-import { Prism } from '../node.mjs';
+import { join, resolve } from 'node:path';
+import { Prism, keptHolospace } from '../node.mjs';
+import { prismHome } from '../home.mjs';
 import { EVENT_ACTIONS, SYSTEM_EVENT_SCHEMA } from '../system.mjs';
 import { readArgs, UsageError, wrapVerbs } from './args.mjs';
 
@@ -94,9 +95,13 @@ const runtimeLine = ({ name, version, platform }) => `Runtime:        ${name} ${
 async function info(argv, io) {
   const { positional, options } = readArgs(argv, { values: ['project'], flags: ['json'] });
   if (positional.length > 0) throw new UsageError('system info takes no arguments');
-  const report = await io.prism.system.info({ path: resolve(io.cwd, options.project ?? '.') });
+  // The holospace `run` opens an app in, as this machine keeps it for a run with no network: said here so which
+  // release, kernel and IDE a run would open on can be read without running one. Read from disk; nothing is fetched.
+  const holospace = await keptHolospace(join(prismHome(io.env), 'cache', 'holospace-shell')).catch(() => null);
+  const report = { ...(await io.prism.system.info({ path: resolve(io.cwd, options.project ?? '.') })), holospace };
   if (options.json) return io.stdout.write(json(report)), 0;
   const { total, created, running, exited } = report.containers;
+  const short = (label) => (label ? `${label.slice(0, 19)}…` : 'not named');
   io.stdout.write(
     [
       `Version:        ${report.version}`,
@@ -104,6 +109,7 @@ async function info(argv, io) {
       runtimeLine(report.runtime),
       `Containers:     ${total} (${created} created, ${running} running, ${exited} exited)`,
       `Images:         ${report.images === null ? 'no local image store' : report.images}`,
+      holospace ? `Holospace:      release ${holospace.release}, kernel ${short(holospace.kernel)}, IDE ${short(holospace.ide)}; run takes a newer release when one is published` : 'Holospace:      none kept yet; the first run fetches the published release',
       ...lockLines(report.lock),
     ].join('\n') + '\n',
   );

@@ -156,6 +156,19 @@ test('the holospace page is kept as one whole release: served from disk at once,
     s = await open();
     assert.deepEqual([await text(s, 'space.html'), await text(s, 'space.mjs')], ['space 3', 'export const three = 3;']);
     await s.close();
+    // The run says which holospace it serves: the release, and the kernel and IDE that release names, by label. The
+    // kernel's pin is a file of the release; ide.json is not, so it is asked of the site and kept.
+    const label = (c) => `blake3:${c.repeat(64)}`;
+    site = { version: 'four', files: { 'index.html': 'home 4', 'space.html': 'space 4', 'kernels/kernel.json': JSON.stringify({ blake3: label('a') }) } };
+    site.files['ide.json'] = JSON.stringify({ label: label('b') });
+    s = await open();
+    assert.deepEqual(await s.runtime(), { release: 'four', kernel: label('a'), ide: label('b') });
+    await s.close();
+    // A release that names neither says so, rather than guessing.
+    site = { version: 'five', files: { 'index.html': 'home 5', 'space.html': 'space 5' } };
+    s = await open();
+    assert.deepEqual(await s.runtime(), { release: 'five', kernel: null, ide: null });
+    await s.close();
   } finally {
     await new Promise((done) => host.close(done));
     rmSync(shell.dir, { recursive: true, force: true });

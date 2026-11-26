@@ -883,7 +883,7 @@ async function commandRun(positional, options) {
   // template's own tree (template-workspace.mjs). The holo itself carries only what decides its model.
   const { workspaceOfHolo } = await import('../src/template-workspace.mjs');
   const project = workspaceOfHolo(positional[0]);
-  const { url, holospaceUrl, close, swap } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell, workspace: project ?? null, live: watching });
+  const { url, holospaceUrl, close, swap, runtime } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell, workspace: project ?? null, live: watching });
   const opens = holospaceUrl ? `${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}` : url;
   if (holospaceUrl) process.stdout.write(`open: ${opens}\n`);
   process.stdout.write(`${app.name ?? 'application'} (${app.kind}) at ${url}\n`);
@@ -892,6 +892,11 @@ async function commandRun(positional, options) {
   if (options.record) process.stdout.write(`recording: every dispatch to ${options.record}\n`);
   process.stdout.write(gate.verdict?.passed ? `check: passed, ${gate.verdict.level}, policy ${gate.verdict.policy.name}\n` : 'check: NOT PASSED, running unverified\n');
   if (holospaceUrl && project) process.stdout.write(`workspace: ${project.root}, shown in the IDE as the template keeps it\n`);
+  // Which holospace it opens in, so what ran is never in doubt: the release this server gives the page, and the
+  // kernel and IDE that release names, each by its label.
+  const ran = await runtime();
+  const short = (label) => (label ? `${label.slice(0, 19)}…` : 'not named');
+  if (ran) process.stdout.write(ran.release ? `holospace: release ${ran.release}, kernel ${short(ran.kernel)}, IDE ${short(ran.ide)}\n` : 'holospace: no release is kept yet and the published one could not be reached; the page is fetched as it is asked for\n');
   const stopWatching = watching ? await watchProject(watched, options, swap) : () => {};
   // The browser opens once everything is said, on the server that is now listening.
   if (opening) (await import('../src/dev-cli.mjs')).openBrowser(opens);

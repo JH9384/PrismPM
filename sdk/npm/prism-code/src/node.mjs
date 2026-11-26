@@ -365,6 +365,41 @@ async function shellFile(shell, release, path) {
 }
 
 /**
+ * The holospace this machine keeps for `run`, read from disk alone: `{ release, kernel, ide }` as `holospaceRuntime`
+ * gives them, or null when no release is kept (the first run fetches one). Nothing is fetched: `ide` is the one a run
+ * last asked the site for, and null before any has.
+ */
+export async function keptHolospace(dir) {
+  const release = await keptRelease({ dir });
+  if (release === null) return null;
+  const member = async (file, name) => {
+    try {
+      const value = JSON.parse(await readFile(file, 'utf8'))[name];
+      return typeof value === 'string' && /^blake3:[0-9a-f]{64}$/.test(value) ? value : null;
+    } catch { return null; }
+  };
+  return { release: release.version, kernel: await member(join(release.dir, 'kernels', 'kernel.json'), 'blake3'), ide: await member(join(dir, 'loose', 'ide.json'), 'label') };
+}
+
+/**
+ * Which holospace a run opens the app in: `{ release, kernel, ide }`, the release's version (its precache.json), the
+ * kernel it pins (kernels/kernel.json, a BLAKE3 label) and the IDE it names (ide.json, a BLAKE3 label). Read from the
+ * very files the server gives the page, so what is said is what runs; a member is null where its file is not there or
+ * does not say. Nothing is decided by it: the page holds its kernel and its IDE to these labels itself.
+ */
+export async function holospaceRuntime(shell, release) {
+  const member = async (path, name) => {
+    try {
+      const found = await shellFile(shell, release, path);
+      const value = found ? JSON.parse(Buffer.from(found.bytes).toString('utf8'))[name] : null;
+      return typeof value === 'string' && /^blake3:[0-9a-f]{64}$/.test(value) ? value : null;
+    } catch { return null; }
+  };
+  const [kernel, ide] = await Promise.all([member('kernels/kernel.json', 'blake3'), member('ide.json', 'label')]);
+  return { release: release?.version ?? null, kernel, ide };
+}
+
+/**
  * Serve `app.view` as static files and answer `POST /_hologram/intent` by
  * dispatching the payload. Resolves to `{ server, url, holospaceUrl, shellSynced, close }`; `shellSynced` resolves once the published release of the holospace page is kept (or could not be).
  *
@@ -543,6 +578,8 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
     url: urlOf,
     holospaceUrl: hosted ? new URL(`${SERVED_SHELL_PATH}space.html`, urlOf).href : null,
     shellSynced,
+    /** The holospace this run serves (`holospaceRuntime`), or null when it serves none. */
+    runtime: () => (hosted ? holospaceRuntime(shell, release) : Promise.resolve(null)),
     /**
      * `live` only: serve `next` and its holo from now on, and tell every page listening the new holo's label. A holo
      * with the label already running reloads no page, so a save that changes nothing keeps every page's state.

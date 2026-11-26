@@ -16,19 +16,19 @@ The three honesty levels (R2):
 | `build` | Constructed here and proved by Lean's kernel. |
 | `open` | Measured and reported. **Never asserted.** |
 
-## contract
+## app
 
 | ID | Level | Statement | Evidence |
 | --- | --- | --- | --- |
-| `KL-01` | `build` | Every seed deals the Klondike layout: 24 cards in the stock, an empty waste and empty foundations, and column k holding k cards with only its top card face up | `Contract.every_seed_deals_the_klondike_layout` |
-| `KL-02` | `build` | A table is played only when it holds each of the 52 cards once, its foundations ascend by suit from the ace, its face-up columns descend in alternating colours and no column hides cards under nothing; any other request, or one longer than 128 bytes, is answered invalid request | `Contract.unsound_table_is_never_played`, `Contract.refuses_oversized_request`, refuses with `invalid request` |
-| `KL-03` | `build` | A foundation takes an ace when it is empty, then only the next rank of the same suit, one card at a time | `Contract.foundation_grows_by_suit_and_rank`, refuses with `illegal move: a foundation takes an ace, then the next card of its suit, one at a time` |
-| `KL-04` | `build` | A column takes a king when it is empty, and otherwise only a card one rank lower in the other colour | `Contract.column_takes_one_lower_in_the_other_colour`, `Contract.empty_column_takes_only_a_king`, refuses with `illegal move: a column takes a king when empty, else a card one lower in the other colour` |
-| `KL-05` | `build` | Only face-up cards move: at least one and no more than the pile shows, a run only from a column, and never from the stock or a column's face-down cards | `Contract.lifts_only_face_up_cards`, refuses with `illegal move: only face-up cards move, and only the top card of the waste or a foundation` |
-| `KL-06` | `build` | Cards land only on a foundation or a column's face-up end, never on the stock, the waste, face-down cards or the pile they came from | `Contract.lands_only_on_a_foundation_or_a_column`, refuses with `illegal move: cards go to a foundation or a column` |
-| `KL-07` | `build` | Drawing turns the stock's top card onto the waste, an empty stock takes the whole waste back in its order, and a draw is refused exactly when the stock and the waste are both empty | `Contract.draw_turns_the_top_card`, `Contract.empty_stock_takes_the_waste_back`, `Contract.draw_refused_exactly_when_stock_and_waste_are_empty`, refuses with `illegal move: the stock and the waste are empty` |
-| `KL-08` | `build` | A refused move leaves the table exactly as it was; a played move gives the moved table, counts one move and turns up the card it exposes | `Contract.refusal_keeps_the_table`, `Contract.legal_move_gives_the_next_table`, `Contract.legal_move_counts_one`, `Contract.exposed_card_turns_face_up` |
-| `KL-09` | `build` | The game is won exactly when the four foundations hold all 52 cards, thirteen each | `Contract.won_exactly_when_the_foundations_hold_every_card` |
+| `KL-01` | `build` | Every seed deals the Klondike layout: 24 cards in the stock, an empty waste and empty foundations, and column k holding k cards with only its top card face up | `App.every_seed_deals_the_klondike_layout` |
+| `KL-02` | `build` | A table is played only when it holds each of the 52 cards once, its foundations ascend by suit from the ace, its face-up columns descend in alternating colours and no column hides cards under nothing; any other request, or one longer than 128 bytes, is answered invalid request | `App.unsound_table_is_never_played`, `App.refuses_oversized_request`, refuses with `invalid request` |
+| `KL-03` | `build` | A foundation takes an ace when it is empty, then only the next rank of the same suit, one card at a time | `App.foundation_grows_by_suit_and_rank`, refuses with `illegal move: a foundation takes an ace, then the next card of its suit, one at a time` |
+| `KL-04` | `build` | A column takes a king when it is empty, and otherwise only a card one rank lower in the other colour | `App.column_takes_one_lower_in_the_other_colour`, `App.empty_column_takes_only_a_king`, refuses with `illegal move: a column takes a king when empty, else a card one lower in the other colour` |
+| `KL-05` | `build` | Only face-up cards move: at least one and no more than the pile shows, a run only from a column, and never from the stock or a column's face-down cards | `App.lifts_only_face_up_cards`, refuses with `illegal move: only face-up cards move, and only the top card of the waste or a foundation` |
+| `KL-06` | `build` | Cards land only on a foundation or a column's face-up end, never on the stock, the waste, face-down cards or the pile they came from | `App.lands_only_on_a_foundation_or_a_column`, refuses with `illegal move: cards go to a foundation or a column` |
+| `KL-07` | `build` | Drawing turns the stock's top card onto the waste, an empty stock takes the whole waste back in its order, and a draw is refused exactly when the stock and the waste are both empty | `App.draw_turns_the_top_card`, `App.empty_stock_takes_the_waste_back`, `App.draw_refused_exactly_when_stock_and_waste_are_empty`, refuses with `illegal move: the stock and the waste are empty` |
+| `KL-08` | `build` | A refused move leaves the table exactly as it was; a played move gives the moved table, counts one move and turns up the card it exposes | `App.refusal_keeps_the_table`, `App.legal_move_gives_the_next_table`, `App.legal_move_counts_one`, `App.exposed_card_turns_face_up` |
+| `KL-09` | `build` | The game is won exactly when the four foundations hold all 52 cards, thirteen each | `App.won_exactly_when_the_foundations_hold_every_card` |
 
 ## Cited authorities
 

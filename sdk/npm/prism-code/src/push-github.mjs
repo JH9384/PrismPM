@@ -7,6 +7,14 @@
  * only; the page that opens it fetches the bytes and takes them only if they are that label, then judges them as it
  * judges every holo. Where the bytes are kept chooses nothing about whether they are trusted.
  *
+ * The same holo is named anywhere by one link, `holo://blake3:<hex>?from=github:<owner>/<repo>` (journey/stores.mjs):
+ * whatever resolves it asks the stores it names and those it knows, and takes only bytes that are the label. The
+ * store is remembered on this machine, so a link with the label alone resolves here too.
+ *
+ * Beside the holo go the model's proofs (journey/proof-cache.mjs): one bundle, by its label, and `derived/<key>`, the
+ * model's key leading to it. A build or a holospace elsewhere that meets the same model asks for them by that key and
+ * has Lean's kernel check them, instead of finding them again; a proof the kernel does not accept is never used.
+ *
  * Writing uses the caller's GitHub token (GH_TOKEN, GITHUB_TOKEN, or `gh auth token`), sent to api.github.com
  * alone. A label already in the repository is not written again: the same bytes are the same file.
  */
@@ -17,6 +25,7 @@ import { canonicalJson } from './archive.mjs';
 import { PrismCodeError, PrismError } from './errors.mjs';
 import { kappa } from './blake3.mjs';
 import { HOLOSPACE_PAGE } from './holospace-link.mjs';
+import { holoLink, learnStore, storeUrl } from './journey/stores.mjs';
 
 const API = 'https://api.github.com';
 const RAW = 'https://raw.githubusercontent.com';
@@ -58,11 +67,13 @@ export function githubToken(env = process.env) {
 }
 
 /**
- * Publish `bytes` (a holo) to `target`. Resolves `{ label, store, link, url, written, size }`: `written` is false when
- * the repository already held these bytes. Unless `confirm` is false, the bytes are read back from where the link
- * reads them and held to their label before the link is given, so a link printed is a link that opens.
+ * Publish `bytes` (a holo) to `target`, and `proofs` (`proofsOfHolo`) beside it. Resolves `{ label, store, link, holo,
+ * url, written, size, proofs }`: `link` opens the holo in the holospace page and `holo` is its holo link; `written` is
+ * false when the repository already held these bytes; `proofs` is `{ key, label, theorems, size, written }` or null.
+ * Unless `confirm` is false, the holo is read back from where the link reads it and held to its label before the
+ * link is given, so a link printed is a link that opens.
  */
-export async function pushToGithub(bytes, target, { token, fetch: f = globalThis.fetch, confirm = true, wait = 60000, onProgress = () => {} } = {}) {
+export async function pushToGithub(bytes, target, { token, fetch: f = globalThis.fetch, confirm = true, wait = 60000, onProgress = () => {}, proofs = null } = {}) {
   if (!(bytes instanceof Uint8Array)) fail('push.source', 'push needs the bytes of a holo');
   if (bytes.byteLength > MAX_GITHUB_BYTES) fail('push.too-large', `the holo is ${bytes.byteLength} bytes; GitHub takes files up to ${MAX_GITHUB_BYTES}`);
   const label = kappa(bytes);
@@ -82,23 +93,72 @@ export async function pushToGithub(bytes, target, { token, fetch: f = globalThis
   const branch = target.branch ?? repo.body.default_branch;
   const ref = encodeURIComponent(branch);
   const store = storeOf({ ...target, branch });
-  const held = await api('GET', `/repos/${where}/contents/${name}?ref=${ref}`);
-  let written = false;
-  if (held.status === 200) {
-    onProgress({ action: 'Layer already exists', label });
-  } else if (held.status === 404) {
-    onProgress({ action: 'Pushing', label });
-    const put = await api('PUT', `/repos/${where}/contents/${name}`, { message: `prism-code push ${label}`, content: Buffer.from(bytes).toString('base64'), branch });
-    // 422 is a file of that name written meanwhile: by its name, the same bytes.
-    if (put.status !== 201 && put.status !== 200 && put.status !== 422) fail('push.github', `GitHub refused the write (${put.status}): ${put.body?.message ?? ''}`.trim());
-    written = put.status !== 422;
-    onProgress({ action: 'Pushed', label });
-  } else {
-    fail('push.github', `GitHub answered ${held.status} for ${where}/${name}: ${held.body?.message ?? ''}`.trim());
+  // One file at `path`. An object is named by its label, so a file of that name already holds it; a derivation (`derived/`)
+  // is written again when it leads elsewhere. Resolves whether it was written.
+  const putFile = async (path, content, { object, what }) => {
+    const held = await api('GET', `/repos/${where}/contents/${path}?ref=${ref}`);
+    if (held.status === 200 && (object || Buffer.from(held.body?.content ?? '', 'base64').equals(Buffer.from(content)))) {
+      onProgress({ action: 'Layer already exists', label: what });
+      return false;
+    }
+    if (held.status !== 200 && held.status !== 404) fail('push.github', `GitHub answered ${held.status} for ${where}/${path}: ${held.body?.message ?? ''}`.trim());
+    onProgress({ action: 'Pushing', label: what });
+    const sha = held.status === 200 ? { sha: held.body?.sha } : {};
+    const put = await api('PUT', `/repos/${where}/contents/${path}`, { message: `prism-code push ${what}`, content: Buffer.from(content).toString('base64'), branch, ...sha });
+    // 422 is a file of that name written meanwhile: for an object, by its name, the same bytes.
+    if (put.status !== 201 && put.status !== 200 && !(object && put.status === 422)) fail('push.github', `GitHub refused the write (${put.status}): ${put.body?.message ?? ''}`.trim());
+    onProgress({ action: 'Pushed', label: what });
+    return put.status !== 422;
+  };
+  const written = await putFile(name, bytes, { object: true, what: label });
+  // The model's proofs, beside the holo: the bundle by its label, and the model's key leading to it (proof-cache.mjs).
+  let published = null;
+  if (proofs) {
+    const bundle = kappa(proofs.bytes);
+    const wroteBundle = await putFile(bundle.slice(7), proofs.bytes, { object: true, what: bundle });
+    const wroteKey = await putFile(`derived/${proofs.key.slice(7)}`, new TextEncoder().encode(`${bundle}\n`), { object: false, what: proofs.key });
+    published = { key: proofs.key, label: bundle, theorems: proofs.theorems, size: proofs.bytes.byteLength, written: wroteBundle || wroteKey };
   }
   const url = new URL(name, store).href;
   if (confirm) await readBack(url, label, { f, wait });
-  return { label, store, link: linkOf(label, store), url, written, size: bytes.byteLength };
+  // The holo link names the repository's default branch as `github:<owner>/<repo>`, and any other by name.
+  const named = storeUrl(`github:${target.owner}/${target.repo}${target.branch ? `@${target.branch}` : ''}`);
+  return { label, store, link: linkOf(label, store), holo: holoLink(label, [named]), url, written, size: bytes.byteLength, proofs: published };
+}
+
+/**
+ * The proofs of the model a holo carries, as this machine keeps them by the model's key (model-prove.mjs,
+ * `proofsHere`), to publish beside it: `{ key, bytes, theorems }`, or null for a holo that carries no snapshot. A
+ * model whose proofs are not kept here, as when it was built elsewhere or proved from remembered verdicts, has them
+ * found now, by Lean's kernel in this process, from the snapshot the holo carries; only proofs the kernel accepted
+ * are kept, and only a model whose every theorem is proved has a bundle to publish.
+ */
+export async function proofsOfHolo(bytes, { env = process.env, log = () => {} } = {}) {
+  const { asBytes, parseArchive } = await import('./archive.mjs');
+  let snapshot;
+  try {
+    const body = parseArchive(asBytes(bytes)).sections.find((section) => section.kind === 'snapshot')?.body;
+    if (!body) return null;
+    snapshot = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return null;
+  }
+  const { MODEL_KERNEL_FILES } = await import('./journey/model-kernel-pins.mjs');
+  const { LOWERING_LABEL, kernelRecord } = await import('./journey/prove-core.mjs');
+  const { proofsKey, readBundle } = await import('./journey/proof-cache.mjs');
+  const key = proofsKey({ semanticId: snapshot.semantic_id, kernel: MODEL_KERNEL_FILES['lean-kernel.wasm.gz'].kappa, library: MODEL_KERNEL_FILES['base.ndjson.gz'].kappa, lowering: LOWERING_LABEL });
+  if (!key) return null;
+  const { ensureModelKernel, openModelKernel, proofsHere } = await import('./journey/model-prove.mjs');
+  // Only what this machine keeps or finds: a push publishes proofs, it does not fetch them.
+  const here = proofsHere({ env, stores: [] });
+  if (!here.kept(key)) {
+    log('Finding the proofs of the model the holo carries, to publish beside it.');
+    await ensureModelKernel({ env, log });
+    await kernelRecord(snapshot, await openModelKernel({ env }), { proofs: here });
+  }
+  const kept = here.kept(key);
+  const bundle = kept ? readBundle(kept.bytes, key) : null;
+  return bundle ? { key, bytes: kept.bytes, theorems: bundle.theorems.length } : null;
 }
 
 /** Read `url` as a stranger's browser will, until it is the bytes labelled `label`; GitHub serves a new file within seconds. */
@@ -144,15 +204,23 @@ export async function runPushGithub(positional, options, usage) {
       path = resolve(built.report.summary.artifact);
     }
     const bytes = new Uint8Array(await readFile(path));
+    const token = githubToken();
+    const proofs = await proofsOfHolo(bytes, { log: json ? () => {} : (line) => process.stderr.write(`${line}\n`) });
     if (!json) process.stdout.write(`The push refers to repository [github.com/${target.owner}/${target.repo}]\n`);
     const result = await pushToGithub(bytes, target, {
-      token: githubToken(),
+      token,
+      proofs,
       onProgress: json ? undefined : ({ action, label }) => process.stdout.write(`${label.slice(7, 19)}: ${action}\n`),
     });
+    // The store is remembered here, so a holo link with the label alone resolves on this machine too.
+    learnStore(storeUrl(`github:${target.owner}/${target.repo}${target.branch ? `@${target.branch}` : ''}`));
     if (json) process.stdout.write(`${canonicalJson({ schema: 'prism/push-result/github/1', ...result })}\n`);
     else {
       process.stdout.write(`${basename(path)}: ${result.label} size: ${result.size}\n`);
       process.stdout.write(`read back from ${result.url}: the same bytes\n`);
+      if (result.proofs) process.stdout.write(`proofs: ${result.proofs.theorems} theorems, ${result.proofs.label} by the model's key ${result.proofs.key}: a build elsewhere has Lean's kernel check them instead of finding them\n`);
+      else process.stdout.write('proofs: none published: the holo carries no model whose every theorem this prover proves\n');
+      process.stdout.write(`holo: ${result.holo}\n`);
       process.stdout.write(`open: ${result.link}\n`);
     }
     return 0;

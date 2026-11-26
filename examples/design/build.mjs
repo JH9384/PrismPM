@@ -22,7 +22,8 @@ const run = (args, cwd) => {
   const r = spawnSync(process.execPath, [cli, ...args], { cwd, stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
-run(['init', out, '--no-skill'], process.cwd());
+// Named for the reference app, so the module prefix its model's entry root names is the one init writes.
+run(['init', out, '--no-skill', '--name', name], process.cwd());
 // The starter page goes: the reference app's page replaces it whole.
 rmSync(join(out, 'app', 'view'), { recursive: true, force: true });
 for (const entry of readdirSync(join(here, name), { withFileTypes: true })) {

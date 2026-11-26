@@ -2,7 +2,7 @@
 
 Written by scripts/design-reference.mjs from examples/design/ in the PrismPM repository. Imitate its structure; take the model's protocol from your own model.
 
-Starboard is chess by the full rules, in the Deep Space theme. The model in `app/src/Contract.lex.tex` decides every rule: legal moves, check, checkmate, stalemate, castling, en passant and promotion. Lean's kernel proves its 26 theorems, and the build replays its 40 acceptance vectors. The page in `app/view/` is built only from the catalogue. It holds the position the model last answered, sends it back with a square or a move, and draws the answer. The page is authored, not proved.
+Starboard is chess by the full rules, in the Deep Space theme. The model in `app/src/App.lex.tex` decides every rule: legal moves, check, checkmate, stalemate, castling, en passant and promotion. Lean's kernel proves its 26 theorems, and the build replays its 40 acceptance vectors. The page in `app/view/` is built only from the catalogue. It holds the position the model last answered, sends it back with a square or a move, and draws the answer. The page is authored, not proved.
 
 This folder holds only what differs from `prism-code init`. To rebuild it from nothing:
 
@@ -1533,7 +1533,7 @@ definition{
 
 ```js
 // The chess page. It holds no rule: it keeps the position the model last answered, sends it back with a square or a
-// move, and draws the answer. The model (app/src/Contract.lex.tex) decides every legal move, check, mate, castling,
+// move, and draws the answer. The model (app/src/App.lex.tex) decides every legal move, check, mate, castling,
 // en passant and promotion. prism.js gives globalThis.prism and prism-ui.js gives globalThis.ui; no file imports another.
 //
 // The protocol, all plain text:
@@ -1823,7 +1823,7 @@ newGame();
   <!--
     Starboard, the chess app's page, built only from the Prism design system: components named with data-slot and
     utilities with Tailwind's names, bound to the Deep Space theme in design/theme.json. Every rule is the model's
-    (app/src/Contract.lex.tex): this page sends the position it was given and draws what the model answers.
+    (app/src/App.lex.tex): this page sends the position it was given and draws what the model answers.
   -->
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="prism.css">

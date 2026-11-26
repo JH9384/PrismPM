@@ -1020,7 +1020,7 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `design.import` |  | `DK-54` | A script of an app's page imports another of its files, which a holospace cannot follow because it inlines each file. |
 | `design.inline-style` |  | `DK-54` | An app's page sets its look with a style attribute, a <style> element, or a script that sets a style to a raw value. |
 | `design.slot` |  | `DK-54` | A data-slot on an app's page is not a catalogue component, is put on an element the component is not made for, or names a variant the component does not have. |
-| `design.system` |  | `DK-54` | An app's page does not link prism.css, the design system's sheet, or uses a component that needs prism-ui.js without loading it. |
+| `design.system` |  | `DK-54` | An app's page that uses the design system uses a component that needs prism-ui.js without loading it. |
 | `design.theme` |  | `DK-54` | An app's design/theme.json is not a prism/theme/1 theme: not JSON, an unknown role, radius or family, or a value of the wrong form. |
 | `design.value` |  | `DK-54` | An app's own stylesheet writes a size, space, radius or duration as a value, or var() of something that is not a token; check names the nearest token. |
 | `determinism_violation` | `DeterminismViolationError` | `CT-12` | A replay diverged from its recorded history. |
@@ -1048,6 +1048,8 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `generate.wit` |  | `DK-41` | The WIT file holds something outside the subset generate reads. |
 | `generate.world` |  | `DK-41` | The world has no WIT file, or the writer has no binding for it, such as a world with imports. |
 | `holo.identities` |  | `DK-41` | The identities a holo states are not the identities of its bytes. |
+| `holo.link` |  | `DK-57` | A holo link is not holo://blake3:<64 hex digits> followed only by from=<store>, each store github:<owner>/<repo>[@<branch>] or an https address; nothing is fetched. |
+| `holo.unresolved` |  | `DK-57` | No store a holo link names, and none this machine knows, serves bytes that are the label the link names; bytes that are not that label are never taken, and nothing is run. |
 | `identity_mismatch` | `IdentityMismatchError` | `CT-12` | The attestation was signed by an identity other than the one required. |
 | `image.ambiguous` |  | `OC-12` | An image id prefix names more than one stored image; nothing was read or changed. |
 | `image.corrupt` |  | `OC-12` | The bytes the local image store keeps for an image no longer match its digests, or are missing; they are never served. |
@@ -1182,4 +1184,7 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `webgpu.plan-refused` |  | `DK-48` | A WebGPU plan breaks a rule of model/webgpu-bridge: its WGSL is not the text its BLAKE3 address names, a binding has no buffer or an empty one, no binding is read_write, a buffer or the workgroup count is past the device's limits, or WebGPU refused the kernel. Nothing was dispatched. |
 | `webgpu.readback-refused` |  | `DK-48` | A read_write buffer came back from the GPU as other than its own number of whole u32 words, so its words are not compared. |
 | `webgpu.unavailable` |  | `DK-48` | This host has no WebGPU or no adapter, so the kernel did not run; the CPU result stands alone and is never reported as agreement. |
+| `workspace.origin` |  | `DK-56` | A save of the template workspace came from another origin than the run server that serves it, or named a host that is not that server on a loopback address, so nothing is written. |
+| `workspace.policy` |  | `DK-56` | A save of the template workspace named a universal policy file template.lock binds, or the lock itself, which stay byte for byte the template release's, so nothing is written. |
+| `workspace.write` |  | `DK-56` | A save of the template workspace named no text file the workspace carries: a path outside the project, with a . or .. segment, through a link, left out of the workspace, missing or not text, or a body that is not { path, text } as JSON, so nothing is written. |
 | `world_mismatch` | `WorldMismatchError` | `CT-12` | The guest does not have the interface of the WIT world it declares, or the world is not the one the caller pinned. |

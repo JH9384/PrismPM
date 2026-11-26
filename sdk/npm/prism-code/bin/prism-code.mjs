@@ -177,7 +177,11 @@ Usage:
                                                     publish the holo to a public GitHub repository, named by its BLAKE3
                                                     label, read it back, and print one link that opens it in any
                                                     browser, which takes the bytes only if they are that label; with no
-                                                    holo, in a project: build it and publish what the build wrote
+                                                    holo, in a project: build it and publish what the build wrote.
+                                                    The model's proofs go beside it, by the model's key, and the holo
+                                                    link holo://blake3:<hex>?from=github:<owner>/<repo> is printed
+  prism-code run holo://blake3:<hex>[?from=<store>] check the holo a holo link names, from the stores it names and those
+                                                    this machine knows, taken only if it is that label, then run it
   prism-code pull <reference> [<out.holo> | dir://store:tag] [--policy <file>] [--store <dir>]
                                                     fetch a holo and write it only after it verifies: digests, archive,
                                                     verdict, attestations; the verify-attestation flags add a signer policy;
@@ -825,6 +829,19 @@ async function commandRun(positional, options) {
     options.policy = built.policy;
     delete options.project;
   } else {
+    // A holo link: the holo from the stores the link names and those this machine knows, taken only if it is the label.
+    if (positional[0].startsWith('holo://')) {
+      const { holoFile } = await import('../src/journey/stores.mjs');
+      try {
+        const { file, store } = await holoFile(positional[0]);
+        process.stderr.write(`${positional[0].slice(7, 26)}... from ${store}: the bytes of its label\n`);
+        positional[0] = file;
+      } catch (error) {
+        if (!String(error.code ?? '').startsWith('holo.')) throw error;
+        process.stderr.write(`${error.code}: ${error.message}\n`);
+        return error.code === 'holo.link' ? 1 : 2;
+      }
+    }
     positional[0] = await imageOrPath(positional[0]);
     // A holo the caller names no policy for, which the default policy would refuse: prove it again here, then run it.
     if (options.policy === undefined && options['allow-unverified'] === undefined) {
@@ -864,7 +881,7 @@ async function commandRun(positional, options) {
   // template's own tree (template-workspace.mjs). The holo itself carries only what decides its model.
   const { workspaceOfHolo } = await import('../src/template-workspace.mjs');
   const project = workspaceOfHolo(positional[0]);
-  const { url, holospaceUrl, close, swap } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell, workspace: project?.read ?? null, live: watching });
+  const { url, holospaceUrl, close, swap } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell, workspace: project ?? null, live: watching });
   const opens = holospaceUrl ? `${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}` : url;
   if (holospaceUrl) process.stdout.write(`open: ${opens}\n`);
   process.stdout.write(`${app.name ?? 'application'} (${app.kind}) at ${url}\n`);

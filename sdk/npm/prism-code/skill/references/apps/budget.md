@@ -10,10 +10,10 @@ node examples/design/build.mjs budget <out-dir>   # init, lay these files over i
 
 This folder holds only the files that differ from a fresh `prism-code init`:
 
-- the model, `app/src/Contract.lex.tex`;
+- the model, `app/src/App.lex.tex`;
 - the page, `app/view/`;
 - its look: `app/design/theme.json`, the `evergreen` preset, explained in `app/DESIGN.md`;
-- the ledgers, `model/ids.toml` and `features/suites/contract.feature`;
+- the ledgers, `model/ids.toml` and `features/suites/app.feature`;
 - the `CONFORMANCE.md` the build generates from them;
 - `prism.toml`.
 
@@ -1188,7 +1188,7 @@ $('budget-form').addEventListener('submit', async (event) => {
   <title>Tally</title>
   <!--
     Tally, the budget reference app, built from the Prism design system with the evergreen preset (app/DESIGN.md).
-    The model (app/src/Contract.lex.tex) decides every figure and every refusal; this page sends a command and the
+    The model (app/src/App.lex.tex) decides every figure and every refusal; this page sends a command and the
     state the model last answered, and shows the answer.
   -->
   <link rel="icon" href="data:,">

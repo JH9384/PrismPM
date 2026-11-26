@@ -11,7 +11,7 @@ import { resolve, join, extname, dirname } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createPrism, loadArchive, loadClosure } from './index.mjs';
 import { createAuth } from './auth.mjs';
-import { fail } from './errors.mjs';
+import { PrismCodeError, fail } from './errors.mjs';
 import { kappa } from './blake3.mjs';
 import { fileImageStore, imagesDirectory } from './image-store.mjs';
 
@@ -270,6 +270,8 @@ export const SERVED_LABEL_PATH = '/_hologram/blake3/';
 export const SERVED_SHELL_PATH = '/holospace/';
 /** Where the template project the holo was built in is served, beside the holo (template-workspace.mjs). */
 export const SERVED_WORKSPACE_PATH = '/_hologram/workspace.json';
+/** The most bytes of text one write of the workspace carries (template-workspace.mjs, WORKSPACE_LIMITS). */
+const WORKSPACE_WRITE_LIMIT = 16 * 1024 * 1024;
 const SHELL_PATH = /^(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
 
 /** The holospace page's own file name for a path its release lists (`./` is the page a visitor navigates to). */
@@ -374,6 +376,10 @@ async function shellFile(shell, release, path) {
  *
  * With `workspace` too (a function giving the template project's workspace, template-workspace.mjs), it is served at
  * `SERVED_WORKSPACE_PATH`, read again on each request, so the IDE shows the project's own tree as it is on disk now.
+ * Given as `{ read, write }` (template-workspace.mjs, workspaceOfHolo), the IDE also saves a file of it back:
+ * `POST SERVED_WORKSPACE_PATH` with `{ path, text }` as JSON writes that file through `write`, which writes only a text
+ * file the workspace carries and never a universal policy file. A write is taken only from this server's own origin,
+ * named by a loopback host: no other site, and no name made to point here, writes a file of the project.
  */
 export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, shell = null, workspace = null, live = false } = {}) {
   // With `live` (`run --watch`), `swap` replaces the app and its holo while the server runs, and every page this
@@ -400,12 +406,45 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
   // it as soon as it is whole.
   let release = hosted ? await keptRelease(shell) : null;
   const shellSynced = hosted ? syncShell(shell).then((kept) => { release ??= kept; return kept; }, () => null) : Promise.resolve(null);
+  // A write of the workspace: from this server's own origin only (see above), then as `workspace.write` judges it.
+  const writeWorkspace = async (request, response) => {
+    const answer = (status, value) => {
+      const body = Buffer.from(JSON.stringify(value));
+      response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+      response.end(body);
+    };
+    const refused = (status, error) => answer(status, { code: error.code, message: error.message });
+    const own = new Set(['127.0.0.1', 'localhost', '[::1]', host].map((name) => `${name.includes(':') && !name.startsWith('[') ? `[${name}]` : name}:${server.address().port}`));
+    const origin = request.headers.origin;
+    const site = request.headers['sec-fetch-site'];
+    if (!own.has(String(request.headers.host)) || (origin !== undefined && origin !== `http://${request.headers.host}`) || (site !== undefined && site !== 'same-origin' && site !== 'none')) {
+      refused(403, new PrismCodeError('workspace.origin', 'A file of the workspace is written only from the origin that serves it, on this machine.'));
+      return;
+    }
+    let asked;
+    try {
+      if (!/^application\/json/.test(String(request.headers['content-type'] ?? ''))) throw new Error('the body is not application/json');
+      asked = JSON.parse((await readBody(request, 1024 + 2 * WORKSPACE_WRITE_LIMIT)).toString('utf8'));
+      if (typeof asked?.path !== 'string' || typeof asked.text !== 'string') throw new Error('the body is not { path, text }');
+    } catch (error) {
+      refused(400, new PrismCodeError('workspace.write', `The write was not read: ${error.message}.`));
+      return;
+    }
+    try {
+      answer(200, { written: await workspace.write(asked.path, asked.text) });
+    } catch (error) {
+      if (!(error instanceof PrismCodeError)) throw error;
+      refused(403, error);
+    }
+  };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     if (hosted && url.pathname === SERVED_WORKSPACE_PATH) {
+      if (request.method === 'POST' && typeof workspace?.write === 'function') { await writeWorkspace(request, response); return; }
       if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405).end(); return; }
+      const read = typeof workspace === 'function' ? workspace : workspace?.read;
       let body = null;
-      try { body = typeof workspace === 'function' ? Buffer.from(JSON.stringify(workspace())) : null; } catch { body = null; }
+      try { body = typeof read === 'function' ? Buffer.from(JSON.stringify(read())) : null; } catch { body = null; }
       if (body === null) { response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found'); return; }
       response.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
       response.end(request.method === 'HEAD' ? undefined : body);

@@ -1,4 +1,4 @@
-// The messenger's page. The model (app/src/Contract.lex.tex) decides every answer: whether a message is sent, its id,
+// The messenger's page. The model (app/src/App.lex.tex) decides every answer: whether a message is sent, its id,
 // the unread counts, which conversation is read and what each contact replies. This file holds what the model
 // answered and draws it. prism.js gives globalThis.prism and prism-ui.js gives globalThis.ui; scripts never import.
 //

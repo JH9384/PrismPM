@@ -88,7 +88,8 @@ test('planted defects: each is refused with its own code, its file and line, and
   for (const d of found) { assert.ok(DESIGN_RULES[d.code], d.code); assert.match(d.remediation, /^(Use|Name|Put|Add|Load|Read|Change|Write)\b/, d.code); }
   // The remedy fixes it: the class the gate names is in the vocabulary, and the page with it passes.
   assert.deepEqual(codes(page('<main class="p-3 bg-destructive flex"></main>')), []);
-  assert.deepEqual(codes(app({ 'view/index.html': '<main></main>' })), ['design.system']);
+  // A page that does not link the system's sheet is its author's own design: the gate holds nothing of it.
+  assert.deepEqual(codes(app({ 'view/index.html': '<main class="my-own" style="color:#123"><style>p{color:red}</style><script type="module">import "./x.mjs";</script></main>' })), []);
   assert.deepEqual(codes(page('<div data-slot="tabs"></div>').set('/view/index.html', enc.encode('<link rel="stylesheet" href="prism.css"><div data-slot="tabs"></div>'))), ['design.system']);
 });
 

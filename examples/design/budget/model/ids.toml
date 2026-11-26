@@ -35,136 +35,136 @@ spec = "template/2"
 [[id]]
 id = "BG-01"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "The total spent is the sum of the four category totals"
-theorems = ["Contract.spent_is_sum_of_categories"]
+theorems = ["App.spent_is_sum_of_categories"]
 
 [[id]]
 id = "BG-02"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "While the month is within its budget, what is left plus what is spent is the budget"
-theorems = ["Contract.left_is_budget_minus_spent"]
+theorems = ["App.left_is_budget_minus_spent"]
 
 [[id]]
 id = "BG-03"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "The month is over exactly when spent exceeds the budget, and then it is over by spent minus the budget"
-theorems = ["Contract.over_by_is_spent_minus_budget", "Contract.over_exactly_when_spent_exceeds_budget"]
+theorems = ["App.over_by_is_spent_minus_budget", "App.over_exactly_when_spent_exceeds_budget"]
 
 [[id]]
 id = "BG-04"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "Adding an expense adds exactly its amount to its category, to spent and to the count"
-theorems = ["Contract.add_adds_exactly_its_amount"]
+theorems = ["App.add_adds_exactly_its_amount"]
 
 [[id]]
 id = "BG-05"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "Removing an expense takes exactly its amount away from spent and one from the count"
-theorems = ["Contract.remove_takes_exactly_its_amount"]
+theorems = ["App.remove_takes_exactly_its_amount"]
 
 [[id]]
 id = "BG-06"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A refused request leaves the ledger unchanged"
-theorems = ["Contract.refused_add_leaves_ledger", "Contract.refused_remove_leaves_ledger", "Contract.refused_budget_leaves_ledger"]
+theorems = ["App.refused_add_leaves_ledger", "App.refused_remove_leaves_ledger", "App.refused_budget_leaves_ledger"]
 
 [[id]]
 id = "BG-07"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "An accepted expense is a positive number of cents, in a known category, with a short description, in a month with room"
-theorems = ["Contract.accepted_expense_is_well_formed"]
+theorems = ["App.accepted_expense_is_well_formed"]
 
 [[id]]
 id = "BG-08"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "An amount reads as euros: a number with one to six whole digits and at most two decimals"
-theorems = ["Contract.amount_reads_as_euros"]
+theorems = ["App.amount_reads_as_euros"]
 
 [[id]]
 id = "BG-10"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "An expense of zero or less is refused"
-theorems = ["Contract.non_positive_amount_refused"]
+theorems = ["App.non_positive_amount_refused"]
 failure = "An expense is more than zero."
 negative = "BG-10"
 
 [[id]]
 id = "BG-11"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "An expense in an unknown category is refused"
-theorems = ["Contract.unknown_category_refused"]
+theorems = ["App.unknown_category_refused"]
 failure = "Unknown category: choose food, home, travel or fun."
 negative = "BG-11"
 
 [[id]]
 id = "BG-12"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "An amount that is not a number of euros is refused"
-theorems = ["Contract.not_a_number_refused"]
+theorems = ["App.not_a_number_refused"]
 failure = "Write it in euros, like 12.50."
 negative = "BG-12"
 
 [[id]]
 id = "BG-13"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "An amount of a million euros or more is refused"
-theorems = ["Contract.too_large_refused"]
+theorems = ["App.too_large_refused"]
 failure = "Keep it under a million euros."
 negative = "BG-13"
 
 [[id]]
 id = "BG-14"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A description longer than 40 bytes is refused"
-theorems = ["Contract.long_description_refused"]
+theorems = ["App.long_description_refused"]
 failure = "The description is too long."
 negative = "BG-14"
 
 [[id]]
 id = "BG-15"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "An expense in a month that already holds 24 is refused"
-theorems = ["Contract.full_month_refused"]
+theorems = ["App.full_month_refused"]
 failure = "The month is full: remove an expense first."
 negative = "BG-15"
 
 [[id]]
 id = "BG-16"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "Removing an expense the month does not hold is refused"
-theorems = ["Contract.remove_only_existing"]
+theorems = ["App.remove_only_existing"]
 failure = "No such expense."
 negative = "BG-16"
 
 [[id]]
 id = "BG-17"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A budget of zero or less is refused"
-theorems = ["Contract.non_positive_budget_refused"]
+theorems = ["App.non_positive_budget_refused"]
 failure = "A budget is more than zero."
 negative = "BG-17"
 
 [[id]]
 id = "BG-18"
 level = "build"
-suite = "contract"
+suite = "app"
 statement = "A request that is not a command and a ledger the model wrote is refused"
-theorems = ["Contract.oversized_request_refused"]
+theorems = ["App.oversized_request_refused"]
 failure = "invalid request"
 negative = "BG-18"

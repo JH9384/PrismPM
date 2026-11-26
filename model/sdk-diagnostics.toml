@@ -500,7 +500,7 @@ statement = "A data-slot on an app's page is not a catalogue component, is put o
 [[error]]
 code = "design.system"
 capability = "DK-54"
-statement = "An app's page does not link prism.css, the design system's sheet, or uses a component that needs prism-ui.js without loading it."
+statement = "An app's page that uses the design system uses a component that needs prism-ui.js without loading it."
 
 [[error]]
 code = "design.theme"
@@ -639,6 +639,16 @@ statement = "The world has no WIT file, or the writer has no binding for it, suc
 code = "holo.identities"
 capability = "DK-41"
 statement = "The identities a holo states are not the identities of its bytes."
+
+[[error]]
+code = "holo.link"
+capability = "DK-57"
+statement = "A holo link is not holo://blake3:<64 hex digits> followed only by from=<store>, each store github:<owner>/<repo>[@<branch>] or an https address; nothing is fetched."
+
+[[error]]
+code = "holo.unresolved"
+capability = "DK-57"
+statement = "No store a holo link names, and none this machine knows, serves bytes that are the label the link names; bytes that are not that label are never taken, and nothing is run."
 
 [[error]]
 code = "identity_mismatch"
@@ -1333,6 +1343,21 @@ statement = "A read_write buffer came back from the GPU as other than its own nu
 code = "webgpu.unavailable"
 capability = "DK-48"
 statement = "This host has no WebGPU or no adapter, so the kernel did not run; the CPU result stands alone and is never reported as agreement."
+
+[[error]]
+code = "workspace.origin"
+capability = "DK-56"
+statement = "A save of the template workspace came from another origin than the run server that serves it, or named a host that is not that server on a loopback address, so nothing is written."
+
+[[error]]
+code = "workspace.policy"
+capability = "DK-56"
+statement = "A save of the template workspace named a universal policy file template.lock binds, or the lock itself, which stay byte for byte the template release's, so nothing is written."
+
+[[error]]
+code = "workspace.write"
+capability = "DK-56"
+statement = "A save of the template workspace named no text file the workspace carries: a path outside the project, with a . or .. segment, through a link, left out of the workspace, missing or not text, or a body that is not { path, text } as JSON, so nothing is written."
 
 [[error]]
 code = "world_mismatch"

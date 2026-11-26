@@ -6,6 +6,32 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.6](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.5...prism-code-v0.11.6) (2026-11-26)
+
+
+### Features Added
+
+* **holo:** re-emit a holo v5 or v6 as canonical v4, and read it back ([b6157d7](https://github.com/UOR-Foundation/prismpm/commit/b6157d743644a844ab480ae86f12998fbebd80e5))
+* **holo:** re-emit a holo v5 or v6 as canonical v4, and read it back ([47614ba](https://github.com/UOR-Foundation/prismpm/commit/47614babbe5e33ff158f1d980d571f2fbf299a3e))
+* **holo:** sign a canonical v4 holo, with its attestation in key order ([5136d97](https://github.com/UOR-Foundation/prismpm/commit/5136d979c2a6e7025d07a081692136aebb5dae41))
+* **holo:** sign a canonical v4 holo, with its attestation in key order ([47cd4ed](https://github.com/UOR-Foundation/prismpm/commit/47cd4ed4e8e18aad1c50eec5bcae4f490a484b04))
+* **prism-code:** init names the one command that starts everything, and takes a name in words ([#918](https://github.com/UOR-Foundation/prismpm/issues/918)) ([b1a89a8](https://github.com/UOR-Foundation/prismpm/commit/b1a89a85e4c881d15d0d85913acd407a2b799521))
+* **prism-code:** Prism IDE moves a project made before the toolchain moved to the pinned one ([05a39e1](https://github.com/UOR-Foundation/prismpm/commit/05a39e1a6d4bc6b1d8149191f9042a4df2b89f1d))
+* **prism-code:** Prism IDE moves a project made before the toolchain moved to the pinned one ([6a6935b](https://github.com/UOR-Foundation/prismpm/commit/6a6935b014dbdde7b6a003ee6e6770f3d868e407))
+* **prism-code:** run and system info say which holospace they use ([#920](https://github.com/UOR-Foundation/prismpm/issues/920)) ([4ec9d5b](https://github.com/UOR-Foundation/prismpm/commit/4ec9d5bb4e2d83303ed0779611ae92b3c1b598ee))
+* **prism-code:** watch keeps game state, a project pins its prism-code, build repairs its lock, eval --as-vector, references carry models, a speed gate ([669dd32](https://github.com/UOR-Foundation/prismpm/commit/669dd32f88755cc8192952e3e878131bd7da46e2))
+
+
+### Bugs Fixed
+
+* **holo:** the generator goldens and a reviewed package allowance for the canonical v4 writer ([0c44186](https://github.com/UOR-Foundation/prismpm/commit/0c44186ee4026c1a2facb55fbbabf4de9a605e04))
+* **prism-code:** run opens on the newest holospace release, not the one before ([#916](https://github.com/UOR-Foundation/prismpm/issues/916)) ([f9b01fa](https://github.com/UOR-Foundation/prismpm/commit/f9b01fafd2b29b95a68004d5d382b8ad9dc58684))
+
+
+### Other Changes
+
+* **prism-code:** the speed gate replaces the template's App.lex.tex, its entrypoint since [#907](https://github.com/UOR-Foundation/prismpm/issues/907) ([6620a53](https://github.com/UOR-Foundation/prismpm/commit/6620a53a02155df898ca596e102c4dd275d3ad61))
+
 ## [0.11.5](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.4...prism-code-v0.11.5) (2026-11-26)
 
 ### Features Added

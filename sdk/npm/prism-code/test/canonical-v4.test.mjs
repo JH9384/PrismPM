@@ -131,3 +131,31 @@ test('the upgrade vectors are what their script writes, and JavaScript writes ea
     assert.equal(applicationIdentity(v4).kappa, entry.application_kappa, entry.name);
   }
 });
+
+test('a canonical v4 holo is signed in key order, reads back, and strips to the unsigned bytes', async () => {
+  const { appendAttestations, attestationSection, readAttestations } = await import('../src/attestations.mjs');
+  const signedV6 = read('crates/prismpm/testdata/evaluator-proof-record.v6.holo');
+  const lines = decoder.decode(attestationSection(parseArchive(signedV6)).payload).split('\n').filter(Boolean);
+  const v4 = upgradeToV4(stripAttestations(signedV6));
+  const signed = appendAttestations(v4, lines);
+  const parsed = parseArchive(signed);
+  const keys = parsed.extensions.map((e) => e.name);
+  assert.deepEqual(keys, [...keys].sort(), 'the attestation sits in key order, not last (ADR-016 §4.2)');
+  assert.ok(parsed.sections.at(-1).kind === KIND.CONTENT_BLOB);
+  assert.equal(resolveArchive(parsed).identities.verified, true);
+  assert.equal(readAttestations(signed).length, lines.length);
+  assert.deepEqual(stripAttestations(signed), v4);
+  assert.throws(() => appendAttestations(signed, lines), (error) => error.code === 'attestation.duplicate');
+});
+
+test('a legacy v4 holo stays read-only: signing it is refused, not rewritten as v5', async () => {
+  const { appendAttestations } = await import('../src/attestations.mjs');
+  assert.throws(() => appendAttestations(read('sdk/npm/conformance/corpus/Calculator.holo'), ['{}']), (error) => error.code === 'attestation.format');
+});
+
+test('a canonical v4 holo whose rows are out of canonical order is not verified', () => {
+  const parsed = parseArchive(upgradeToV4(read('sdk/npm/conformance/corpus/Calculator.v6.holo')));
+  const rows = parsed.sections.map(({ kind, body }) => ({ kind, body }));
+  const swapped = [...rows.slice(0, -2), rows.at(-1), rows.at(-2)];
+  refused(encodeArchive(swapped), /not in canonical order/);
+});

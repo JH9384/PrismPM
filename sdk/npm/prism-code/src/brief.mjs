@@ -28,7 +28,7 @@ const coded = (error) => ({ code: error.code, message: error.message });
 export const BRIEF_SCHEMA = 'prism/brief/1';
 export const BRIEF_FILE = 'model/brief.toml';
 
-const issue = (code, message, extra) => ({ ...coded(new PrismCodeError(code, message)), file: BRIEF_FILE, line: null, ...extra });
+const issue = (error, extra) => ({ ...coded(error), file: BRIEF_FILE, line: null, ...extra });
 
 /** `{ brief, diagnostics }`: the brief of the workspace at `root`, null when it has none or it cannot be read. */
 export function readBrief(root) {
@@ -38,10 +38,10 @@ export function readBrief(root) {
   try {
     brief = parseRegister(readFileSync(path, 'utf8'));
   } catch (error) {
-    return { brief: null, diagnostics: [issue('brief.schema', `${BRIEF_FILE} cannot be read: ${error.message}`, { remediation: 'Repair it; it is TOML.' })] };
+    return { brief: null, diagnostics: [issue(new PrismCodeError('brief.schema', `${BRIEF_FILE} cannot be read: ${error.message}`), { remediation: 'Repair it; it is TOML.' })] };
   }
   const diagnostics = [];
-  const bad = (message) => diagnostics.push(issue('brief.schema', message, { remediation: `Write ${BRIEF_FILE} as ${BRIEF_SCHEMA}: thesis, audience, then [[limit]], [[constant]] and [[defect]] rows.` }));
+  const bad = (message) => diagnostics.push(issue(new PrismCodeError('brief.schema', message), { remediation: `Write ${BRIEF_FILE} as ${BRIEF_SCHEMA}: thesis, audience, then [[limit]], [[constant]] and [[defect]] rows.` }));
   if (brief.schema !== BRIEF_SCHEMA) bad(`${BRIEF_FILE} has schema ${JSON.stringify(brief.schema)}, not ${BRIEF_SCHEMA}.`);
   const rows = (key) => (brief[key] === undefined ? [] : Array.isArray(brief[key]) ? brief[key] : (bad(`${key} must be a list of [[${key}]] rows.`), []));
   const limits = rows('limit');
@@ -81,20 +81,20 @@ export function checkBrief(root, brief, { requests = [], viewDir = null } = {}) 
   const stated = new Set(requests);
   for (const l of brief.limits) {
     const missing = ['below', 'at', 'above'].filter((side) => typeof l[side] === 'string' && !stated.has(l[side]));
-    if (missing.length) diagnostics.push(issue('brief.limit-untested', `The limit "${l.name}" (${l.value}) has no acceptance vector for its request ${missing.map((s) => `\`${s}\``).join(', ')}: ${missing.map((s) => JSON.stringify(l[s]).slice(0, 60)).join(', ')}.`, { remediation: 'State an acceptance vector for each: one below, one at and one above every threshold, so an earlier guard never hides a later one. prism-code eval --as-vector "<request>" writes it.' }));
+    if (missing.length) diagnostics.push(issue(new PrismCodeError('brief.limit-untested', `The limit "${l.name}" (${l.value}) has no acceptance vector for its request ${missing.map((s) => `\`${s}\``).join(', ')}: ${missing.map((s) => JSON.stringify(l[s]).slice(0, 60)).join(', ')}.`), { remediation: 'State an acceptance vector for each: one below, one at and one above every threshold, so an earlier guard never hides a later one. prism-code eval --as-vector "<request>" writes it.' }));
   }
   const scripts = viewDir && existsSync(viewDir) ? readdirSync(viewDir).filter((f) => /\.m?js$/.test(f)).map((f) => [f, code(readFileSync(join(viewDir, f), 'utf8'))]) : [];
   for (const row of [...brief.limits.map((r) => ({ ...r, kind: 'limit' })), ...brief.constants.map((r) => ({ ...r, kind: 'constant' }))]) {
     if (typeof row.page_may_show === 'string' && row.page_may_show.trim()) continue;
     for (const [file, source] of scripts) {
-      if (holdsLiteral(source, row.value)) diagnostics.push(issue('brief.page-decides', `The page's ${file} holds the ${row.kind} "${row.name}" (${row.value}) as a literal: the page would decide what the model decides.`, { file: `app/view/${file}`, remediation: `Draw it from the model's answer instead. If the page only shows it and never decides with it, say why in page_may_show on the ${row.kind}.` }));
+      if (holdsLiteral(source, row.value)) diagnostics.push(issue(new PrismCodeError('brief.page-decides', `The page's ${file} holds the ${row.kind} "${row.name}" (${row.value}) as a literal: the page would decide what the model decides.`), { file: `app/view/${file}`, remediation: `Draw it from the model's answer instead. If the page only shows it and never decides with it, say why in page_may_show on the ${row.kind}.` }));
     }
   }
   for (const d of brief.defects) {
     const path = join(root, d.file ?? '');
     const text = d.file && existsSync(path) ? readFileSync(path, 'utf8') : null;
     const count = text === null ? 0 : text.split(d.find).length - 1;
-    if (count !== 1) diagnostics.push(issue('brief.defect-unplantable', `The defect "${d.defect}" cannot be planted: ${text === null ? `${d.file} is not a file of the workspace` : `its \`find\` text occurs ${count} times in ${d.file}, not once`}.`, { remediation: 'Make `find` a text that occurs exactly once in the file, so the defect is planted where it is meant.' }));
+    if (count !== 1) diagnostics.push(issue(new PrismCodeError('brief.defect-unplantable', `The defect "${d.defect}" cannot be planted: ${text === null ? `${d.file} is not a file of the workspace` : `its \`find\` text occurs ${count} times in ${d.file}, not once`}.`), { remediation: 'Make `find` a text that occurs exactly once in the file, so the defect is planted where it is meant.' }));
   }
   return diagnostics;
 }

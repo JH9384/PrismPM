@@ -31,6 +31,8 @@
   "src/attestations.mjs",
   "src/auth.mjs",
   "src/blake3.mjs",
+  "src/brief-cli.mjs",
+  "src/brief.mjs",
   "src/browser.mjs",
   "src/canonical/index.d.ts",
   "src/canonical/index.js",

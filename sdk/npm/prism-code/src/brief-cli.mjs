@@ -18,6 +18,8 @@ import { PrismCodeError } from './errors.mjs';
 import { contractRoot, parseRegister } from './contract.mjs';
 import { BRIEF_FILE, readBrief, renderBrief } from './brief.mjs';
 
+const describe = (error) => ({ code: error.code, message: error.message });
+
 const SKIP = new Set(['.prism', '.lexlean', '.lake', 'node_modules', '.git', '.claude', '.agents']);
 const DEFECTS_FILE = join('.prism', 'cache', 'defects.json');
 
@@ -120,6 +122,6 @@ export async function modelDefects(path, { log = () => {} } = {}) {
   mkdirSync(dirname(kept), { recursive: true });
   writeFileSync(kept, JSON.stringify({ schema: 'prism/defects-run/1', at: new Date().toISOString(), results }, null, 2));
   const missed = results.filter((r) => !r.caught);
-  const diagnostics = missed.map((r) => ({ code: r.planted ? 'brief.defect-missed' : 'brief.defect-unplantable', message: r.planted ? `The defect "${r.defect}" was planted and the model still checks and answers every stated example as before: ${r.guarantee} does not catch it.` : `The defect "${r.defect}" could not be planted: its find text does not occur exactly once.`, file: BRIEF_FILE, line: null, severity: 'error', remediation: r.planted ? 'State the theorem or the example that this bug breaks, so the model refuses it; a guarantee that no plausible bug can break proves nothing.' : 'Make find a text that occurs exactly once in the file.' }));
+  const diagnostics = missed.map((r) => ({ ...describe(r.planted ? new PrismCodeError('brief.defect-missed', `The defect "${r.defect}" was planted and the model still checks and answers every stated example as before: ${r.guarantee} does not catch it.`) : new PrismCodeError('brief.defect-unplantable', `The defect "${r.defect}" could not be planted: its find text does not occur exactly once.`)), file: BRIEF_FILE, line: null, severity: 'error', remediation: r.planted ? 'State the theorem or the example that this bug breaks, so the model refuses it; a guarantee that no plausible bug can break proves nothing.' : 'Make find a text that occurs exactly once in the file.' }));
   return { code: missed.length ? 1 : 0, report: { schema: 'prism/report/1', ok: !missed.length, command: 'defects', durationMs: Date.now() - started, summary: { defects: results.length, caught: results.length - missed.length, results }, diagnostics } };
 }

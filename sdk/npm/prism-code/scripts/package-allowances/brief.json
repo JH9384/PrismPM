@@ -1,0 +1,4 @@
+{
+  "kib": 20,
+  "reason": "the brief: model/brief.toml read and judged by check (src/brief.mjs), prism-code brief and defects (src/brief-cli.mjs), the skill's brief-first section and the CLI's help (about 19 KiB)"
+}

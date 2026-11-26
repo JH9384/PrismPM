@@ -20,7 +20,7 @@ import getFilesOverride, { RegisteredFileSystemProvider, RegisteredMemoryFile, r
 import { URI } from '@codingame/monaco-vscode-api/vscode/vs/base/common/uri';
 import { createFileSystemProviderError, FileSystemProviderErrorCode } from '@codingame/monaco-vscode-api/vscode/vs/platform/files/common/files';
 import * as monaco from '@codingame/monaco-vscode-editor-api';
-import getConfigurationOverride, { initUserConfiguration } from '@codingame/monaco-vscode-configuration-service-override';
+import getConfigurationOverride, { getUserConfiguration, initUserConfiguration, updateUserConfiguration } from '@codingame/monaco-vscode-configuration-service-override';
 import getWorkbenchOverride from '@codingame/monaco-vscode-workbench-service-override';
 import getModelOverride from '@codingame/monaco-vscode-model-service-override';
 import getLanguagesOverride from '@codingame/monaco-vscode-languages-service-override';
@@ -67,6 +67,29 @@ const ERROR = 8; // MarkerSeverity.Error
 const strip = document.getElementById('strip');
 const state = (window.prismModel = { ready: false, checks: 0, last: null, proof: null, error: null, markers: 0 });
 const say = (text, kind) => { strip.textContent = text; strip.dataset.state = kind ?? ''; };
+// LexLean pins one Lean toolchain. A project made before the toolchain moved names the earlier one, and LexLean says
+// so (LLC0101, on lexlean.toml). The page then offers the move, which is the reader's to make (`moveToolchain` below).
+const moveButton = document.getElementById('moveToolchain');
+const offerMove = (to) => {
+  state.toolchain = to ? { to } : null;
+  moveButton.hidden = !to;
+  if (to) moveButton.textContent = 'Move to ' + to.replace(/^leanprover\/lean4:v/, 'Lean ');
+};
+/** The toolchain LexLean asks for, from its diagnostics, or null when it asks for none. */
+const toolchainAskedFor = (diagnostics) => diagnostics.map((d) => /lean_toolchain must be exactly `([^`]+)`/.exec(d.message ?? '')?.[1]).find(Boolean) ?? null;
+// What an app's holospace keeps out of the Explorer (files.exclude below) is listed again when a diagnostic is about
+// a file of it, so the reader can open what the diagnostic names. Only the reader's own settings change.
+async function showHidden(paths) {
+  let config;
+  try { config = JSON.parse(await getUserConfiguration()); } catch { return; }
+  const hidden = config?.['files.exclude'];
+  if (!hidden) return;
+  const shown = Object.keys(hidden).filter((key) => hidden[key] === true && key !== PROJECT_MARKER && paths.some((path) => path === key || path.startsWith(key + '/')));
+  if (shown.length === 0) return;
+  for (const key of shown) delete hidden[key];
+  state.shown = [...(state.shown ?? []), ...shown].sort();
+  await updateUserConfiguration(JSON.stringify(config));
+}
 // What stands of the model's guarantees after the last edit, one row each, whichever kind of model it is: a
 // theorem by its name, a rule table's guarantee by its place. Null until Lean's kernel has answered in this tab.
 window.prismModel.guarantees = () => {
@@ -1443,6 +1466,8 @@ try {
       })));
     }
     state.last = { success: result.success, ms: reply.ms, semanticId: result.semantic_id ?? null, diagnostics: result.diagnostics.map((d) => ({ code: d.code, line: d.primary?.line_start, message: d.message })) };
+    showHidden(placed.map((d) => fileOf(d).slice(1))).catch(() => {});
+    offerMove(result.success ? null : toolchainAskedFor(result.diagnostics));
     if (!result.success) {
       contractUnjudged();
       // A model that does not check has no meaning to prove anything about.
@@ -1601,6 +1626,35 @@ try {
       changedByTerminal();
     },
   };
+  // The move to the toolchain LexLean pins. The pinned toolchain's lock heads are LexLean's own values, so they are
+  // taken from the template this page carries (edit/app/model/, the project prism-code init writes, locked by
+  // LexLean); prism-code's own function (relock.mjs, moveToToolchain) writes lexlean.toml, lean-toolchain and the lock
+  // again, and they are kept only when LexLean, checking the project with them, accepts it.
+  async function moveToolchain() {
+    const to = state.toolchain?.to;
+    if (!to) throw new Error('LexLean asks for no other toolchain');
+    const text = async (path) => {
+      const response = await fresh(EDIT + path);
+      if (!response.ok) throw new Error(`this page carries no ${path} to move to (${response.status})`);
+      return response.text();
+    };
+    const [{ moveToToolchain: move }, lock, toolchain] = await Promise.all([import(/* @vite-ignore */ EDIT + 'prism-code/journey/relock.mjs'), text('app/model/lexlean.lock'), text('app/model/lean-toolchain')]);
+    if (toolchain.trim() !== to) throw new Error(`LexLean here pins ${to}, and the template this page carries is on ${toolchain.trim()}`);
+    const project = whole();
+    const changed = move(project, { lock, toolchain });
+    const moved = { ...project };
+    for (const [path, body] of changed) moved['/' + path] = body;
+    const reply = await lexlean.ask({ files: moved });
+    const refused = reply.error ?? (reply.result?.success ? null : reply.result.diagnostics.map((d) => `${d.code}: ${d.message}`).join('; '));
+    if (refused) throw new Error('LexLean does not accept the moved project: ' + refused);
+    for (const [path, body] of changed) changeNow.write('/' + path, body);
+    state.toolchain = { to, moved: [...changed.keys()].sort() };
+    moveButton.hidden = true;
+    say(`Moved to ${to}: ${state.toolchain.moved.join(', ')} written again, and LexLean accepts them. Checking…`);
+    return state.toolchain.moved;
+  }
+  window.prismModel.moveToolchain = moveToolchain;
+  moveButton.addEventListener('click', () => { moveButton.disabled = true; moveToolchain().catch((error) => say('The project was not moved: ' + (error?.message ?? error), 'bad')).finally(() => { moveButton.disabled = false; }); });
   await run();
 } catch (e) {
   state.error = String(e?.stack ?? e);

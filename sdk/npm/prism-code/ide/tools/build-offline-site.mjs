@@ -70,7 +70,10 @@ export function workbenchParts(out, paths) {
     for (const m of text.matchAll(/(?:\bfrom|\bimport)\s*["'](\.{1,2}\/[^"']+)["']/g)) { const at = under(path, m[1]); if (at && !taken.has(at)) queue.push(at); }
   }
   const beside = (path) => /^edit\/(?:prism-code|kernel|terminal|vendor)\//.test(path)
-    || /^edit\/(?:pin\.json|lexlean\.wasm\.gz|app-match\.mjs|holo-match\.mjs|drafts\.mjs|model-tar\.mjs|kappa-registry\.mjs|lexlean-worker\.mjs|prove-worker\.mjs|model-prove-worker\.mjs)$/.test(path);
+    || /^edit\/(?:pin\.json|lexlean\.wasm\.gz|app-match\.mjs|holo-match\.mjs|drafts\.mjs|model-tar\.mjs|kappa-registry\.mjs|lexlean-worker\.mjs|prove-worker\.mjs|model-prove-worker\.mjs)$/.test(path)
+    // The template's lock and toolchain: the workbench moves a project made before the toolchain moved to the one
+    // LexLean pins by these (model-editor.js, moveToolchain), so a holospace that takes only this part can too.
+    || /^edit\/app\/model\/(?:lexlean\.lock|lean-toolchain)$/.test(path);
   const theorems = paths.filter((path) => path.startsWith('edit/model-kernel/'));
   return { workbench: paths.filter((path) => taken.has(path) || beside(path)), theorems };
 }

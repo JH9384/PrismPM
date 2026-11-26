@@ -1,6 +1,8 @@
 /**
- * The design gate (`prism.design/1`, DK-54), run by `prism-code check`, `build` and `verify` on an app's page. It
- * refuses what would make a page off the system: a class or slot outside the catalogue, a colour, size, duration or
+ * The design gate (`prism.design/1`, DK-54), run by `prism-code check`, `build` and `verify` on an app's page that
+ * uses the design system, one whose index.html links prism.css. A page that does not is its author's own design, in
+ * any style, and the gate says nothing about it: a holospace runs any app's page. On a page that uses the system it
+ * refuses what would make the page off the system: a class or slot outside the catalogue, a colour, size, duration or
  * font written as a value instead of a token, an inline style, a stylesheet rule that re-styles a component, an import
  * between the page's files (inert in a holospace, which inlines each file), and a theme whose text fails contrast.
  *
@@ -152,6 +154,8 @@ export function checkDesign(projectFiles) {
     if (path === THEME_FILE) themeBytes = bytes;
   }
   if (!page.has('index.html')) return [];
+  // The system is the author's choice: a page that does not link its sheet keeps its own design, and is not held to it.
+  if (!usesDesign(page)) return [];
   const out = [];
   // The theme: a theme file must be one, and every pair of text and surface must be legible in each of its modes.
   let theme;
@@ -171,9 +175,6 @@ export function checkDesign(projectFiles) {
     }
   }
   const at = (p) => VIEW + p;
-  if (!usesDesign(page)) {
-    out.push(fail('design.system', at('index.html'), null, `index.html does not link ${DESIGN_SHEET}, the design system's sheet, so its look is off the system`, `Add <link rel="stylesheet" href="${DESIGN_SHEET}"> and <script src="${DESIGN_RUNTIME}"></script> to its <head>, and build the page from the catalogue (prism-code design --json); npx prism-code@latest init writes a starter page that does.`));
-  }
   const use = pageUse(page);
   for (const c of use.classes) {
     if (known(c.name)) continue;

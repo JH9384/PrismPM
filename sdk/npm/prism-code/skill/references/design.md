@@ -373,7 +373,7 @@ When a person names a look, write it as tokens in `app/design/theme.json` (outsi
 
 ## What the gate refuses
 
-- `design.system`: The page's index.html does not link prism.css, or uses a component that needs prism-ui.js without loading it.
+- `design.system`: The page uses a component that needs prism-ui.js without loading it.
 - `design.class`: A class that is not in the vocabulary: an arbitrary value such as p-[13px], a palette colour such as bg-red-500, or a name that does not exist.
 - `design.icon`: A data-icon that is not one of the catalogue's icons.
 - `design.slot`: A data-slot that is not a catalogue component, one put on an element it is not made for, or a variant it does not have.

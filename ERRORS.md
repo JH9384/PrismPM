@@ -1013,7 +1013,7 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `design.import` |  | `DK-54` | A script of an app's page imports another of its files, which a holospace cannot follow because it inlines each file. |
 | `design.inline-style` |  | `DK-54` | An app's page sets its look with a style attribute, a <style> element, or a script that sets a style to a raw value. |
 | `design.slot` |  | `DK-54` | A data-slot on an app's page is not a catalogue component, is put on an element the component is not made for, or names a variant the component does not have. |
-| `design.system` |  | `DK-54` | An app's page does not link prism.css, the design system's sheet, or uses a component that needs prism-ui.js without loading it. |
+| `design.system` |  | `DK-54` | An app's page that uses the design system uses a component that needs prism-ui.js without loading it. |
 | `design.theme` |  | `DK-54` | An app's design/theme.json is not a prism/theme/1 theme: not JSON, an unknown role, radius or family, or a value of the wrong form. |
 | `design.value` |  | `DK-54` | An app's own stylesheet writes a size, space, radius or duration as a value, or var() of something that is not a token; check names the nearest token. |
 | `determinism_violation` | `DeterminismViolationError` | `CT-12` | A replay diverged from its recorded history. |

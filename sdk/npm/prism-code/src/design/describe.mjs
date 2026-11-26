@@ -16,7 +16,7 @@ import { PREFIXES, utilityNames } from './utilities.mjs';
 
 /** The rules of the gate, by code: what each refuses. The same words as model/sdk-diagnostics.toml. */
 export const DESIGN_RULES = Object.freeze({
-  'design.system': `The page's index.html does not link ${DESIGN_SHEET}, or uses a component that needs ${DESIGN_RUNTIME} without loading it.`,
+  'design.system': `The page uses a component that needs ${DESIGN_RUNTIME} without loading it.`,
   'design.class': 'A class that is not in the vocabulary: an arbitrary value such as p-[13px], a palette colour such as bg-red-500, or a name that does not exist.',
   'design.icon': 'A data-icon that is not one of the catalogue\'s icons.',
   'design.slot': 'A data-slot that is not a catalogue component, one put on an element it is not made for, or a variant it does not have.',

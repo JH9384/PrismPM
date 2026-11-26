@@ -465,7 +465,7 @@ statement = "A data-slot on an app's page is not a catalogue component, is put o
 [[error]]
 code = "design.system"
 capability = "DK-54"
-statement = "An app's page does not link prism.css, the design system's sheet, or uses a component that needs prism-ui.js without loading it."
+statement = "An app's page that uses the design system uses a component that needs prism-ui.js without loading it."
 
 [[error]]
 code = "design.theme"

@@ -118,14 +118,19 @@ export function nextSteps(directory, { shadow = null } = {}) {
   // npx runs the first prism-code it finds in a node_modules at or above the folder before it fetches one asked for
   // by name alone, and that one may be older, with other verbs. Say which, so the pinned spelling is not a matter of taste.
   const warning = shadow ? [`Note: prism-code ${shadow.version} is installed in ${shadow.folder}: a bare \`npx prism-code\` here runs it, not ${VERSION}. Use the commands below, which name ${VERSION}, or remove that install.`, ''] : [];
+  // One command starts everything, so it comes first and alone; the gates it runs are named after it, for the author
+  // or agent who wants each on its own.
   return [
     ...warning,
-    'Next, every step in this process:',
+    'Next:',
     `  cd ${directory}`,
+    step('run', 'checks, proves and builds the app, then opens it in its own holospace, with its editor'),
+    '',
+    'The gates run does, each on its own, every step in this process:',
     step('check --json', 'the model checks and every theorem is proved'),
     step('build --json', 'check, then write the app'),
     step('verify --json', 'judge what was built and replay every acceptance vector'),
-    step('run', 'build when the model changed, then open the app in its own holospace; --input <text> for one request'),
+    step('run --input <text>', 'one request, answered and printed'),
     '',
   ].join('\n');
 }

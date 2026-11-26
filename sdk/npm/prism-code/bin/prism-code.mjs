@@ -717,6 +717,8 @@ async function commandRunOnce(path, input, options) {
   });
   await container.start();
   if (container.output) process.stdout.write(container.output);
+  // On a terminal an answer with no line end would run into the line after it; a pipe gets the bytes as they are.
+  if (container.output && process.stdout.isTTY && process.stderr.isTTY && !/\n$/.test(String(container.output))) process.stderr.write('\n');
   const { error } = container;
   if (error?.verdict) refusal(path, error.verdict);
   else if (error instanceof VerificationError) process.stderr.write(`no verdict: ${error.check ?? error.code}: ${error.message}\nrun refused: pass --allow-unverified to run a holo check cannot judge\n`);

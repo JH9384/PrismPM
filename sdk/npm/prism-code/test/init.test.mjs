@@ -82,7 +82,10 @@ test('planInit is the template plus prism.toml and an LF-only .gitattributes; an
   assert.equal(Buffer.from(files.get('.gitattributes')).toString('utf8'), '* text eol=lf\n', 'LexLean refuses CRLF, so a new project never gets it');
   // The scaffold names the gates that follow, each run in this process.
   const steps = nextSteps('calc').split('\n');
-  assert.match(steps[0], /every step in this process/);
+  // One command starts everything: it is the first one named, before the gates it runs.
+  assert.equal(steps[0], 'Next:');
+  assert.match(steps[2], /prism-code@\d+\.\d+\.\d+ run +checks, proves and builds/);
+  assert.ok(steps.some((s) => /every step in this process/.test(s)));
   // Each names the version that wrote the project, so a stale copy npx kept is never the one that runs.
   assert.ok(steps.some((s) => /prism-code@\d+\.\d+\.\d+ check --json/.test(s)) && steps.some((s) => /prism-code@\d+\.\d+\.\d+ verify --json/.test(s)) && steps.some((s) => /prism-code@\d+\.\d+\.\d+ run /.test(s)));
   assert.ok(steps.includes('  cd calc'));
@@ -117,13 +120,13 @@ test('init refuses to overwrite, names the files, and --force overwrites', () =>
   assert.notEqual(readFileSync(join(dir, 'prism.toml'), 'utf8'), 'keep');
 });
 
-test('init: --name, a bad name, an unknown template, usage errors', () => {
+test('init: --name, a name in words, an unknown template, usage errors', () => {
   const dir = scratch();
   assert.equal(run(bin, ['init', join(dir, 'a'), '--name', 'calculator']).code, 0);
   assert.match(readFileSync(join(dir, 'a', 'prism.toml'), 'utf8'), /name = "calculator"/);
-  const bad = run(bin, ['init', join(dir, 'b'), '--name', 'Bad Name']);
-  assert.equal(bad.code, 2);
-  assert.match(bad.err, /^manifest\.invalid: application\.name/);
+  // A name given in words is made the name a manifest takes, as a folder's name is: it just works.
+  assert.equal(run(bin, ['init', join(dir, 'b'), '--name', 'My First App']).code, 0);
+  assert.match(readFileSync(join(dir, 'b', 'prism.toml'), 'utf8'), /name = "my-first-app"/);
   const choice = run(bin, ['init', join(dir, 'c'), '--template', 'rule-app']);
   assert.equal(choice.code, 64, 'there is no choice of template');
   assert.match(choice.err, /^init no longer takes --template: every app starts from the one canonical template/);

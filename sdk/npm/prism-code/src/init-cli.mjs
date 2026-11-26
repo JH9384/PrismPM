@@ -149,7 +149,8 @@ export async function runInit(argv, { out = process.stdout, err = process.stderr
   }
   const shown = positional[0] ?? '.';
   const directory = resolve(cwd, shown);
-  const name = options.name ?? nameFromDirectory(directory);
+  // A name given in words ("My App") is made the name a manifest takes, as a folder's name is, rather than refused.
+  const name = nameFromDirectory(options.name ?? directory);
   // The project's ID is made once and kept, by a second init and by --force alike: it is what a holospace knows the project by.
   const identity = () => {
     const { id, made } = ensureProjectId(directory);

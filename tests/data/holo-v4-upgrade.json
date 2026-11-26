@@ -1,0 +1,35 @@
+{
+ "schema": "prismpm/holo-v4-upgrade-vectors/1",
+ "note": "A holo v5 or v6 re-emitted as canonical v4 (ADR-019 step 2): the same bytes from JavaScript and Rust, and the same application κ. Written by sdk/npm/prism-code/scripts/holo-v4-upgrade-vectors.mjs.",
+ "cases": [
+  {
+   "name": "Calculator v6",
+   "holo": "sdk/npm/conformance/corpus/Calculator.v6.holo",
+   "v4_kappa": "blake3:d3c9d32825a7ea2585b813dd958db27aaad92c1164d480bc6b3a7b2d85731c9e",
+   "v4_length": 25912,
+   "application_kappa": "blake3:4ed201e5a4b5f463686bcbc8d70c1512632183d54cc417778a71e9ef00a40583"
+  },
+  {
+   "name": "Calculator v5",
+   "holo": "sdk/npm/conformance/corpus/Calculator.v5.holo",
+   "v4_kappa": "blake3:d3c9d32825a7ea2585b813dd958db27aaad92c1164d480bc6b3a7b2d85731c9e",
+   "v4_length": 25912,
+   "application_kappa": "blake3:4ed201e5a4b5f463686bcbc8d70c1512632183d54cc417778a71e9ef00a40583"
+  },
+  {
+   "name": "PaymentApproval v5",
+   "holo": "sdk/npm/prism-code/fixtures/PaymentApproval.v5.holo",
+   "v4_kappa": "blake3:bafdcdb10e4bd7587f16e5e7c6ff7325c19d67d6171e0210431e6b8e348106f8",
+   "v4_length": 26626,
+   "application_kappa": "blake3:bb231f2e39ae39762727dfa73ad269f9c7d592d59d364b2bad374ce3bdc802d9"
+  },
+  {
+   "name": "evaluator proof record, with its snapshot and sources",
+   "holo": "crates/prismpm/testdata/evaluator-proof-record.v6.holo",
+   "strip": true,
+   "v4_kappa": "blake3:84a0e23b2d0199a2111dba26c2cfbc0899d25e9d07e24fd46d4a8ad9487a6875",
+   "v4_length": 179599,
+   "application_kappa": "blake3:edecedeef7ca238abdaff7383a42da13ad008527f1e003ffbb26fabda21497d2"
+  }
+ ]
+}

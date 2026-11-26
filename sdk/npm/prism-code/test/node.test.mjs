@@ -89,7 +89,7 @@ test('with a holo and a shell, serve() opens the app in its holospace from one o
   } finally { await bare.close(); }
 });
 
-test('the holospace page is kept as one whole release: served from disk at once, taken whole when it changes, kept when a new one fails', async () => {
+test('the holospace page is kept as one whole release: served from disk at once, taken whole when it changes, kept when a new one fails, and a run opens on the newest one it has whole', async () => {
   const { createServer } = await import('node:http');
   const { mkdtempSync, rmSync, readFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -97,6 +97,7 @@ test('the holospace page is kept as one whole release: served from disk at once,
   let site = { version: 'one', files: { 'index.html': 'home 1', 'space.html': 'space 1', 'space.mjs': 'export const one = 1;' } };
   let up = true;
   let broken = null;
+  let slow = false;
   const asked = [];
   const host = createServer((request, response) => {
     const path = request.url.slice(1);
@@ -105,7 +106,8 @@ test('the holospace page is kept as one whole release: served from disk at once,
     if (path === broken) { response.writeHead(500).end(); return; }
     if (path === 'precache.json') { response.writeHead(200).end(JSON.stringify({ version: site.version, files: ['./', ...Object.keys(site.files).filter((f) => f !== 'index.html').map((f) => `./${f}`)] })); return; }
     const body = site.files[path];
-    if (body === undefined) response.writeHead(404).end(); else response.writeHead(200).end(body);
+    const answer = () => (body === undefined ? response.writeHead(404).end() : response.writeHead(200).end(body));
+    if (slow) setTimeout(answer, 300); else answer();
   });
   await new Promise((done) => host.listen(0, '127.0.0.1', done));
   const shell = { base: `http://127.0.0.1:${host.address().port}/`, dir: mkdtempSync(join(tmpdir(), 'prism-release-')) };
@@ -132,15 +134,27 @@ test('the holospace page is kept as one whole release: served from disk at once,
     s = await open();
     assert.equal(await text(s, 'space.html'), 'space 1', 'half a release is never served');
     await s.close();
-    // Fetched whole, it is kept; the run that fetched it goes on serving the old one, so its page never mixes the two.
+    // Fetched whole before the page asks for anything, it is kept and served by the run that fetched it: a run just
+    // after a release opens on that release, not the one before.
     broken = null;
     s = await open();
     assert.equal(JSON.parse(readFileSync(join(shell.dir, 'release.json'), 'utf8')).version, 'two');
-    assert.equal(await text(s, 'space.html'), 'space 1');
-    await s.close();
-    // The next run serves the new one, whole, and the old one is gone.
-    s = await open();
     assert.deepEqual([await text(s, 'space.html'), await text(s, 'space.mjs')], ['space 2', 'export const two = 2;']);
+    await s.close();
+    // A release that comes whole only after the page's first file was served is kept for the next run: the run that
+    // fetched it goes on serving the release it began with, so its page never mixes the two.
+    site = { version: 'three', files: { 'index.html': 'home 3', 'space.html': 'space 3', 'space.mjs': 'export const three = 3;' } };
+    slow = true;
+    s = await serve(app, { port: 0, holo, shell, shellFreshMs: 0 });
+    assert.equal(await text(s, 'space.html'), 'space 2');
+    await s.shellSynced;
+    assert.equal(JSON.parse(readFileSync(join(shell.dir, 'release.json'), 'utf8')).version, 'three');
+    assert.equal(await text(s, 'space.mjs'), 'export const two = 2;', 'one run, one release');
+    await s.close();
+    // The next run serves it, whole, from disk.
+    slow = false;
+    s = await open();
+    assert.deepEqual([await text(s, 'space.html'), await text(s, 'space.mjs')], ['space 3', 'export const three = 3;']);
     await s.close();
   } finally {
     await new Promise((done) => host.close(done));

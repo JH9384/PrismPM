@@ -381,7 +381,7 @@ async function shellFile(shell, release, path) {
  * file the workspace carries and never a universal policy file. A write is taken only from this server's own origin,
  * named by a loopback host: no other site, and no name made to point here, writes a file of the project.
  */
-export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, shell = null, workspace = null, live = false } = {}) {
+export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, shell = null, workspace = null, live = false, shellFreshMs = 3000 } = {}) {
   // With `live` (`run --watch`), `swap` replaces the app and its holo while the server runs, and every page this
   // server gives, the app's own and the holospace's, is told the new holo's label and opens it again. The script that
   // listens is added to the page as it is served, never to the holo, and only while live.
@@ -401,11 +401,14 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
     return Buffer.from(text.includes('</body>') ? text.replace('</body>', () => `${tag}</body>`) : `${text}${tag}`);
   };
   const hosted = holoBytes !== null && typeof shell?.base === 'string' && typeof shell?.dir === 'string';
-  // The release kept is served at once, for as long as this server runs, so a page never mixes two releases; the one
-  // published is kept in the background, whole, and served from the next run on. A first run, with none kept, takes
-  // it as soon as it is whole.
+  // One release is served for as long as this server runs, so a page never mixes two. Until the page's first file is
+  // served, the release published takes the place of the one kept as soon as it is whole, and the server waits for it
+  // up to `shellFreshMs` before it answers, so a run just after a release opens on that release, not the one before;
+  // a slower download is served from the next run on. A first run, with none kept, takes it as soon as it is whole.
   let release = hosted ? await keptRelease(shell) : null;
-  const shellSynced = hosted ? syncShell(shell).then((kept) => { release ??= kept; return kept; }, () => null) : Promise.resolve(null);
+  let shellServed = false;
+  const shellSynced = hosted ? syncShell(shell).then((kept) => { if (!shellServed || release === null) release = kept ?? release; return kept; }, () => null) : Promise.resolve(null);
+  if (hosted && release !== null && shellFreshMs > 0) await Promise.race([shellSynced, new Promise((done) => setTimeout(done, shellFreshMs).unref?.())]);
   // A write of the workspace: from this server's own origin only (see above), then as `workspace.write` judges it.
   const writeWorkspace = async (request, response) => {
     const answer = (status, value) => {
@@ -481,6 +484,7 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
         return;
       }
       const path = decodeURIComponent(url.pathname.slice(SERVED_SHELL_PATH.length)) || 'index.html';
+      shellServed = true;
       const found = SHELL_PATH.test(path) && !path.split('/').includes('..') ? await shellFile(shell, release, path) : null;
       if (!found) {
         response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found');

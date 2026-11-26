@@ -6,6 +6,24 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.5](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.4...prism-code-v0.11.5) (2026-11-26)
+
+### Features Added
+
+* **prism-code:** holo:// links over Prism stores, and a model's proofs found once and checked everywhere ([2ecd2cd](https://github.com/UOR-Foundation/prismpm/commit/2ecd2cd3992ad4d4a35a1c23d83f5b41e2ea87e4))
+* **prism-code:** holo:// links resolve over Prism stores; a model's proofs are found once and checked everywhere ([d23cee1](https://github.com/UOR-Foundation/prismpm/commit/d23cee16258f7c831c25877b776d0cb8b1a41065))
+* **prism-code:** init &lt;name&gt; writes the template's app under the app's name ([ee49975](https://github.com/UOR-Foundation/prismpm/commit/ee49975ccb4abad51d99228f61d8311a8987d43e))
+* **prism-code:** init &lt;name&gt; writes the template's app under the app's name ([a046aba](https://github.com/UOR-Foundation/prismpm/commit/a046abad8a274bbf9c580a5c9e5d012b78040825))
+* **prism-code:** the design system is the page's choice; any page builds as its author drew it ([#909](https://github.com/UOR-Foundation/prismpm/issues/909)) ([ce24645](https://github.com/UOR-Foundation/prismpm/commit/ce246451b2e5e36b505351caf3232c9c8437981d))
+
+### Breaking Changes
+
+None.
+
+### Bugs Fixed
+
+* **prism-code:** register the new files, their size, and narrow the retired-handler check to the handler ([1c487b4](https://github.com/UOR-Foundation/prismpm/commit/1c487b473a354671386eb90ef21c33359a4c235c))
+
 ## [0.11.4](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.3...prism-code-v0.11.4) (2026-11-25)
 
 ### Features Added

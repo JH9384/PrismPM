@@ -1,0 +1,49 @@
+{
+ "schema": "prismpm/holo-app-identity-vectors/1",
+ "note": "An application is named by the κ of its canonical AppManifest realization in every container (ADR-019 §1). Written by sdk/npm/prism-code/scripts/holo-app-identity-vectors.mjs.",
+ "groups": [
+  {
+   "name": "Calculator",
+   "source": "the AppManifest section of the v4 twin",
+   "application_kappa": "blake3:4ed201e5a4b5f463686bcbc8d70c1512632183d54cc417778a71e9ef00a40583",
+   "members": [
+    {
+     "holo": "sdk/npm/conformance/corpus/Calculator.holo"
+    },
+    {
+     "holo": "sdk/npm/conformance/corpus/Calculator.v5.holo"
+    },
+    {
+     "holo": "sdk/npm/conformance/corpus/Calculator.v6.holo"
+    }
+   ]
+  },
+  {
+   "name": "PaymentApproval",
+   "source": "the AppManifest section of the v4 twin",
+   "application_kappa": "blake3:bb231f2e39ae39762727dfa73ad269f9c7d592d59d364b2bad374ce3bdc802d9",
+   "members": [
+    {
+     "holo": "sdk/npm/prism-code/fixtures/PaymentApproval.holo"
+    },
+    {
+     "holo": "sdk/npm/prism-code/fixtures/PaymentApproval.v5.holo"
+    },
+    {
+     "holo": "sdk/npm/prism-code/fixtures/PaymentApproval.v5.holo",
+     "upgrade": "v6"
+    }
+   ]
+  },
+  {
+   "name": "evaluator proof record",
+   "source": "derived by applicationIdentity: no v4 twin exists, so Rust is held to JavaScript",
+   "application_kappa": "blake3:edecedeef7ca238abdaff7383a42da13ad008527f1e003ffbb26fabda21497d2",
+   "members": [
+    {
+     "holo": "crates/prismpm/testdata/evaluator-proof-record.v6.holo"
+    }
+   ]
+  }
+ ]
+}

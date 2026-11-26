@@ -677,6 +677,83 @@ pub(crate) fn parse_application(bytes: &[u8]) -> Result<ParsedApplicationArchive
     }
 }
 
+/// The application's identity (ADR-019 §1): the κ of its canonical AppManifest
+/// realization (`https://hologram.foundation/realization/app-manifest`), the
+/// same in every container. A legacy v4 holo carries that manifest. For a v5
+/// or v6 holo it is derived from the JSON manifest: `requires` names the
+/// capability set, the wasm layer the guest and the view layer the view, each
+/// by the `blake3:` κ of its bytes. Only a holo `parse_application` accepts is
+/// named, and only a layer shape the modeled AppManifest writes.
+pub fn application_identity(bytes: &[u8]) -> Result<String, PrismError> {
+    let parsed = parse_application(bytes)?;
+    if !v5::is_uorc(bytes) {
+        return Ok(v4_label(&parsed.application_manifest));
+    }
+    let manifest: ManifestV5 = serde_json::from_slice(&parsed.application_manifest)
+        .map_err(|error| PrismError::new("PP3012", format!("holo manifest: {error}")))?;
+    let blob = |kappa: &str| {
+        parsed.blobs.get(kappa).ok_or_else(|| {
+            PrismError::new(
+                "PP3011",
+                format!("the manifest names {kappa}, which is not an object of the holo"),
+            )
+        })
+    };
+    let manifest = app_manifest_of(
+        &manifest.layers,
+        blob(&parsed.capability_kappa)?,
+        blob(&parsed.identities.guest_content_kappa)?,
+        blob(&parsed.identities.view_content_kappa)?,
+    )?;
+    Ok(v4_label(&manifest))
+}
+
+/// The modeled AppManifest of an application whose `layers` are a core-Wasm v1
+/// guest entered at `holo_run` then a portable view entered at `index.html`:
+/// the one layer shape `Foundation.Holo.V1.Wire.appManifest` writes. Any other
+/// shape has no AppManifest form yet and is refused.
+pub(crate) fn app_manifest_of(
+    layers: &[LayerV5],
+    capabilities: &[u8],
+    guest: &[u8],
+    view: &[u8],
+) -> Result<Vec<u8>, PrismError> {
+    let (wasm_layer, view_layer) = match layers {
+        [wasm, view] if wasm.kind == "wasm" && view.kind == "view" => (wasm, view),
+        _ => {
+            return Err(PrismError::new(
+                "PP3011",
+                "the manifest does not hold one wasm layer then one view layer, the AppManifest layer shape",
+            ))
+        }
+    };
+    let contract = wasm_layer.contract.as_deref().unwrap_or("");
+    if contract != V5_GUEST_CONTRACTS[0].0 || wasm_layer.entry != V5_GUEST_CONTRACTS[0].1 {
+        return Err(PrismError::new(
+            "PP3011",
+            format!(
+                "a {contract} guest entered at {} has no AppManifest form yet; only {} entered at {} does",
+                wasm_layer.entry, V5_GUEST_CONTRACTS[0].0, V5_GUEST_CONTRACTS[0].1
+            ),
+        ));
+    }
+    if view_layer.entry != "index.html" || view_layer.surface.as_deref() != Some("portable") {
+        return Err(PrismError::new(
+            "PP3011",
+            "only a view entered at index.html on the portable surface has an AppManifest form",
+        ));
+    }
+    required(
+        wire::appManifest(
+            v4_label(capabilities).into_bytes(),
+            v4_label(guest).into_bytes(),
+            v4_label(view).into_bytes(),
+        ),
+        "PP3011",
+        "modeled application manifest rejected its references",
+    )
+}
+
 fn parse_application_v4(bytes: &[u8]) -> Result<ParsedApplicationArchive, PrismError> {
     let content_kappa = v4_label;
     let decoded = decode_wire_archive(bytes)?;

@@ -829,7 +829,7 @@ statement = "lexlean.lock is not the lock of the project as it is: lexlean.toml,
 [[error]]
 code = "lock.unresolved"
 capability = "DK-46"
-statement = "prism-code lock cannot write the lock from the project's files: an embedded package the lock does not hold, a Git package, a source package or a PDF provider, or a lexicon folder with no lexicon.toml."
+statement = "prism-code lock cannot write the lock from the project's files: an embedded package the lock does not hold, a Git package, a source package or a PDF provider, or a lexicon folder with no lexicon.toml; or Prism IDE cannot move a project to the Lean toolchain LexLean pins: no reference lock for that toolchain, another LexLean language, or no lexlean.toml, lean_toolchain or lock to move."
 
 [[error]]
 code = "manifest.env"

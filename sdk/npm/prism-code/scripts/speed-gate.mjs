@@ -60,13 +60,12 @@ async function runUntilServing(cwd) {
 
 try {
   step('init', ['init', root]);
-  // The arcade starter in place of the template's contract checker, as the standalone tests set it up.
+  // The arcade starter in place of the template's entrypoint, as the standalone tests set it up.
   const src = join(root, 'app', 'src');
-  rmSync(join(src, 'Contract.lex.tex'));
+  rmSync(join(src, 'App.lex.tex'));
   for (const file of readdirSync(STARTER)) writeFileSync(join(src, file), readFileSync(new URL(file, STARTER)));
   const ids = readFileSync(join(root, 'model', 'ids.toml'), 'utf8');
   writeFileSync(join(root, 'model', 'ids.toml'), `${ids.slice(0, ids.indexOf('[[id]]'))}[[id]]\nid = "AP-01"\nlevel = "build"\nsuite = "app"\nstatement = "The first guarantee holds"\ntheorems = ["Game.tunnel_keeps_board"]\n`);
-  rmSync(join(root, 'features', 'suites', 'contract.feature'));
   writeFileSync(join(root, 'features', 'suites', 'app.feature'), 'Feature: app\n\n  @AP-01 @build\n  Scenario: The first guarantee holds\n    Given the model in app/src\n    When prism-code check has the kernel prove it\n    Then it holds\n');
   // The register changed, so the first build writes CONFORMANCE.md from it; check compares and writes nothing.
   step('eval', ['eval', 'new']);

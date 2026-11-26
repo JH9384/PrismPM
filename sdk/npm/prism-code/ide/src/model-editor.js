@@ -380,7 +380,8 @@ async function templateBeside() {
     if (read?.schema !== TEMPLATE_SCHEMA || typeof read.model !== 'string' || !(read.model === '' || TEMPLATE_PATH.test(read.model)) || !Array.isArray(read.files)) return null;
     const held = {};
     for (const file of read.files) if (typeof file?.path === 'string' && typeof file.text === 'string' && TEMPLATE_PATH.test(file.path) && !file.path.split('/').includes('..')) held['/' + file.path] = file.text;
-    return { model: read.model, files: held };
+    const skipped = Array.isArray(read.skipped) ? read.skipped.filter((path) => typeof path === 'string') : [];
+    return { model: read.model, files: held, skipped, at: new URL('workspace.json', from).href };
   } catch { return null; }
 }
 const TEMPLATE = HOST ? await templateBeside() : null;
@@ -404,7 +405,21 @@ function mountedAt(bench, root) {
 }
 // Where the model's own folder is in the Explorer: /workspace/app for a template project, /workspace otherwise.
 const MODEL_AT = TEMPLATE && TEMPLATE.model !== '' ? '/' + TEMPLATE.model : '';
-state.template = TEMPLATE ? { model: TEMPLATE.model, files: Object.keys(TEMPLATE.files).length } : null;
+state.template = TEMPLATE ? { model: TEMPLATE.model, files: Object.keys(TEMPLATE.files).length, saved: [], refused: [], contract: null } : null;
+// What is said of the template project around the model, in the one line that stays in an app's holospace: the
+// template contract's verdict on the project as it stands here, and whether an edit of it was saved to the project.
+const templateLine = document.getElementById('template');
+const sayTemplate = (text, kind) => { templateLine.textContent = text; templateLine.dataset.state = kind ?? ''; templateLine.hidden = false; };
+// A holo opened on its own carries only its model: the project it was built in is not here, and the page says so
+// rather than show the model as if it were the whole of it.
+if (HOST && !TEMPLATE) {
+  state.templateNote = 'model-only';
+  sayTemplate("Only this app's model is shown: the holo was opened on its own, so the template project it was built in is not here. Run prism-code run on a holo built in that project to show and edit the whole project.");
+}
+// The template contract's rules, the ones prism-code check runs, over the files held here (contract-rules.mjs); and
+// the model's own evaluator, for the acceptance vectors a refusal is held to.
+const contractRules = TEMPLATE ? await import(/* @vite-ignore */ EDIT + 'prism-code/contract-rules.mjs').catch(() => null) : null;
+const modelEval = TEMPLATE ? await import(/* @vite-ignore */ EDIT + 'prism-code/journey/model-eval.mjs').catch(() => null) : null;
 const { ruleTable, tableWords, tableShape, counterexample, OPS } = await import(/* @vite-ignore */ EDIT + 'prism-code/journey/rule-table.mjs');
 // The app this model was published with, if any. A holo app's record names the label of its holo and the identity of
 // the model it was built from; a rule app's says what the app runs.
@@ -644,6 +659,13 @@ const modelLabelOf = (project) => { try { return modelTar(project).label; } catc
 // The terminal panel's command line: the one the plain edit page uses, from the files published beside it.
 // `projectNow` is the model as it is in the editor, once the editor has opened it.
 let projectNow = () => files;
+// The template contract's hooks, set once the workbench is open: a file of the project to watch, what the check gave
+// it to judge, and a judgment of the project as it stands.
+let watchTemplate = () => {};
+let contractTheorems = () => {};
+let contractVectors = () => {};
+let contractUnjudged = () => {};
+let contractNow = () => {};
 // How a terminal command changes a file of the model, once the editor has opened it.
 let changeNow = null;
 const changing = (how) => (...args) => { if (!changeNow) throw new Error('the editor is still opening'); return changeNow[how](...args); };
@@ -879,6 +901,106 @@ try {
   const removed = new Set(goneFromWorkspace);
   const whole = () => { const all = { ...files, ...current, [entry]: model.getValue() }; for (const path of removed) delete all[path]; return all; };
   projectNow = whole;
+  // The template project around the model, as it stands in this tab: each file as served, or as edited here. A file
+  // edited here is saved back to the project through the server that served it (prism-code run), which writes only a
+  // text file the workspace carries and never a universal policy file; a site that only publishes it keeps it here.
+  // Each edit, of the project or of the model, is held to the template contract as prism-code check holds it.
+  const templateNow = TEMPLATE ? { ...TEMPLATE.files } : null;
+  // What the kernel and the model said at the last check, for the rules that judge theorems and refusals.
+  const contractInputs = { proved: null, vectors: null };
+  let contractMarked = new Set();
+  let saveNote = { text: '', kind: '' };
+  let contractNote = { text: '', kind: '' };
+  const sayTemplateNow = () => sayTemplate([contractNote.text, saveNote.text].filter(Boolean).join(' '), saveNote.kind === 'bad' || contractNote.kind === 'bad' ? 'bad' : contractNote.kind);
+  const judgeContract = () => {
+    if (!TEMPLATE) return;
+    if (!contractRules) { contractNote = { text: 'The template contract is not judged here: its rules could not be loaded.', kind: 'bad' }; sayTemplateNow(); return; }
+    const all = {};
+    for (const [path, text] of Object.entries(templateNow)) all[path.slice(1)] = text;
+    // The model's files are the model's as it stands in the editor, in its own folder of the project.
+    const inModel = (path) => (TEMPLATE.model === '' ? '' : TEMPLATE.model + '/') + path.slice(1);
+    for (const path of Object.keys(files)) delete all[inModel(path)];
+    for (const [path, text] of Object.entries(whole())) all[inModel(path)] = text;
+    let verdict;
+    try { verdict = contractRules.checkWorkspace(all, { skipped: TEMPLATE.skipped, proved: contractInputs.proved, vectors: contractInputs.vectors }); } catch (error) {
+      contractNote = { text: 'The template contract could not be judged here: ' + (error?.message ?? error), kind: 'bad' };
+      sayTemplateNow();
+      return;
+    }
+    // Each refusal is marked in the file it names, as a theorem the kernel did not prove is; a file with none is cleared.
+    const marked = new Set();
+    const byFile = new Map();
+    for (const d of verdict.diagnostics) if (typeof d.file === 'string') byFile.set(d.file, [...(byFile.get(d.file) ?? []), d]);
+    for (const [file, found] of byFile) {
+      marked.add(file);
+      markers.changeOne('prism-contract', URI.file('/workspace/' + file), found.map((d) => ({
+        severity: ERROR, source: 'Template contract', code: d.code, message: d.message + (d.remediation ? ' ' + d.remediation : ''),
+        startLineNumber: d.line ?? 1, startColumn: 1, endLineNumber: d.line ?? 1, endColumn: 1000,
+      })));
+    }
+    for (const file of contractMarked) if (!marked.has(file)) markers.changeOne('prism-contract', URI.file('/workspace/' + file), []);
+    contractMarked = marked;
+    const count = verdict.diagnostics.length;
+    const pending = [verdict.judged.theorems ? null : 'the theorems it names', verdict.judged.refusals ? null : 'the refusals it names'].filter(Boolean);
+    state.template.contract = { applies: verdict.applies, spec: verdict.spec, judged: verdict.judged, codes: verdict.diagnostics.map((d) => d.code) };
+    contractNote = !verdict.applies ? { text: 'The project holds no template register, model/ids.toml, so no template contract is judged.', kind: '' }
+      : count === 0 ? { text: `The project keeps the template contract (${verdict.spec}).` + (pending.length ? ` Not yet judged: ${pending.join(' and ')}, until the model checks and its theorems are judged.` : ''), kind: pending.length ? '' : 'ok' }
+      : { text: `${count} refusal${count === 1 ? '' : 's'} of the template contract (${verdict.spec}), listed under Problems. ${verdict.diagnostics[0].code}: ${verdict.diagnostics[0].message}`, kind: 'bad' };
+    sayTemplateNow();
+  };
+  // Saves of the project, one at a time and in order, each of a file's text as it stands when its turn comes.
+  const unsaved = new Set();
+  let templateSaving = Promise.resolve();
+  let templateTimer = null;
+  const saveTemplate = () => {
+    const paths = [...unsaved];
+    unsaved.clear();
+    templateSaving = templateSaving.then(async () => {
+      for (const path of paths) {
+        let answer;
+        try {
+          answer = await fetch(TEMPLATE.at, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: path.slice(1), text: templateNow[path] }), cache: 'no-store' });
+        } catch (error) { answer = { status: 0, error }; }
+        const said = answer.status ? await answer.json().catch(() => null) : null;
+        if (answer.status === 200) {
+          state.template.saved.push(path.slice(1));
+          saveNote = { text: `Saved ${path.slice(1)} to the project.`, kind: '' };
+        } else if (answer.status === 404 || answer.status === 405) {
+          saveNote = { text: `${path.slice(1)} is changed in this tab only: the project is shown here to read, and is saved only where prism-code run serves it.`, kind: '' };
+        } else {
+          state.template.refused.push({ path: path.slice(1), code: said?.code ?? null });
+          saveNote = { text: `${path.slice(1)} is not saved: ` + (said?.message ?? (answer.error ? String(answer.error.message ?? answer.error) : `the server answered ${answer.status}`)), kind: 'bad' };
+        }
+        sayTemplateNow();
+      }
+    });
+  };
+  // A file of the project around the model, open in an editor: an edit is judged and saved after a short pause.
+  watchTemplate = (m) => {
+    if (!TEMPLATE || m.uri.scheme !== 'file' || !m.uri.path.startsWith('/workspace/')) return;
+    const path = '/' + m.uri.path.slice('/workspace/'.length);
+    if (!(path in TEMPLATE.files)) return;
+    m.onDidChangeContent(() => {
+      templateNow[path] = m.getValue();
+      unsaved.add(path);
+      clearTimeout(templateTimer);
+      templateTimer = setTimeout(() => { judgeContract(); saveTemplate(); }, PAUSE_MS * 5);
+    });
+  };
+  window.prismModel.templateText = (path) => templateNow?.['/' + String(path).replace(/^\//, '')] ?? null;
+  window.prismModel.templateSaved = () => templateSaving;
+  // What the check gives the contract: the kernel's verdict by qualified name (Module.name, without the project's
+  // module_prefix, as prism-code names a theorem), and the acceptance vectors the model states.
+  contractTheorems = (theorems, project) => {
+    const prefix = /^module_prefix\s*=\s*"([^"]+)"/m.exec(project['/lexlean.toml'] ?? '')?.[1] ?? null;
+    const qualified = (name) => (prefix && name.startsWith(prefix + '.') ? name.slice(prefix.length + 1) : name);
+    contractInputs.proved = Array.isArray(theorems) ? new Map(theorems.map((t) => [qualified(String(t.name ?? t.theorem)), t])) : null;
+  };
+  contractVectors = (snapshot) => {
+    try { contractInputs.vectors = modelEval ? modelEval.modelProgram(JSON.parse(snapshot)).application.acceptanceVectors : null; } catch { contractInputs.vectors = null; }
+  };
+  contractUnjudged = () => { contractInputs.proved = null; contractInputs.vectors = null; };
+  contractNow = judgeContract;
   sayDraft(Object.keys(current).filter((path) => current[path] !== files[path]).sort());
   // The model as it stands in the editor, as one archive. The same model gives the same bytes, so the label names it.
   window.prismModel.archive = () => { const all = { ...files, ...current }; for (const path of removed) delete all[path]; return modelTar(all); };
@@ -1290,6 +1412,7 @@ try {
   let provedFor = 0; // the check after which every theorem or guarantee of the model stood proved
   async function run() {
     await judge();
+    contractNow();
     if (provedFor === latest && !checking) liveBuild();
   }
   liveNow = () => { if (provedFor === latest && !checking) liveBuild(); };
@@ -1321,6 +1444,7 @@ try {
     }
     state.last = { success: result.success, ms: reply.ms, semanticId: result.semantic_id ?? null, diagnostics: result.diagnostics.map((d) => ({ code: d.code, line: d.primary?.line_start, message: d.message })) };
     if (!result.success) {
+      contractUnjudged();
       // A model that does not check has no meaning to prove anything about.
       markers.changeOne('prism-guarantees', resource, []);
       state.proof = null;
@@ -1336,6 +1460,7 @@ try {
     say(`The model checks, in ${reply.ms} ms. Judging its guarantees…`);
     const taken = await lexlean.ask({ files: project, snapshot: true });
     if (mine !== latest) return;
+    contractVectors(taken.snapshot);
     let table;
     try { table = ruleTable(JSON.parse(taken.snapshot)); } catch (e) {
       // Not a rule table: its theorems are its own, and Lean's kernel judges them here, in a worker of their own.
@@ -1377,6 +1502,7 @@ try {
       // With nothing judged now, the kernel is opened while the page is idle, so the first edit is judged without waiting for it.
       if (put.kept) setTimeout(() => (window.requestIdleCallback ?? ((f) => f()))(() => theorems(), { timeout: 4000 }), 1500);
       const proving = put.result;
+      contractTheorems(proving?.theorems ?? null, project);
       if (!proving) {
         // The kernel could not be opened or did not answer: nothing is called proved, and the page says why.
         state.proof = { table: false, error: put.error ?? 'no answer' };
@@ -1446,7 +1572,7 @@ try {
   let timer = null;
   const watch = (m) => {
     const path = pathOf(m.uri);
-    if (path === null) return;
+    if (path === null) { watchTemplate(m); return; }
     if (m.getLanguageId() !== LEXLEAN && path.endsWith('.lex.tex')) monaco.editor.setModelLanguage(m, LEXLEAN);
     m.onDidChangeContent(() => { current[path] = m.getValue(); editedAt ??= performance.now(); keep(); clearTimeout(timer); timer = setTimeout(run, PAUSE_MS); });
   };

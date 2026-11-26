@@ -45,6 +45,7 @@
   "src/cli/volumes.mjs",
   "src/closure.mjs",
   "src/containers.mjs",
+  "src/contract-rules.mjs",
   "src/contract.mjs",
   "src/core.mjs",
   "src/design/adopt.mjs",

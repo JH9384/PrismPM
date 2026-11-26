@@ -1,0 +1,4 @@
+{
+  "kib": 16,
+  "reason": "The template workspace edited in the IDE: the template contract's rules move into src/contract-rules.mjs, which imports no built-in so the IDE runs them in a browser, with a tree of files held as text, about 28.4 KiB, while src/contract.mjs keeps only its reading of a folder, about 19.8 KiB smaller; and run saves a file of the workspace back through src/template-workspace.mjs and serve, about 6.9 KiB."
+}

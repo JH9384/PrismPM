@@ -37,6 +37,9 @@
   #draft { padding: .35rem .75rem; border-bottom: 1px solid var(--hg-border-solid); color: var(--hg-muted-foreground); }
   #draft button { font: inherit; color: inherit; background: none; border: 1px solid currentColor; border-radius: 3px; padding: 0 .4rem; cursor: pointer; }
   #match[data-state="same"] { color: var(--hg-success); } #match[data-state="other"] { color: var(--hg-destructive); font-weight: 600; }
+  /* The template project around the model: its contract's verdict and its saves, or that no project came with the holo. */
+  #template { padding: .35rem .75rem; border-bottom: 1px solid var(--hg-border-solid); color: var(--hg-muted-foreground); }
+  #template[data-state="ok"] { color: var(--hg-success); } #template[data-state="bad"] { color: var(--hg-destructive); }
   /* The workbench fills the window under one top line, as VS Code does. Notes are one line each and open on a click.
      The app this model builds is shown as VS Code shows a preview: in an editor tab, "Preview <app>", opened to the
      side of the code. Its page, its requests and push and pull live in that tab (src/model-editor.js, PreviewPane). */
@@ -78,6 +81,7 @@
 <div id="took" role="status" hidden></div>
 <div id="match" role="status" hidden></div>
 <div id="draft" role="status" hidden><span id="draftText"></span> <button id="draftDiscard" type="button" hidden>Discard my changes</button></div>
+<div id="template" role="status" hidden></div>
 </div>
 <div id="main">
 <div id="workbench"></div>

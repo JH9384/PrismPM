@@ -8,6 +8,11 @@
     },
     {
       "kind": "verb",
+      "place": "prism-code brief",
+      "name": "brief"
+    },
+    {
+      "kind": "verb",
       "place": "prism-code build",
       "name": "build"
     },
@@ -15,6 +20,11 @@
       "kind": "verb",
       "place": "prism-code check",
       "name": "check"
+    },
+    {
+      "kind": "verb",
+      "place": "prism-code defects",
+      "name": "defects"
     },
     {
       "kind": "verb",
@@ -313,6 +323,11 @@
     },
     {
       "kind": "flag",
+      "place": "--as-vector",
+      "name": "as-vector"
+    },
+    {
+      "kind": "flag",
       "place": "--build",
       "name": "build"
     },
@@ -475,6 +490,11 @@
       "kind": "flag",
       "place": "--predicate",
       "name": "predicate"
+    },
+    {
+      "kind": "flag",
+      "place": "--print",
+      "name": "print"
     },
     {
       "kind": "flag",

@@ -20,6 +20,1093 @@ That runs `init`, lays these files over the fresh template, then `lock`, `check`
 Evergreen: warm paper, one green accent and a serif display, the look of a card table. The felt is the catalogue's table-top; the cards are its printed paper and ink. Icons only where they mean something: the spade in the wordmark, undo, new game, the recycle mark on an empty stock and the trophy of a win.
 ```
 
+## app/src/Contract.lex.tex
+
+```latex
+\begin{lexlean}{Contract}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Foundation.Bytes}
+\importmodule{Foundation.View.Text.V1.Model}
+\title{Text application model}
+\begin{semanticmodule}
+definition{
+  name: verdictOk,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: verdictInvalid,
+  parameters: [],
+  result: Nat,
+  body: 1
+}
+
+definition{
+  name: verdictFoundation,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
+  name: verdictColumn,
+  parameters: [],
+  result: Nat,
+  body: 3
+}
+
+definition{
+  name: verdictLift,
+  parameters: [],
+  result: Nat,
+  body: 4
+}
+
+definition{
+  name: verdictEmpty,
+  parameters: [],
+  result: Nat,
+  body: 5
+}
+
+definition{
+  name: verdictTarget,
+  parameters: [],
+  result: Nat,
+  body: 6
+}
+
+definition{
+  name: noCard,
+  parameters: [],
+  result: Nat,
+  body: 52
+}
+
+definition{
+  name: anyFoundation,
+  parameters: [],
+  result: Nat,
+  body: 99
+}
+
+definition{
+  name: noPile,
+  parameters: [],
+  result: Nat,
+  body: 98
+}
+
+structure{
+  name: Table,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: moves, type: Nat}, {name: piles, type: (List (List Nat))}]
+}
+
+structure{
+  name: Outcome,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: verdict, type: Nat}, {name: table, type: Table}]
+}
+
+structure{
+  name: Column,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: shown, type: (List Nat)}, {name: hidden, type: (List Nat)}]
+}
+
+structure{
+  name: Read,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: cards, type: (List Nat)}, {name: next, type: Nat}]
+}
+
+structure{
+  name: Parsed,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: piles, type: (List (List Nat))}, {name: next, type: Nat}, {name: ok, type: Bool}]
+}
+
+structure{
+  name: Number,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: value, type: Nat}, {name: next, type: Nat}, {name: digits, type: Nat}]
+}
+
+structure{
+  name: Reading,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: table, type: Table}, {name: ok, type: Bool}]
+}
+
+definition{
+  name: suitOf,
+  parameters: [card : Nat],
+  result: Nat,
+  body: (prim quotient card 13 0 : Nat)
+}
+
+definition{
+  name: rankOf,
+  parameters: [card : Nat],
+  result: Nat,
+  body: ((prim remainder card 13 0 : Nat) + 1)
+}
+
+definition{
+  name: isRed,
+  parameters: [suit : Nat],
+  result: Bool,
+  body: ((suit =? 1) || (suit =? 2))
+}
+
+definition{
+  name: sameColour,
+  parameters: [suit : Nat, other : Nat],
+  result: Bool,
+  body: (((isRed suit) && (isRed other)) || ((not (isRed suit)) && (not (isRed other))))
+}
+
+definition{
+  name: foundationTakes,
+  parameters: [topRank : Nat, topSuit : Nat, rank : Nat, suit : Nat, count : Nat],
+  result: Bool,
+  body: ((count =? 1) && (((topRank =? 0) && (rank =? 1)) || ((1 <=? topRank) && ((suit =? topSuit) && (rank =? (topRank + 1))))))
+}
+
+definition{
+  name: columnTakes,
+  parameters: [topRank : Nat, topSuit : Nat, rank : Nat, suit : Nat],
+  result: Bool,
+  body: (((topRank =? 0) && (rank =? 13)) || ((1 <=? topRank) && (((rank + 1) =? topRank) && (not (sameColour suit topSuit)))))
+}
+
+definition{
+  name: isFoundation,
+  parameters: [pile : Nat],
+  result: Bool,
+  body: ((2 <=? pile) && (pile <=? 5))
+}
+
+definition{
+  name: isShown,
+  parameters: [pile : Nat],
+  result: Bool,
+  body: ((7 <=? pile) && ((pile <=? 19) && ((prim remainder pile 2 0 : Nat) =? 1)))
+}
+
+definition{
+  name: isHidden,
+  parameters: [pile : Nat],
+  result: Bool,
+  body: ((6 <=? pile) && ((pile <=? 18) && ((prim remainder pile 2 0 : Nat) =? 0)))
+}
+
+definition{
+  name: canLift,
+  parameters: [from : Nat, count : Nat, size : Nat],
+  result: Bool,
+  body: (((from =? 1) || ((isFoundation from) || (isShown from))) && ((1 <=? count) && ((count <=? size) && ((isShown from) || (count =? 1)))))
+}
+
+definition{
+  name: canTarget,
+  parameters: [from : Nat, to : Nat],
+  result: Bool,
+  body: (((isFoundation to) || (isShown to)) && (not (from =? to)))
+}
+
+definition{
+  name: wonSizes,
+  parameters: [a : Nat, b : Nat, c : Nat, d : Nat],
+  result: Bool,
+  body: ((a =? 13) && ((b =? 13) && ((c =? 13) && (d =? 13))))
+}
+
+definition{
+  name: countMove,
+  parameters: [moves : Nat],
+  result: Nat,
+  body: (if (moves <? 99999) then (moves + 1) else moves)
+}
+
+definition{
+  name: drawVerdict,
+  parameters: [stock : Nat, waste : Nat],
+  result: Nat,
+  body: (if ((stock + waste) =? 0) then (verdictEmpty) else (verdictOk))
+}
+
+definition{
+  name: accepts,
+  parameters: [length : Nat],
+  result: Bool,
+  body: (length <=? 128)
+}
+
+definition{
+  name: lengthOf,
+  parameters: [cards : (List Nat)],
+  result: Nat,
+  body: (match cards
+    | List.nil => 0
+    | List.cons card rest => ((lengthOf rest) + 1)),
+  recursive_argument: cards
+}
+
+definition{
+  name: pileCount,
+  parameters: [piles : (List (List Nat))],
+  result: Nat,
+  body: (match piles
+    | List.nil => 0
+    | List.cons cards rest => ((pileCount rest) + 1)),
+  recursive_argument: piles
+}
+
+definition{
+  name: takeCards,
+  parameters: [cards : (List Nat), count : Nat],
+  result: (List Nat),
+  body: (match cards
+    | List.nil => (nil Nat)
+    | List.cons card rest => (match count
+      | Nat.zero => (nil Nat)
+      | Nat.succ less => (cons card (takeCards rest less)))),
+  recursive_argument: cards
+}
+
+definition{
+  name: dropCards,
+  parameters: [cards : (List Nat), count : Nat],
+  result: (List Nat),
+  body: (match cards
+    | List.nil => (nil Nat)
+    | List.cons card rest => (match count
+      | Nat.zero => (cons card rest)
+      | Nat.succ less => (dropCards rest less))),
+  recursive_argument: cards
+}
+
+definition{
+  name: nthCard,
+  parameters: [cards : (List Nat), index : Nat],
+  result: Nat,
+  body: (match cards
+    | List.nil => (noCard)
+    | List.cons card rest => (match index
+      | Nat.zero => card
+      | Nat.succ less => (nthCard rest less))),
+  recursive_argument: cards
+}
+
+definition{
+  name: removeCard,
+  parameters: [cards : (List Nat), index : Nat],
+  result: (List Nat),
+  body: (match cards
+    | List.nil => (nil Nat)
+    | List.cons card rest => (match index
+      | Nat.zero => rest
+      | Nat.succ less => (cons card (removeCard rest less)))),
+  recursive_argument: cards
+}
+
+definition{
+  name: appendCards,
+  parameters: [front : (List Nat), back : (List Nat)],
+  result: (List Nat),
+  body: (match front
+    | List.nil => back
+    | List.cons card rest => (cons card (appendCards rest back))),
+  recursive_argument: front
+}
+
+definition{
+  name: reverseOnto,
+  parameters: [cards : (List Nat), onto : (List Nat)],
+  result: (List Nat),
+  body: (match cards
+    | List.nil => onto
+    | List.cons card rest => (reverseOnto rest (cons card onto))),
+  recursive_argument: cards
+}
+
+definition{
+  name: holdsCard,
+  parameters: [cards : (List Nat), wanted : Nat],
+  result: Bool,
+  body: (match cards
+    | List.nil => false
+    | List.cons card rest => ((card =? wanted) || (holdsCard rest wanted))),
+  recursive_argument: cards
+}
+
+definition{
+  name: holdsAll,
+  parameters: [cards : (List Nat), count : Nat],
+  result: Bool,
+  body: (match count
+    | Nat.zero => true
+    | Nat.succ less => ((holdsCard cards less) && (holdsAll cards less))),
+  recursive_argument: count
+}
+
+definition{
+  name: rankOnTop,
+  parameters: [cards : (List Nat)],
+  result: Nat,
+  body: (match cards
+    | List.nil => 0
+    | List.cons card rest => (rankOf card))
+}
+
+definition{
+  name: suitOnTop,
+  parameters: [cards : (List Nat)],
+  result: Nat,
+  body: (match cards
+    | List.nil => 0
+    | List.cons card rest => (suitOf card))
+}
+
+definition{
+  name: pileAt,
+  parameters: [piles : (List (List Nat)), index : Nat],
+  result: (List Nat),
+  body: (match piles
+    | List.nil => (nil Nat)
+    | List.cons cards rest => (match index
+      | Nat.zero => cards
+      | Nat.succ less => (pileAt rest less))),
+  recursive_argument: piles
+}
+
+definition{
+  name: putPile,
+  parameters: [piles : (List (List Nat)), index : Nat, placed : (List Nat)],
+  result: (List (List Nat)),
+  body: (match piles
+    | List.nil => (nil (List Nat))
+    | List.cons cards rest => (match index
+      | Nat.zero => (cons placed rest)
+      | Nat.succ less => (cons cards (putPile rest less placed)))),
+  recursive_argument: piles
+}
+
+definition{
+  name: flattenPiles,
+  parameters: [piles : (List (List Nat))],
+  result: (List Nat),
+  body: (match piles
+    | List.nil => (nil Nat)
+    | List.cons cards rest => (appendCards cards (flattenPiles rest))),
+  recursive_argument: piles
+}
+
+definition{
+  name: pileSizes,
+  parameters: [piles : (List (List Nat))],
+  result: (List Nat),
+  body: (match piles
+    | List.nil => (nil Nat)
+    | List.cons cards rest => (cons (lengthOf cards) (pileSizes rest))),
+  recursive_argument: piles
+}
+
+definition{
+  name: ascends,
+  parameters: [cards : (List Nat)],
+  result: Bool,
+  body: (match cards
+    | List.nil => true
+    | List.cons card rest => (match rest
+      | List.nil => ((rankOf card) =? 1)
+      | List.cons below deeper => ((foundationTakes (rankOf below) (suitOf below) (rankOf card) (suitOf card) 1) && (ascends rest)))),
+  recursive_argument: cards
+}
+
+definition{
+  name: descends,
+  parameters: [cards : (List Nat)],
+  result: Bool,
+  body: (match cards
+    | List.nil => true
+    | List.cons card rest => (match rest
+      | List.nil => true
+      | List.cons below deeper => ((columnTakes (rankOf below) (suitOf below) (rankOf card) (suitOf card)) && (descends rest)))),
+  recursive_argument: cards
+}
+
+definition{
+  name: columnOk,
+  parameters: [hidden : (List Nat), shown : (List Nat)],
+  result: Bool,
+  body: ((descends shown) && ((1 <=? (lengthOf shown)) || ((lengthOf hidden) =? 0)))
+}
+
+definition{
+  name: columnsOk,
+  parameters: [piles : (List (List Nat)), count : Nat],
+  result: Bool,
+  body: (match count
+    | Nat.zero => true
+    | Nat.succ less => ((columnOk (pileAt piles (6 + (prim multiply 2 less : Nat))) (pileAt piles (7 + (prim multiply 2 less : Nat)))) && (columnsOk piles less))),
+  recursive_argument: count
+}
+
+definition{
+  name: isSound,
+  parameters: [table : Table],
+  result: Bool,
+  body: (let piles : (List (List Nat)) := (project table piles); (let all : (List Nat) := (flattenPiles piles); (((pileCount piles) =? 20) && (((lengthOf all) =? 52) && ((holdsAll all 52) && ((ascends (pileAt piles 2)) && ((ascends (pileAt piles 3)) && ((ascends (pileAt piles 4)) && ((ascends (pileAt piles 5)) && (columnsOk piles 7))))))))))
+}
+
+definition{
+  name: isWon,
+  parameters: [piles : (List (List Nat))],
+  result: Bool,
+  body: (wonSizes (lengthOf (pileAt piles 2)) (lengthOf (pileAt piles 3)) (lengthOf (pileAt piles 4)) (lengthOf (pileAt piles 5)))
+}
+
+definition{
+  name: settle,
+  parameters: [table : Table, next : Table, verdict : Nat],
+  result: Outcome,
+  body: (if (verdict =? 0) then (record Outcome {verdict := 0, table := next}) else (record Outcome {verdict := verdict, table := table}))
+}
+
+definition{
+  name: invalidOf,
+  parameters: [table : Table],
+  result: Outcome,
+  body: (record Outcome {verdict := (verdictInvalid), table := table})
+}
+
+definition{
+  name: guarded,
+  parameters: [safe : Bool, outcome : Outcome, table : Table],
+  result: Outcome,
+  body: (if safe then outcome else (invalidOf table))
+}
+
+definition{
+  name: advance,
+  parameters: [table : Table, piles : (List (List Nat))],
+  result: Table,
+  body: (record Table {moves := (countMove (project table moves)), piles := piles})
+}
+
+definition{
+  name: turnUp,
+  parameters: [shown : (List Nat), hidden : (List Nat)],
+  result: Column,
+  body: (match shown
+    | List.nil => (match hidden
+      | List.nil => (record Column {shown := (nil Nat), hidden := (nil Nat)})
+      | List.cons card rest => (record Column {shown := (cons card (nil Nat)), hidden := rest}))
+    | List.cons card rest => (record Column {shown := shown, hidden := hidden}))
+}
+
+definition{
+  name: exposeColumn,
+  parameters: [piles : (List (List Nat)), pile : Nat],
+  result: (List (List Nat)),
+  body: (if (isShown pile) then (let column : Column := (turnUp (pileAt piles pile) (pileAt piles (prim subtract pile 1 : Nat))); (putPile (putPile piles pile (project column shown)) (prim subtract pile 1 : Nat) (project column hidden))) else piles)
+}
+
+definition{
+  name: moveVerdict,
+  parameters: [piles : (List (List Nat)), from : Nat, to : Nat, count : Nat],
+  result: Nat,
+  body: (let source : (List Nat) := (pileAt piles from); (let target : (List Nat) := (pileAt piles to); (let moving : Nat := (nthCard source (prim subtract count 1 : Nat)); (if (not (canTarget from to)) then (verdictTarget) else (if (not (canLift from count (lengthOf source))) then (verdictLift) else (if (isFoundation to) then (if (foundationTakes (rankOnTop target) (suitOnTop target) (rankOf moving) (suitOf moving) count) then (verdictOk) else (verdictFoundation)) else (if (columnTakes (rankOnTop target) (suitOnTop target) (rankOf moving) (suitOf moving)) then (verdictOk) else (verdictColumn))))))))
+}
+
+definition{
+  name: moved,
+  parameters: [piles : (List (List Nat)), from : Nat, to : Nat, count : Nat],
+  result: (List (List Nat)),
+  body: (let source : (List Nat) := (pileAt piles from); (exposeColumn (putPile (putPile piles from (dropCards source count)) to (appendCards (takeCards source count) (pileAt piles to))) from))
+}
+
+definition{
+  name: playMove,
+  parameters: [table : Table, from : Nat, to : Nat, count : Nat],
+  result: Outcome,
+  body: (settle table (advance table (moved (project table piles) from to count)) (moveVerdict (project table piles) from to count))
+}
+
+definition{
+  name: firstFoundation,
+  parameters: [piles : (List (List Nat)), from : Nat, count : Nat],
+  result: Nat,
+  body: (if ((moveVerdict piles from 2 count) =? 0) then 2 else (if ((moveVerdict piles from 3 count) =? 0) then 3 else (if ((moveVerdict piles from 4 count) =? 0) then 4 else 5)))
+}
+
+definition{
+  name: drawPiles,
+  parameters: [piles : (List (List Nat))],
+  result: (List (List Nat)),
+  body: (match piles
+    | List.nil => piles
+    | List.cons stock others => (match others
+      | List.nil => piles
+      | List.cons waste rest => (match stock
+        | List.nil => (cons (reverseOnto waste (nil Nat)) (cons (nil Nat) rest))
+        | List.cons card remaining => (cons remaining (cons (cons card waste) rest)))))
+}
+
+definition{
+  name: playDraw,
+  parameters: [table : Table],
+  result: Outcome,
+  body: (settle table (advance table (drawPiles (project table piles))) (drawVerdict (lengthOf (pileAt (project table piles) 0)) (lengthOf (pileAt (project table piles) 1))))
+}
+
+definition{
+  name: nextSeed,
+  parameters: [seed : Nat],
+  result: Nat,
+  body: (prim remainder ((prim multiply seed 1103515245 : Nat) + 12345) 2147483648 0 : Nat)
+}
+
+definition{
+  name: freshDeck,
+  parameters: [count : Nat, deck : (List Nat)],
+  result: (List Nat),
+  body: (match count
+    | Nat.zero => deck
+    | Nat.succ less => (freshDeck less (cons less deck))),
+  recursive_argument: count
+}
+
+definition{
+  name: shuffle,
+  parameters: [deck : (List Nat), size : Nat, seed : Nat, dealt : (List Nat), fuel : Nat],
+  result: (List Nat),
+  body: (match fuel
+    | Nat.zero => dealt
+    | Nat.succ rest => (let next : Nat := (nextSeed seed); (let index : Nat := (prim remainder (prim quotient next 65536 0 : Nat) size 0 : Nat); (shuffle (removeCard deck index) (prim subtract size 1 : Nat) next (cons (nthCard deck index) dealt) rest)))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: columnStart,
+  parameters: [column : Nat],
+  result: Nat,
+  body: (prim quotient (prim multiply column (prim subtract column 1 : Nat) : Nat) 2 0 : Nat)
+}
+
+definition{
+  name: columnHidden,
+  parameters: [deck : (List Nat), column : Nat],
+  result: (List Nat),
+  body: (takeCards (dropCards deck (columnStart column)) (prim subtract column 1 : Nat))
+}
+
+definition{
+  name: columnShown,
+  parameters: [deck : (List Nat), column : Nat],
+  result: (List Nat),
+  body: (cons (nthCard deck ((columnStart column) + (prim subtract column 1 : Nat))) (nil Nat))
+}
+
+definition{
+  name: layOut,
+  parameters: [deck : (List Nat)],
+  result: (List (List Nat)),
+  body: (cons (dropCards deck 28) (cons (nil Nat) (cons (nil Nat) (cons (nil Nat) (cons (nil Nat) (cons (nil Nat) (cons (columnHidden deck 1) (cons (columnShown deck 1) (cons (columnHidden deck 2) (cons (columnShown deck 2) (cons (columnHidden deck 3) (cons (columnShown deck 3) (cons (columnHidden deck 4) (cons (columnShown deck 4) (cons (columnHidden deck 5) (cons (columnShown deck 5) (cons (columnHidden deck 6) (cons (columnShown deck 6) (cons (columnHidden deck 7) (cons (columnShown deck 7) (nil (List Nat))))))))))))))))))))))
+}
+
+definition{
+  name: dealOf,
+  parameters: [seed : Nat],
+  result: Table,
+  body: (record Table {moves := 0, piles := (layOut (shuffle (freshDeck 52 (nil Nat)) 52 seed (nil Nat) 52))})
+}
+
+definition{
+  name: byteOr,
+  parameters: [value : Bytes, offset : Nat],
+  result: Nat,
+  body: (match (Foundation.Bytes::byteAt value offset)
+    | Option.none => 0
+    | Option.some byte => (prim to_nat byte : Nat)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: isCardByte,
+  parameters: [byte : Nat],
+  result: Bool,
+  body: (((65 <=? byte) && (byte <=? 90)) || ((97 <=? byte) && (byte <=? 122)))
+}
+
+definition{
+  name: cardOfByte,
+  parameters: [byte : Nat],
+  result: Nat,
+  body: (if (byte <=? 90) then (prim subtract byte 65 : Nat) else (prim subtract byte 71 : Nat))
+}
+
+definition{
+  name: isDigit,
+  parameters: [byte : Nat],
+  result: Bool,
+  body: ((48 <=? byte) && (byte <=? 57))
+}
+
+definition{
+  name: separatorAfter,
+  parameters: [pile : Nat],
+  result: Nat,
+  body: (if (isHidden pile) then 46 else 47)
+}
+
+definition{
+  name: readCards,
+  parameters: [value : Bytes, offset : Nat, cards : (List Nat), fuel : Nat],
+  result: Read,
+  body: (match fuel
+    | Nat.zero => (record Read {cards := cards, next := offset})
+    | Nat.succ rest => (if (isCardByte (byteOr value offset)) then (readCards value (offset + 1) (cons (cardOfByte (byteOr value offset)) cards) rest) else (record Read {cards := cards, next := offset}))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: readPiles,
+  parameters: [value : Bytes, offset : Nat, pile : Nat, fuel : Nat],
+  result: Parsed,
+  body: (match fuel
+    | Nat.zero => (record Parsed {piles := (nil (List Nat)), next := offset, ok := true})
+    | Nat.succ rest => (let read : Read := (readCards value offset (nil Nat) 53); (if (rest =? 0) then (record Parsed {piles := (cons (project read cards) (nil (List Nat))), next := (project read next), ok := true}) else (if ((byteOr value (project read next)) =? (separatorAfter pile)) then (let others : Parsed := (readPiles value ((project read next) + 1) (pile + 1) rest); (record Parsed {piles := (cons (project read cards) (project others piles)), next := (project others next), ok := (project others ok)})) else (record Parsed {piles := (nil (List Nat)), next := offset, ok := false}))))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: readNumber,
+  parameters: [value : Bytes, offset : Nat, total : Nat, digits : Nat, fuel : Nat],
+  result: Number,
+  body: (match fuel
+    | Nat.zero => (record Number {value := total, next := offset, digits := digits})
+    | Nat.succ rest => (if (isDigit (byteOr value offset)) then (readNumber value (offset + 1) ((prim multiply total 10 : Nat) + (prim subtract (byteOr value offset) 48 : Nat)) (digits + 1) rest) else (record Number {value := total, next := offset, digits := digits}))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: readTable,
+  parameters: [value : Bytes, offset : Nat],
+  result: Reading,
+  body: (let count : Number := (readNumber value offset 0 0 5); (let parsed : Parsed := (readPiles value ((project count next) + 1) 0 20); (record Reading {table := (record Table {moves := (project count value), piles := (project parsed piles)}), ok := ((1 <=? (project count digits)) && (((byteOr value (project count next)) =? 32) && ((project parsed ok) && ((project parsed next) =? (Foundation.Bytes::byteLength value)))))}))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: soundReading,
+  parameters: [reading : Reading],
+  result: Bool,
+  body: ((project reading ok) && (isSound (project reading table)))
+}
+
+definition{
+  name: pileCode,
+  parameters: [byte : Nat],
+  result: Nat,
+  body: (if (byte =? 115) then 0 else (if (byte =? 119) then 1 else (if ((97 <=? byte) && (byte <=? 100)) then (prim subtract byte 95 : Nat) else (if ((49 <=? byte) && (byte <=? 55)) then ((prim multiply 2 (prim subtract byte 48 : Nat) : Nat) + 5) else (if (byte =? 102) then (anyFoundation) else (noPile))))))
+}
+
+definition{
+  name: emptyTable,
+  parameters: [],
+  result: Table,
+  body: (record Table {moves := 0, piles := (nil (List Nat))})
+}
+
+definition{
+  name: isWord,
+  parameters: [value : Bytes, w0 : Nat, w1 : Nat, w2 : Nat, w3 : Nat],
+  result: Bool,
+  body: (((byteOr value 0) =? w0) && (((byteOr value 1) =? w1) && (((byteOr value 2) =? w2) && (((byteOr value 3) =? w3) && ((byteOr value 4) =? 32))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: judgeDeal,
+  parameters: [value : Bytes],
+  result: Outcome,
+  body: (let seed : Number := (readNumber value 5 0 0 9); (if ((1 <=? (project seed digits)) && ((project seed next) =? (Foundation.Bytes::byteLength value))) then (record Outcome {verdict := (verdictOk), table := (dealOf (project seed value))}) else (invalidOf (emptyTable)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: judgeDraw,
+  parameters: [value : Bytes],
+  result: Outcome,
+  body: (let reading : Reading := (readTable value 5); (guarded (soundReading reading) (playDraw (project reading table)) (project reading table))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: playTo,
+  parameters: [table : Table, from : Nat, to : Nat, count : Nat],
+  result: Outcome,
+  body: (if (to =? (anyFoundation)) then (playMove table from (firstFoundation (project table piles) from count) count) else (playMove table from to count))
+}
+
+definition{
+  name: judgeMove,
+  parameters: [value : Bytes],
+  result: Outcome,
+  body: (let from : Nat := (pileCode (byteOr value 5)); (let to : Nat := (pileCode (byteOr value 7)); (let count : Number := (readNumber value 9 0 0 2); (let reading : Reading := (readTable value ((project count next) + 1)); (let shaped : Bool := ((not (from =? (noPile))) && ((not (to =? (noPile))) && (((byteOr value 6) =? 32) && (((byteOr value 8) =? 32) && ((1 <=? (project count digits)) && ((byteOr value (project count next)) =? 32)))))); (guarded (shaped && (soundReading reading)) (playTo (project reading table) from to (project count value)) (project reading table))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: judge,
+  parameters: [value : Bytes],
+  result: Outcome,
+  body: (if (isWord value 100 101 97 108) then (judgeDeal value) else (if (isWord value 100 114 97 119) then (judgeDraw value) else (if (isWord value 109 111 118 101) then (judgeMove value) else (invalidOf (emptyTable))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: alphabet,
+  parameters: [],
+  result: Bytes,
+  body: (prim utf8_encode "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" : Bytes)
+}
+
+definition{
+  name: digitsText,
+  parameters: [],
+  result: Bytes,
+  body: (prim utf8_encode "0123456789" : Bytes)
+}
+
+definition{
+  name: cardText,
+  parameters: [card : Nat],
+  result: Bytes,
+  body: (match (Foundation.Bytes::sliceBytes (alphabet) card 1)
+    | Option.none => 0x
+    | Option.some text => text),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: digitText,
+  parameters: [digit : Nat],
+  result: Bytes,
+  body: (match (Foundation.Bytes::sliceBytes (digitsText) digit 1)
+    | Option.none => 0x
+    | Option.some text => text),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: pileText,
+  parameters: [cards : (List Nat)],
+  result: Bytes,
+  body: (match cards
+    | List.nil => 0x
+    | List.cons card rest => (prim append (pileText rest) (cardText card) : Bytes)),
+  axioms: [Quot.sound, propext],
+  recursive_argument: cards
+}
+
+definition{
+  name: separatorText,
+  parameters: [pile : Nat],
+  result: Bytes,
+  body: (if (pile =? 19) then 0x else (if (isHidden pile) then (prim utf8_encode "." : Bytes) else (prim utf8_encode "/" : Bytes)))
+}
+
+definition{
+  name: pilesText,
+  parameters: [piles : (List (List Nat)), pile : Nat],
+  result: Bytes,
+  body: (match piles
+    | List.nil => 0x
+    | List.cons cards rest => (prim append (pileText cards) (prim append (separatorText pile) (pilesText rest (pile + 1)) : Bytes) : Bytes)),
+  axioms: [Quot.sound, propext],
+  recursive_argument: piles
+}
+
+definition{
+  name: numberText,
+  parameters: [value : Nat, fuel : Nat],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => 0x
+    | Nat.succ rest => (if (value <=? 9) then (digitText value) else (prim append (numberText (prim quotient value 10 0 : Nat) rest) (digitText (prim remainder value 10 0 : Nat)) : Bytes))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: render,
+  parameters: [table : Table],
+  result: Bytes,
+  body: (prim append (numberText (project table moves) 6) (prim append (prim utf8_encode " " : Bytes) (pilesText (project table piles) 0) : Bytes) : Bytes),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: refusal,
+  parameters: [verdict : Nat],
+  result: Bytes,
+  body: (if (verdict =? 2) then (prim utf8_encode "illegal move: a foundation takes an ace, then the next card of its suit, one at a time" : Bytes) else (if (verdict =? 3) then (prim utf8_encode "illegal move: a column takes a king when empty, else a card one lower in the other colour" : Bytes) else (if (verdict =? 4) then (prim utf8_encode "illegal move: only face-up cards move, and only the top card of the waste or a foundation" : Bytes) else (if (verdict =? 5) then (prim utf8_encode "illegal move: the stock and the waste are empty" : Bytes) else (if (verdict =? 6) then (prim utf8_encode "illegal move: cards go to a foundation or a column" : Bytes) else (prim utf8_encode "invalid request" : Bytes))))))
+}
+
+definition{
+  name: answer,
+  parameters: [outcome : Outcome],
+  result: Bytes,
+  body: (if ((project outcome verdict) =? 0) then (prim append (if (isWon (project (project outcome table) piles)) then (prim utf8_encode "won " : Bytes) else (prim utf8_encode "ok " : Bytes)) (render (project outcome table)) : Bytes) else (refusal (project outcome verdict))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: dispatch,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (if (accepts (Foundation.Bytes::byteLength value)) then (answer (judge value)) else (prim utf8_encode "invalid request" : Bytes)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksFoundation,
+  parameters: [topRank : Nat, topSuit : Nat, rank : Nat, suit : Nat, count : Nat],
+  result: Bool,
+  body: ((foundationTakes topRank topSuit rank suit count) && (not (((rank =? (topRank + 1)) && (count =? 1)) && ((topRank =? 0) || (suit =? topSuit)))))
+}
+
+theorem{
+  name: foundation_grows_by_suit_and_rank,
+  parameters: [topRank : Nat, topSuit : Nat, rank : Nat, suit : Nat, count : Nat],
+  statement: ((breaksFoundation topRank topSuit rank suit count) = false),
+  proof: linear_arithmetic{
+    definitions: [breaksFoundation, foundationTakes]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksColumn,
+  parameters: [topRank : Nat, topSuit : Nat, rank : Nat, suit : Nat],
+  result: Bool,
+  body: ((columnTakes topRank topSuit rank suit) && ((1 <=? topRank) && ((not ((rank + 1) =? topRank)) || (sameColour suit topSuit))))
+}
+
+theorem{
+  name: column_takes_one_lower_in_the_other_colour,
+  parameters: [topRank : Nat, topSuit : Nat, rank : Nat, suit : Nat],
+  statement: ((breaksColumn topRank topSuit rank suit) = false),
+  proof: linear_arithmetic{
+    definitions: [breaksColumn, columnTakes, isRed, sameColour]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksEmptyColumn,
+  parameters: [topSuit : Nat, rank : Nat, suit : Nat],
+  result: Bool,
+  body: ((columnTakes 0 topSuit rank suit) && (not (rank =? 13)))
+}
+
+theorem{
+  name: empty_column_takes_only_a_king,
+  parameters: [topSuit : Nat, rank : Nat, suit : Nat],
+  statement: ((breaksEmptyColumn topSuit rank suit) = false),
+  proof: linear_arithmetic{
+    definitions: [breaksEmptyColumn, columnTakes, isRed, sameColour]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksLift,
+  parameters: [from : Nat, count : Nat, size : Nat],
+  result: Bool,
+  body: ((canLift from count size) && ((count =? 0) || ((size <? count) || ((from =? 0) || ((isHidden from) || ((not (isShown from)) && (2 <=? count)))))))
+}
+
+theorem{
+  name: lifts_only_face_up_cards,
+  parameters: [from : Nat, count : Nat, size : Nat],
+  statement: ((breaksLift from count size) = false),
+  proof: linear_arithmetic{
+    definitions: [breaksLift, canLift, isFoundation, isHidden, isShown]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksTarget,
+  parameters: [from : Nat, to : Nat],
+  result: Bool,
+  body: ((canTarget from to) && ((to <=? 1) || ((isHidden to) || ((to =? from) || (19 <? to)))))
+}
+
+theorem{
+  name: lands_only_on_a_foundation_or_a_column,
+  parameters: [from : Nat, to : Nat],
+  statement: ((breaksTarget from to) = false),
+  proof: linear_arithmetic{
+    definitions: [breaksTarget, canTarget, isFoundation, isHidden, isShown]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refusal_keeps_the_table,
+  parameters: [table : Table, next : Table, verdict : Nat],
+  statement: ((project (settle table next (verdict + 1)) table) = table),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: legal_move_gives_the_next_table,
+  parameters: [table : Table, next : Table],
+  statement: ((project (settle table next 0) table) = next),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: unsound_table_is_never_played,
+  parameters: [outcome : Outcome, table : Table],
+  statement: ((guarded false outcome table) = (invalidOf table)),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksCount,
+  parameters: [moves : Nat],
+  result: Bool,
+  body: ((moves <? 99999) && (not ((countMove moves) =? (moves + 1))))
+}
+
+theorem{
+  name: legal_move_counts_one,
+  parameters: [moves : Nat],
+  statement: ((breaksCount moves) = false),
+  proof: linear_arithmetic{
+    definitions: [breaksCount, countMove]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: exposed_card_turns_face_up,
+  parameters: [card : Nat, hidden : (List Nat)],
+  statement: ((turnUp (nil Nat) (cons card hidden)) = (record Column {shown := (cons card (nil Nat)), hidden := hidden})),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: draw_turns_the_top_card,
+  parameters: [card : Nat, stock : (List Nat), waste : (List Nat), others : (List (List Nat))],
+  statement: ((drawPiles (cons (cons card stock) (cons waste others))) = (cons stock (cons (cons card waste) others))),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: empty_stock_takes_the_waste_back,
+  parameters: [waste : (List Nat), others : (List (List Nat))],
+  statement: ((drawPiles (cons (nil Nat) (cons waste others))) = (cons (reverseOnto waste (nil Nat)) (cons (nil Nat) others))),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksDraw,
+  parameters: [stock : Nat, waste : Nat],
+  result: Bool,
+  body: ((((drawVerdict stock waste) =? 0) && ((stock + waste) =? 0)) || ((not ((drawVerdict stock waste) =? 0)) && (1 <=? (stock + waste))))
+}
+
+theorem{
+  name: draw_refused_exactly_when_stock_and_waste_are_empty,
+  parameters: [stock : Nat, waste : Nat],
+  statement: ((breaksDraw stock waste) = false),
+  proof: linear_arithmetic{
+    definitions: [breaksDraw, drawVerdict, verdictEmpty, verdictOk]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksWin,
+  parameters: [a : Nat, b : Nat, c : Nat, d : Nat],
+  result: Bool,
+  body: (((a <=? 13) && ((b <=? 13) && ((c <=? 13) && (d <=? 13)))) && (((wonSizes a b c d) && (not ((a + (b + (c + d))) =? 52))) || ((not (wonSizes a b c d)) && ((a + (b + (c + d))) =? 52))))
+}
+
+theorem{
+  name: won_exactly_when_the_foundations_hold_every_card,
+  parameters: [a : Nat, b : Nat, c : Nat, d : Nat],
+  statement: ((breaksWin a b c d) = false),
+  proof: linear_arithmetic{
+    definitions: [breaksWin, wonSizes]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: every_seed_deals_the_klondike_layout,
+  parameters: [seed : Nat],
+  statement: ((pileSizes (project (dealOf seed) piles)) = (cons 24 (cons 0 (cons 0 (cons 0 (cons 0 (cons 0 (cons 0 (cons 1 (cons 1 (cons 1 (cons 2 (cons 1 (cons 3 (cons 1 (cons 4 (cons 1 (cons 5 (cons 1 (cons 6 (cons 1 (nil Nat)))))))))))))))))))))),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: breaksAcceptance,
+  parameters: [length : Nat],
+  result: Bool,
+  body: ((128 <? length) && (accepts length))
+}
+
+theorem{
+  name: refuses_oversized_request,
+  parameters: [length : Nat],
+  statement: ((breaksAcceptance length) = false),
+  proof: linear_arithmetic{
+    definitions: [accepts, breaksAcceptance]
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: application,
+  parameters: [],
+  result: Foundation.View.Text.V1.Model::TextApplication,
+  body: (record Foundation.View.Text.V1.Model::TextApplication {profile := "prismpm/text-application/1", name := "Klondike", cargoName := "prism-klondike", cargoVersion := "0.1.0", cargoDescription := "Klondike solitaire, draw one: deals a table from a seed, then judges each draw and move on the table the request carries and answers the next table.", cargoRepository := "https://github.com/UOR-Foundation/template", cargoHomepage := "https://github.com/UOR-Foundation/template", libraryRoots := (cons "PrismTemplateContract.Contract.dispatch" (nil String)), acceptanceVectors := (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "deal 1" : Bytes), response := (prim utf8_encode "ok 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "deal 2" : Bytes), response := (prim utf8_encode "ok 0 YUpdNajKVeHLnPtzoyXOuwbk//////.J/q.x/TR.Q/EAS.m/vrlF.c/WIZgG.i/MhCfBD.s" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "deal 0" : Bytes), response := (prim utf8_encode "ok 0 AxnTtIpiZdwoWKvPFaUJbMrR//////.m/z.u/BC.c/kys.f/gLqj.N/hVSlH.D/QXeGEY.O" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "deal 999999999" : Bytes), response := (prim utf8_encode "ok 0 BXfmdIeruMovJkKWLVtZONqQ//////.b/E.c/ns.z/iSD.Y/TAHy.l/hPUxw.g/FGpjRa.C" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "draw 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "ok 1 qvNXukKsWBYTFMCIxPUmjfJ/e/////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 2 a 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "ok 1 qvNXukKsWBYTFMCIxPUmjfJe//A////.E/.r/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 3 5 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "ok 1 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/d.L/Owc.Z/iRno.tS/lQhgH.V/GDpayb.z" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 4 1 2 4 qvNXukKsWBYTFMCIxPUmjfJe/////A/./.r/.d/Owc.ZL/iRno.tSE/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "ok 5 qvNXukKsWBYTFMCIxPUmjfJe/////A/.ZL/.r/.d/Ow.c/iRno.tSE/lQhgH.V/GDpayb.z" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 7 1 1 4 qvNXukKsWBYTFMCIxPUmjfJe/////A/./.r/.d/Owc.ZL/iRno.tSE/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "ok 5 qvNXukKsWBYTFMCIxPUmjfJe/////A/.z/.r/.d/Owc.ZL/iRno.tSE/lQhgH.V/GDpay.b" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move d 7 1 11 qvNXukKsWBYTFMCIxPUm/eJfj////A/.ZL/.rd/.z/Ow.c/iRno.tSE/lQhgH.V/GDpay.b" : Bytes), response := (prim utf8_encode "ok 12 qvNXukKsWBYTFMCIxPUm/eJfj/////.ZL/.rd/.z/Ow.c/iRno.tSE/lQhgH.V/GDpay.bA" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move w 5 1 28 qvNXukKsWBYTFM/eJfjmUPxIC////A/.ZL/.r/.z/Ow.c/iRno.tSEd/lQhgH.V/GDpay.b" : Bytes), response := (prim utf8_encode "ok 29 qvNXukKsWBYTFM/eJfjmUPxI////A/.ZL/.r/.z/Ow.c/iRno.tSEdC/lQhgH.V/GDpay.b" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move w d 1 39 qvNXukKsW/eJfjmUPxICMFTYB////A/.ZL/.r/.z/Ow.c/iRno.tSEd/lQhgH.V/GDpay.b" : Bytes), response := (prim utf8_encode "ok 40 qvNXukKsW/eJfjmUPxICMFTY////AB/.ZL/.r/.z/Ow.c/iRno.tSEd/lQhgH.V/GDpay.b" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 2 f 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "ok 1 qvNXukKsWBYTFMCIxPUmjfJe//A////.E/.r/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "draw 80 /eJfjmUPxICMFTYBWsKXvq/N///A/.ZLk/.rd/.z/Ow.c/iRno.tSE/lQhgH.Vu/GDpay.b" : Bytes), response := (prim utf8_encode "ok 81 qvXKsWBYTFMCIxPUmjfJe//N///A/.ZLk/.rd/.z/Ow.c/iRno.tSE/lQhgH.Vu/GDpay.b" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 1 a 1 211 //ABCDEFGHIJKL/NOPQRSTUVWXYZ/abcdefghijklm/nopqrstuvwxyz/.M/./././././." : Bytes), response := (prim utf8_encode "won 212 //ABCDEFGHIJKLM/NOPQRSTUVWXYZ/abcdefghijklm/nopqrstuvwxyz/././././././." : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 1 f 1 211 //ABCDEFGHIJKL/NOPQRSTUVWXYZ/abcdefghijklm/nopqrstuvwxyz/.M/./././././." : Bytes), response := (prim utf8_encode "won 212 //ABCDEFGHIJKLM/NOPQRSTUVWXYZ/abcdefghijklm/nopqrstuvwxyz/././././././." : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "draw 211 //ABCDEFGHIJKL/NOPQRSTUVWXYZ/abcdefghijklm/nopqrstuvwxyz/.M/./././././." : Bytes), response := (prim utf8_encode "illegal move: the stock and the waste are empty" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 1 a 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "illegal move: a foundation takes an ace, then the next card of its suit, one at a time" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 1 2 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "illegal move: a column takes a king when empty, else a card one lower in the other colour" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 7 3 2 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "illegal move: only face-up cards move, and only the top card of the waste or a foundation" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move w 1 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "illegal move: only face-up cards move, and only the top card of the waste or a foundation" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move s 1 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "illegal move: only face-up cards move, and only the top card of the waste or a foundation" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 1 s 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "illegal move: cards go to a foundation or a column" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 1 w 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "illegal move: cards go to a foundation or a column" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 2 2 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "illegal move: cards go to a foundation or a column" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 3 3 0 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "illegal move: cards go to a foundation or a column" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 3 1 0 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "illegal move: only face-up cards move, and only the top card of the waste or a foundation" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "hello" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "deal " : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "deal 1x" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "deal 1234567890" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "Deal 1" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "draw 0 qvNXukKsWBYTFMCIxPUmjfJe/////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "draw 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.." : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "draw 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z " : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "draw x0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 9 1 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 1  1 1 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "move 1 2 100 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "draw 3 qvNXukKsWYTFMCIxPUmjfJe//B////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "draw 999999 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.z" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode "draw 0 qvNXukKsWBYTFMCIxPUmjfJe//////.E/r.A/dL.S/Owc.Z/iRno.t/lQhgH.V/GDpayb.zAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" : Bytes), response := (prim utf8_encode "invalid request" : Bytes)}) (nil Foundation.View.Text.V1.Model::AcceptanceVector)))))))))))))))))))))))))))))))))))))))))))), entryRoot := "PrismTemplateContract.Contract.dispatch", coreContract := "hologram:guest/core-wasm@1", requestMaximum := (128 : UInt32), responseMaximum := (128 : UInt32), guestAllocationMaximum := (4096 : UInt32), capabilitiesEmpty := true, fatArchive := true, primaryLayer := (0 : UInt8), viewLayer := (1 : UInt8), view := (record Foundation.View.Text.V1.Model::TextView {title := "Klondike", heading := "Klondike", inputLabel := "deal <seed>, draw <table> or move <from> <to> <count> <table>", submitLabel := "Play", outputLabel := "ok or won and the next table, or the refusal", inputError := "Invalid request", responseError := "Invalid response"})})
+}
+\end{semanticmodule}
+\end{lexlean}
+```
+
 ## app/design/theme.json
 
 ```json

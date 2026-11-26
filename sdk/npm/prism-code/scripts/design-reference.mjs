@@ -11,21 +11,22 @@ import { designMarkdown } from '../src/design/describe.mjs';
 const skill = fileURLToPath(new URL('../skill/references/', import.meta.url));
 const examples = fileURLToPath(new URL('../../../../examples/design/', import.meta.url));
 
-/** The reference for one app: what it shows, the head of its README, and every file of its page and theme. */
+/** The reference for one app: what it shows, the head of its README, its model, and every file of its page and theme. */
 export function appReference(name, dir) {
   const readme = existsSync(join(dir, 'README.md')) ? readFileSync(join(dir, 'README.md'), 'utf8').replace(/\r\n/g, '\n') : '';
   const intro = readme.split('\n## ')[0].replace(/^# .*\n+/, '').trim();
   const parts = [`# Reference app: ${name}`, '', 'Written by scripts/design-reference.mjs from examples/design/ in the PrismPM repository. Imitate its structure; take the model\'s protocol from your own model.', ''];
   if (intro) parts.push(intro, '');
   const files = [];
-  for (const sub of ['app/design', 'app/view']) {
+  // The model first: the rules, state and vectors an agent most needs to imitate for a stateful app, then its page.
+  for (const sub of ['app/src', 'app/design', 'app/view']) {
     const at = join(dir, sub);
     if (!existsSync(at)) continue;
-    for (const f of readdirSync(at).sort()) if (/\.(html|js|css|json)$/.test(f)) files.push([`${sub}/${f}`, readFileSync(join(at, f), 'utf8').replace(/\r\n/g, '\n')]);
+    for (const f of readdirSync(at).sort()) if (/\.(html|js|css|json|lex\.tex)$/.test(f)) files.push([`${sub}/${f}`, readFileSync(join(at, f), 'utf8').replace(/\r\n/g, '\n')]);
   }
   if (existsSync(join(dir, 'app', 'DESIGN.md'))) files.unshift(['app/DESIGN.md', readFileSync(join(dir, 'app', 'DESIGN.md'), 'utf8').replace(/\r\n/g, '\n')]);
   for (const [path, text] of files) {
-    const lang = { html: 'html', js: 'js', css: 'css', json: 'json', md: 'markdown' }[path.split('.').pop()];
+    const lang = { html: 'html', js: 'js', css: 'css', json: 'json', md: 'markdown', tex: 'latex' }[path.split('.').pop()];
     const fence = text.includes('```') ? '````' : '```';
     parts.push(`## ${path}`, '', `${fence}${lang}`, text.trimEnd(), fence, '');
   }

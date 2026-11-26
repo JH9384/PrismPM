@@ -385,6 +385,14 @@ path = "sdk/npm/prism-code/src/blake3.mjs"
 module = "verify"
 
 [[owner]]
+path = "sdk/npm/prism-code/src/brief-cli.mjs"
+module = "client"
+
+[[owner]]
+path = "sdk/npm/prism-code/src/brief.mjs"
+module = "client"
+
+[[owner]]
 path = "sdk/npm/prism-code/src/browser.mjs"
 module = "client"
 
@@ -644,6 +652,10 @@ module = "verify"
 [[owner]]
 path = "sdk/npm/prism-code/src/verify-namespace.mjs"
 module = "verify"
+
+[[owner]]
+path = "sdk/npm/prism-code/src/version-pin.mjs"
+module = "client"
 
 [[owner]]
 path = "sdk/npm/prism-code/src/version.mjs"

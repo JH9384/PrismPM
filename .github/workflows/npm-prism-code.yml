@@ -113,6 +113,11 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Unit tests
         run: npm test
+      # The arcade starter end to end, each step an author repeats timed against the plan's budget. A step that fails
+      # fails the job; a time over budget is a warning, since a runner's timing is an open claim, never a proof.
+      - name: Speed gate, the arcade starter end to end
+        if: matrix.os == 'ubuntu-24.04'
+        run: node scripts/speed-gate.mjs --markdown
       # The skill gate every skill is judged by: Lean's kernel proves its theorems in this process, then the
       # skill prism-code ships is judged by it, as copied out of the package.
       - name: The skill gate is proved, and the shipped skill passes it

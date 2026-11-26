@@ -63,7 +63,7 @@ const modelTexts = (dir) => (dir ? sourceFiles(dir).map((file) => [file, readFil
 function stepDiagnostics(result, fallback, dir = null) {
   // A title is a phrase of a lexicon the module uses, never free text: say so, since the diagnostic names only the word.
   // A stale lock names a command prism-code does not ship; this one does the same, and LexLean checks what it writes.
-  const relock = (d) => (d.code === 'LLC0102' ? 'Run prism-code lock: it writes lexlean.lock again for the project as it is, and LexLean checks it. Never edit the lock by hand.' : null);
+  const relock = (d) => (d.code === 'LLC0102' ? 'Run prism-code lock, or prism-code build, which does it first: either writes lexlean.lock again for the project as it is, and keeps it only when LexLean accepts it. Never edit the lock by hand.' : null);
   const titled = (d) => (/^\\title\{/.test(d.line ?? '') ? 'A \\title is a phrase a lexicon of the module defines (language/*/entries), not free text. Keep the title the module had, or add the phrase as a lexicon entry.' : null);
   const own = (result.diagnostics ?? []).map((d) => diagnostic({ code: d.code, message: d.message, at: d.at, remediation: relock(d) ?? titled(d) ?? (d.notation ? `Write ${d.notation}.` : null) ?? (d.near ? `The problem is at ⟨here⟩ in \`${d.near}\`.` : null) ?? (d.didYouMean?.length ? `Write ${d.didYouMean.map((n) => `\`${n}\``).join(' or ')} instead.` : null) }));
   if (own.length > 0) {
@@ -179,9 +179,18 @@ async function gate(project, session, { env, log, engine, write = false, reused 
     // R5 (template/2): every registered failure is the response of an acceptance vector the model states. build
     // replays every one of them, and refuses a build whose app answers one otherwise.
     // Only contract 2 registers failures; a template/1 workspace takes no second snapshot.
-    const refused = isContract2(root) ? checkRefusals(root, reused ? await vectorsOf(reused.snapshot) : await statedVectors(project.dir, env)) : { diagnostics: [] };
+    const stated = isContract2(root) || existsSync(join(root, 'model', 'brief.toml')) ? (reused ? await vectorsOf(reused.snapshot) : await statedVectors(project.dir, env)) : [];
+    const refused = isContract2(root) ? checkRefusals(root, stated) : { diagnostics: [] };
     for (const d of refused.diagnostics) diagnostics.push(contractDiagnostic(d));
     summary.contractViolations += refused.diagnostics.length;
+    // The brief (brief.mjs), when the workspace keeps one: every limit tested on both sides, no fact of the model held
+    // by the page, every defect plantable. Its refusals fail the gate as a contract violation does.
+    const { readBrief, checkBrief } = await import('./brief.mjs');
+    const read = readBrief(root);
+    const briefed = read.brief ? checkBrief(root, read.brief, { requests: stated.map((v) => new TextDecoder().decode(v.request)), viewDir: join(project.dir, 'view') }) : [];
+    for (const d of [...read.diagnostics, ...briefed]) diagnostics.push(contractDiagnostic({ ...d, file: d.file }));
+    summary.briefViolations = read.diagnostics.length + briefed.length;
+    summary.contractViolations += summary.briefViolations;
   }
   if (!proved.ok) return { code: EXIT.FAILED, summary, root, diagnostics: [...diagnostics, ...stepDiagnostics(proved, new PrismCodeError('proof.rejected', ''), project.dir)] };
   if (summary.contractViolations > 0 || summary.designViolations > 0) return { code: EXIT.FAILED, summary, root, diagnostics };
@@ -210,7 +219,11 @@ export async function modelCheck(path, { project: explicit = null, env = process
   const kept = key ? cache.keptModel(project.dir, key) : null;
   if (kept) log(`The model is the one an earlier build judged (${key}): not checked or proved again.`);
   const gated = await gate(project, readSession(project.dir), { env, log, engine, reused: kept });
-  return answer('check', started, gated.code ?? EXIT.OK, kept ? { ...gated.summary, reused: { model: key } } : gated.summary, gated.diagnostics);
+  // check writes nothing, the lock included: it says that build writes a stale lock again, unless LexLean's own
+  // LLC0102 already says so, whose remedy names lock and build.
+  const stale = !engine && !gated.diagnostics.some((d) => d.code === 'LLC0102') && (await lockIsStale(project.dir));
+  const diagnostics = stale ? [...gated.diagnostics, diagnostic({ ...coded(new PrismCodeError('lock.stale', 'lexlean.lock is not the lock of the project as it is: lexlean.toml, a workspace file or a lexicon changed since it was written.')), file: 'lexlean.lock', remediation: 'prism-code build writes it again first, and keeps it only when LexLean accepts it; check writes nothing.' })] : gated.diagnostics;
+  return answer('check', started, gated.code ?? EXIT.OK, kept ? { ...gated.summary, reused: { model: key } } : gated.summary, diagnostics);
 }
 
 /** Bytes as the text they are, or as hex when they are not UTF-8. */
@@ -223,13 +236,42 @@ const shownBytes = (bytes) => {
 };
 
 /**
+ * A string in the model's notation: printable ASCII as itself, `"` and `\` escaped, every other scalar as `\uXXXX`.
+ * The notation's escape takes four hexadecimal digits and a surrogate is no scalar, so a character above U+FFFF has
+ * no spelling: null then.
+ */
+function lexString(text) {
+  let out = '"';
+  for (const c of text) {
+    const point = c.codePointAt(0);
+    if (point > 0xffff) return null;
+    out += c === '"' || c === '\\' ? `\\${c}` : point >= 0x20 && point <= 0x7e ? c : `\\u${point.toString(16).padStart(4, '0')}`;
+  }
+  return `${out}"`;
+}
+
+/** The acceptance vector for `request` answered by `bytes`, in the model's own notation; null when the notation cannot write it. */
+export function vectorText(request, bytes) {
+  let response;
+  try {
+    response = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  const [asked, answered] = [lexString(request), lexString(response)];
+  if (asked === null || answered === null) return null;
+  return `(record Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode ${asked} : Bytes), response := (prim utf8_encode ${answered} : Bytes)})`;
+}
+
+/**
  * `eval`: what the model on disk answers, before anything is built. Each request runs on a fresh instance of the
  * model's own program (journey/model-eval.mjs, the meaning a built guest is held to), so an author can write an
  * acceptance vector from the answer the rules give, and read it, rather than work it out by hand. With `vectors`,
  * every example the model states is run too, and each says whether the model still answers it as stated: the list to
- * review after a rule changed. Proves nothing and writes nothing; `check` and `build` remain the gates.
+ * review after a rule changed. With `asVector`, each answer comes with the vector to paste. Proves nothing and writes
+ * nothing; `check` and `build` remain the gates.
  */
-export async function modelEval(path, { project: explicit = null, requests = [], vectors = false, env = process.env } = {}) {
+export async function modelEval(path, { project: explicit = null, requests = [], vectors = false, asVector = false, env = process.env } = {}) {
   const started = Date.now();
   const project = await openProject(path, explicit);
   if (project.refused) return answer('eval', started, EXIT.REFUSED, {}, project.diagnostics);
@@ -256,7 +298,9 @@ export async function modelEval(path, { project: explicit = null, requests = [],
   };
   const answers = requests.map((request) => {
     const { bytes, ...said } = run(new TextEncoder().encode(request));
-    return { request, ...said };
+    // --as-vector: the answer as the acceptance vector to paste into the model, once the author has read and agreed.
+    const vector = asVector && !said.fault ? vectorText(request, bytes) : undefined;
+    return { request, ...said, ...(vector !== undefined ? { vector } : {}) };
   });
   const stated = vectors
     ? program.application.acceptanceVectors.map((v, index) => {
@@ -318,6 +362,20 @@ export async function modelLock(path, { project: explicit = null, check = false,
   return answer('lock', started, EXIT.OK, summary, project.diagnostics);
 }
 
+/** Whether the project's lock differs from the one its files give now; false when no lock can be proposed here. */
+async function lockIsStale(dir) {
+  const { lockCandidate } = await import('./journey/relock.mjs');
+  const { projectFiles } = await import('./journey/lexlean-wasm.mjs');
+  let candidate;
+  try {
+    candidate = lockCandidate(projectFiles(dir));
+  } catch {
+    return false;
+  }
+  const file = join(dir, candidate.lockfile);
+  return !existsSync(file) || readFileSync(file, 'utf8') !== candidate.text;
+}
+
 /** What a build wrote, from the session: `{ kind, path, source }`, or null. */
 function builtOf(session) {
   const holo = session.status.built;
@@ -341,6 +399,13 @@ export async function modelBuild(path, { project: explicit = null, out = null, s
   const started = Date.now();
   const project = await openProject(path, explicit);
   if (project.refused) return answer('build', started, EXIT.REFUSED, {}, project.diagnostics);
+  // A lock that is not the project's as it is now is written again first, as `prism-code lock` writes it: proposed
+  // here, kept only when LexLean accepts it. A lock LexLean refuses stops the build with LexLean's reason.
+  if (!engine && (await lockIsStale(project.dir))) {
+    const relocked = await modelLock(path, { project: explicit, env });
+    if (relocked.code !== EXIT.OK) return answer('build', started, relocked.code, relocked.report.summary, relocked.report.diagnostics);
+    log(`${relocked.report.summary.lockfile} was not the lock of the project as it is; it is written again, and LexLean accepted it.`);
+  }
   const session = readSession(project.dir);
   // Nothing unchanged runs again (build-cache.mjs): the same inputs answer the kept build, whose holo must still be the
   // bytes of its label; the same model with a new page reuses the judged model and writes only the holo. A stand-in
@@ -525,7 +590,11 @@ export function formatReport(r) {
   if (s.sources) lines.push(`  sources    ${!s.sources.present ? 'not carried' : s.sources.matchesSnapshot === true ? "LexLean, on the sources the holo carries, writes its snapshot" : s.sources.matchesSnapshot === null ? 'carried, not read again' : `do NOT give the snapshot: ${s.sources.reason}`}`);
   if (s.reused?.build) lines.push(`  reused     every input is the one an earlier build read (${s.reused.build}), and its holo is unchanged: nothing ran again`);
   if (s.reused?.model) lines.push(`  reused     the model is the one an earlier build judged (${s.reused.model}): not checked or proved again${r.command === 'build' ? '; the holo was written with the new page' : ''}`);
-  for (const a of s.answers ?? []) lines.push(`  asked      ${JSON.stringify(a.request)}`, `  answered   ${a.fault ? `FAULT ${a.fault}` : JSON.stringify(a.response)} (${a.ms} ms)`);
+  for (const a of s.answers ?? []) {
+    lines.push(`  asked      ${JSON.stringify(a.request)}`, `  answered   ${a.fault ? `FAULT ${a.fault}` : JSON.stringify(a.response)} (${a.ms} ms)`);
+    if (a.vector === null) lines.push('  vector     none: the request or answer is not text the notation can write (not UTF-8, or a character above U+FFFF)');
+    else if (a.vector) lines.push(`  vector     ${a.vector}`);
+  }
   if (s.carries) lines.push(`  carries    ${['snapshot', 'sources', 'proof'].map((member) => `${member === 'proof' ? 'proof record' : member} ${s.carries[member] ? 'yes' : 'no'}`).join(', ')}`);
   for (const d of r.diagnostics) {
     lines.push(`  ${d.severity === 'warning' ? 'warning' : 'error  '} ${d.file ? `${d.file}${d.line ? `:${d.line}${d.column ? `:${d.column}` : ''}` : ''}: ` : ''}${d.code}: ${d.message.replace(/\n/g, '\n    ')}`);

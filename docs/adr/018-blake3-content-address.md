@@ -1,7 +1,7 @@
 # ADR-018: BLAKE3 Is the Content Address of Every Prism App
 
 ## Status
-Proposed, 2026-11-21. Supersedes ADR-017 §3 and §4. It amends ADR-017 §1 by adding profile 2, BLAKE3-sealed. ADR-017's roles and its §5 to §7 stand. Holo v5 stays readable.
+Proposed, 2026-11-21. Supersedes ADR-017 §3 and §4. It amends ADR-017 §1 by adding profile 2, BLAKE3-sealed. ADR-017's roles and its §5 to §7 stand. Holo v5 stays readable. Amended by [ADR-019](019-one-holo-manifest-identity.md) (2026-11-25): §2 and the writer rule of §6 are superseded; v6 is read only as legacy input, and an application is named by the κ of its `AppManifest`.
 
 ## Context
 - ADR-017 made κ `sha256:` because UOR, LexLean and Foundry were moving to it. Prism has since gone the other way. These all name bytes by plain BLAKE3: prism-code's push bundle (`prism/app-bundle/1`), the pinned LexLean and Lean-kernel WebAssembly, the address `prism_build` reports, kappa-registry's blob paths (`blobs/blake3/…`) and Hologram (`hologram-archive` `address_bytes`, holo v4). The Holospace shell's store does too.

@@ -1889,12 +1889,15 @@ const KIND_EXTENSION: u8 = 14;
 const KIND_APP_MANIFEST: u8 = 15;
 const KIND_CONTENT_BLOB: u8 = 16;
 
+/// A canonical v4 holo's sections, as `(wire kind, body)` in archive order.
+type CanonicalSections = Vec<(u8, Vec<u8>)>;
+
 /// The sections of a canonical v4 holo that embeds its JSON manifest, as
 /// `(wire kind, body)` in archive order, or `None` for any other holo: a
 /// legacy v4 holo, which keeps its closed reader, or bytes no canonical frame
 /// admits. The frame (`Foundation.Holo.V1.Wire.validCanonicalArchiveFrame`)
 /// and the BLAKE3 footer are checked before any section is returned.
-fn canonical_v4_sections(bytes: &[u8]) -> Result<Option<Vec<(u8, Vec<u8>)>>, PrismError> {
+fn canonical_v4_sections(bytes: &[u8]) -> Result<Option<CanonicalSections>, PrismError> {
     if !bytes.starts_with(b"HOLO") || !modeled(wire::validCanonicalArchiveFrame(bytes))? {
         return Ok(None);
     }
@@ -2087,7 +2090,7 @@ pub fn upgrade_application_v4(bytes: &[u8]) -> Result<Vec<u8>, PrismError> {
 /// directory is the one the manifest and blobs give, and no blob is unnamed.
 fn parse_application_canonical_v4(
     bytes: &[u8],
-    sections: Vec<(u8, Vec<u8>)>,
+    sections: CanonicalSections,
 ) -> Result<ParsedApplicationArchive, PrismError> {
     let mut app_manifest = None;
     let mut metadata = None;

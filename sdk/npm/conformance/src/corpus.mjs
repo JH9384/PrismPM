@@ -332,6 +332,17 @@ function v6Carried({ wrongSnapshot = false, outsideSources = false } = {}) {
  * guest, its contract and the document differ. The wasm layer is entered
  * where the contract's world says: holo_step for the session worlds.
  */
+/** Rows in ADR-016 §2.5 order: the AppManifest first, then kinds ascending, extensions by key, blobs by label. */
+function canonicalRowOrder(rows) {
+  const keyOf = ({ kind, body }) => (kind === KIND_EXTENSION ? body.subarray(2, 2 + (body[0] | (body[1] << 8))) : kind === KIND_BLOB ? body.subarray(0, LABEL) : new Uint8Array(0));
+  const rank = (kind) => (kind === 15 ? -1 : kind);
+  const compare = (a, b) => {
+    for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return a.length - b.length;
+  };
+  return [...rows].sort((a, b) => rank(a.kind) - rank(b.kind) || compare(keyOf(a), keyOf(b)));
+}
+
 /** The 86 bytes after the three labels of the one AppManifest shape `Foundation.Holo.V1.Wire.appManifest` writes. */
 const APP_MANIFEST_SUFFIX = '52000000' + '00000000020000000008000000' + '686f6c6f5f72756e' + '1a000000' +
   '686f6c6f6772616d3a67756573742f636f72652d7761736d4031' + '030a000000' + '696e6465782e68746d6c' + '08000000' + '706f727461626c65' + '00000000';
@@ -434,6 +445,10 @@ export const ARCHIVES = Object.freeze({
   // manifest byte for byte and the provenance, then every content object. Derived here from reference-v6, apart from
   // prism-code's upgradeToV4 and the Rust upgrade_application_v4, and pinned to the bytes both of them write.
   'reference-canonical-v4': () => canonicalV4From(new Uint8Array(readFileSync(REFERENCE_V6_PATH))),
+  // Signed: an attestation row added in key order among the extensions (ADR-016 §4.2), then with the same row last,
+  // where a holo v5 or v6 keeps it and canonical v4 does not.
+  'reference-canonical-v4-signed': () => assemble(canonicalRowOrder([...rowsOf(canonicalV4From(new Uint8Array(readFileSync(REFERENCE_V6_PATH)))), attestationRow()])),
+  'reference-canonical-v4-attestation-last': () => assemble([...rowsOf(canonicalV4From(new Uint8Array(readFileSync(REFERENCE_V6_PATH)))), attestationRow()]),
   // Its embedded manifest's `requires` changed by one hex digit and the footer resealed: the frame and the JSON still
   // hold, but the AppManifest derived from the manifest is no longer the AppManifest section.
   'reference-canonical-v4-requires-disagrees': () => {

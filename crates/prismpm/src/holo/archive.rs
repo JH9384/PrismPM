@@ -491,10 +491,12 @@ pub fn read_attestations(bytes: &[u8]) -> Result<Vec<Attestation>, PrismError> {
     }
 }
 
-/// A new holo v5 with `bundles` added to its attestation object, creating it
-/// as the last object when absent. Every other object keeps its bytes and the
-/// seal is recomputed. A legacy v4 holo is refused: v4 is never written. The input must already
-/// validate, and every bundle must be a well-formed line of its own.
+/// A new holo with `bundles` added to its attestation section, creating it
+/// when absent: as the last object of a holo v5 or v6, and in key order among
+/// the extensions of a canonical v4 holo (ADR-016 §4.2, ADR-019). Every other
+/// section keeps its bytes and the seal or footer is recomputed. A legacy v4
+/// holo is refused: it is read-only. The input must already validate, and
+/// every bundle must be a well-formed line of its own.
 pub fn attach_attestations(bytes: &[u8], bundles: &[Vec<u8>]) -> Result<Vec<u8>, PrismError> {
     if bundles.is_empty() {
         return Err(PrismError::new(
@@ -502,14 +504,18 @@ pub fn attach_attestations(bytes: &[u8], bundles: &[Vec<u8>]) -> Result<Vec<u8>,
             "attaching attestations takes at least one bundle",
         ));
     }
-    if !v5::is_uorc(bytes) {
+    let canonical = canonical_v4_sections(bytes)?;
+    if canonical.is_none() && !v5::is_uorc(bytes) {
         return Err(PrismError::new(
             "PP3001",
-            "a physical-v4 holo is read-only; rebuild it as a holo v5 or v6 before signing (ADR-017, ADR-018)",
+            "a legacy physical-v4 holo is read-only; re-emit it as canonical v4 (ADR-019), or rebuild it, before signing",
         ));
     }
     let parsed = parse_application(bytes)?;
-    let (mut objects, payload) = split_v5(bytes)?;
+    let payload = match &canonical {
+        Some(sections) => canonical_attestation_payload(sections),
+        None => split_v5(bytes)?.1,
+    };
     let mut lines: Vec<Vec<u8>> = match payload {
         None => Vec::new(),
         Some(payload) => attestation::decode_section(&payload, &parsed.blobs)?
@@ -527,10 +533,17 @@ pub fn attach_attestations(bytes: &[u8], bundles: &[Vec<u8>]) -> Result<Vec<u8>,
         }
         lines.push(line.clone());
     }
-    objects.push(attestation::join_lines(&lines));
-    // Signing keeps the holo's format: a v6 stays sealed by BLAKE3 (ADR-018).
-    let format = v5::format_of(bytes).unwrap_or(v5::Format::V5);
-    let signed = v5::write_objects_as(format, &objects);
+    let joined = attestation::join_lines(&lines);
+    let signed = match canonical {
+        Some(sections) => canonical_v4_with_attestations(sections, Some(joined))?,
+        None => {
+            let (mut objects, _) = split_v5(bytes)?;
+            objects.push(joined);
+            // Signing keeps the holo's format: a v6 stays sealed by BLAKE3 (ADR-018).
+            let format = v5::format_of(bytes).unwrap_or(v5::Format::V5);
+            v5::write_objects_as(format, &objects)
+        }
+    };
     validate_application(&signed)?;
     Ok(signed)
 }
@@ -540,6 +553,13 @@ pub fn attach_attestations(bytes: &[u8], bundles: &[Vec<u8>]) -> Result<Vec<u8>,
 /// original, so reproducibility checks compare it rather than the signed file.
 /// An archive without the section is returned unchanged.
 pub fn strip_attestations(bytes: &[u8]) -> Result<Vec<u8>, PrismError> {
+    if let Some(sections) = canonical_v4_sections(bytes)? {
+        validate_application(bytes)?;
+        if canonical_attestation_payload(&sections).is_none() {
+            return Ok(bytes.to_vec());
+        }
+        return canonical_v4_with_attestations(sections, None);
+    }
     if v5::is_uorc(bytes) {
         return match split_v5(bytes)? {
             (_, None) => Ok(bytes.to_vec()),
@@ -1944,6 +1964,72 @@ fn extension_body(key: &str, payload: &[u8]) -> Result<Vec<u8>, PrismError> {
     Ok(body)
 }
 
+/// The attestation payload of a canonical v4 holo's sections, if it carries one.
+fn canonical_attestation_payload(sections: &CanonicalSections) -> Option<Vec<u8>> {
+    sections.iter().find_map(|(kind, body)| {
+        let key = extension_key(body)?;
+        (*kind == KIND_EXTENSION && key == ATTESTATION_EXTENSION.as_bytes())
+            .then(|| body[2 + key.len()..].to_vec())
+    })
+}
+
+/// The canonical v4 holo of `sections` with its attestation section replaced
+/// by `payload`, or removed when `payload` is `None`. The generated canonical
+/// encoder puts every row in ADR-016 §2.5 order.
+fn canonical_v4_with_attestations(
+    sections: CanonicalSections,
+    payload: Option<Vec<u8>>,
+) -> Result<Vec<u8>, PrismError> {
+    let mut rows = Vec::with_capacity(sections.len() + 1);
+    for (kind, body) in sections {
+        let attestation = kind == KIND_EXTENSION
+            && extension_key(&body) == Some(ATTESTATION_EXTENSION.as_bytes());
+        if !attestation {
+            rows.push(wire::CanonicalSection {
+                kind: wire_kind(kind)?,
+                payload: body,
+            });
+        }
+    }
+    if let Some(payload) = payload {
+        rows.push(wire::CanonicalSection {
+            kind: wire::SectionKind::Extension,
+            payload: extension_body(ATTESTATION_EXTENSION, &payload)?,
+        });
+    }
+    frame_canonical_v4(&rows)
+}
+
+/// The generated section kind of a canonical v4 application row's wire code.
+fn wire_kind(kind: u8) -> Result<wire::SectionKind, PrismError> {
+    match kind {
+        KIND_APP_MANIFEST => Ok(wire::SectionKind::AppManifest),
+        KIND_METADATA => Ok(wire::SectionKind::Metadata),
+        KIND_EXTENSION => Ok(wire::SectionKind::Extension),
+        KIND_CONTENT_BLOB => Ok(wire::SectionKind::ContentBlob),
+        _ => Err(PrismError::new(
+            "PP3003",
+            "a canonical v4 application holo holds a section of another kind",
+        )),
+    }
+}
+
+/// Frame `rows` as a canonical v4 holo: the generated encoder orders and
+/// checks them, then the BLAKE3 footer seals the body.
+fn frame_canonical_v4(rows: &[wire::CanonicalSection]) -> Result<Vec<u8>, PrismError> {
+    let body = required(
+        modeled(wire::canonicalArchiveBody(rows))?,
+        "PP3003",
+        "the canonical encoder refused the application's sections",
+    )?;
+    let footer = blake3::hash(&body).as_bytes().to_vec();
+    required(
+        modeled(wire::canonicalFrameArchive(body, footer))?,
+        "PP3003",
+        "the canonical encoder refused the application's frame",
+    )
+}
+
 /// The application directory a canonical v4 holo carries: the legacy v4
 /// directory, field for field, naming the manifest's layers and every blob.
 fn canonical_directory(
@@ -2068,17 +2154,7 @@ pub fn upgrade_application_v4(bytes: &[u8]) -> Result<Vec<u8>, PrismError> {
         payload.extend_from_slice(content);
         sections.push(section(wire::SectionKind::ContentBlob, payload));
     }
-    let body = required(
-        modeled(wire::canonicalArchiveBody(&sections))?,
-        "PP3003",
-        "the canonical encoder refused the application's sections",
-    )?;
-    let footer = blake3::hash(&body).as_bytes().to_vec();
-    let archive = required(
-        modeled(wire::canonicalFrameArchive(body, footer))?,
-        "PP3003",
-        "the canonical encoder refused the application's frame",
-    )?;
+    let archive = frame_canonical_v4(&sections)?;
     parse_application(&archive)?;
     Ok(archive)
 }

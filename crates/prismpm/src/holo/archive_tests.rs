@@ -726,3 +726,44 @@ fn a_canonical_v4_holo_whose_rows_disagree_is_refused() {
         application_identity(&v4).unwrap()
     );
 }
+
+/// ADR-019 with ADR-016 §4.2: a canonical v4 holo is signed with its
+/// attestation in key order, to the bytes `prism-code`'s `appendAttestations`
+/// writes, and stripping it gives back the unsigned holo byte for byte.
+#[test]
+fn a_canonical_v4_holo_is_signed_in_key_order_and_strips_to_its_unsigned_bytes() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let vectors: Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("tests/data/holo-v4-upgrade.json")).unwrap(),
+    )
+    .unwrap();
+    let case = vectors["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["signed_v4_kappa"].is_string())
+        .unwrap();
+    let signed_v6 = std::fs::read(root.join(case["holo"].as_str().unwrap())).unwrap();
+    let (_, payload) = split_v5(&signed_v6).unwrap();
+    let lines: Vec<Vec<u8>> = payload
+        .unwrap()
+        .split(|byte| *byte == b'\n')
+        .filter(|line| !line.is_empty())
+        .map(<[u8]>::to_vec)
+        .collect();
+    let v4 = upgrade_application_v4(&strip_attestations(&signed_v6).unwrap()).unwrap();
+    let signed = attach_attestations(&v4, &lines).unwrap();
+    assert_eq!(v4_label(&signed), case["signed_v4_kappa"].as_str().unwrap());
+    assert_eq!(strip_attestations(&signed).unwrap(), v4);
+    assert_eq!(strip_attestations(&v4).unwrap(), v4);
+    assert!(parse_application(&signed).is_ok());
+    assert_eq!(
+        attach_attestations(&signed, &lines).unwrap_err().code,
+        "PP3016"
+    );
+    let legacy = std::fs::read(root.join("sdk/npm/conformance/corpus/Calculator.holo")).unwrap();
+    assert_eq!(
+        attach_attestations(&legacy, &lines).unwrap_err().code,
+        "PP3001"
+    );
+}

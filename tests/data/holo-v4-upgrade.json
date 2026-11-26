@@ -29,7 +29,8 @@
    "strip": true,
    "v4_kappa": "blake3:84a0e23b2d0199a2111dba26c2cfbc0899d25e9d07e24fd46d4a8ad9487a6875",
    "v4_length": 179599,
-   "application_kappa": "blake3:edecedeef7ca238abdaff7383a42da13ad008527f1e003ffbb26fabda21497d2"
+   "application_kappa": "blake3:edecedeef7ca238abdaff7383a42da13ad008527f1e003ffbb26fabda21497d2",
+   "signed_v4_kappa": "blake3:db1b0b646937c75a4d89d9e891d832f0ae39b9ce5691a8fd409e668cd9b898b6"
   }
  ]
 }

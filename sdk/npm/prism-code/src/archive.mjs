@@ -423,6 +423,23 @@ function blake3HexOf(bytes) {
  */
 export const holoDigest = (parsed) => (parsed.format >= 5 ? parsed.kappa : `blake3:${parsed.fingerprint}`);
 
+/** Whether a parsed holo is canonical v4: a physical v4 holo that embeds its JSON manifest (ADR-019). */
+export const isCanonicalV4 = (parsed) => !(parsed.format >= 5) && parsed.extensions.some((e) => e.name === HOLO_MANIFEST_EXTENSION);
+
+const compareBytes = (a, b) => {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+};
+/** What orders a section among those of its kind: an extension's key, a blob's label, nothing for the rest. */
+const orderKeyOf = ({ kind, body }) => (kind === KIND.EXTENSION ? body.subarray(2, 2 + (body[0] | (body[1] << 8))) : kind === KIND.CONTENT_BLOB ? body.subarray(0, LABEL_LENGTH) : new Uint8Array(0));
+const rankOf = (kind) => (kind === KIND.APP_MANIFEST ? -1 : kind);
+
+/** `sections` in ADR-016 §2.5 order: the AppManifest first, then kinds ascending, extensions by key, blobs by label. */
+export function canonicalOrder(sections) {
+  return [...sections].sort((a, b) => rankOf(a.kind) - rankOf(b.kind) || compareBytes(orderKeyOf(a), orderKeyOf(b)));
+}
+
 /** The guest contract of the one layer shape `Foundation.Holo.V1.Wire.appManifest` writes: entered at `holo_run`. */
 export const CORE_WASM_V1 = 'hologram:guest/core-wasm@1';
 
@@ -567,6 +584,11 @@ function canonicalV4Of(parsed, manifestExtension, modelExtension, provenance) {
     return { manifest: null, problem: `the embedded manifest is not JSON: ${error.message}` };
   }
   const problem = (() => {
+    // ADR-016 §2.5: rows in canonical order, no extension key or blob label twice.
+    const table = parsed.sections.map(({ kind, body }) => ({ kind, body }));
+    const ordered = canonicalOrder(table);
+    if (table.some((row, i) => row.body !== ordered[i].body)) return 'the sections are not in canonical order (ADR-016 §2.5)';
+    if (table.some((row, i) => i > 0 && row.kind === table[i - 1].kind && (row.kind === KIND.EXTENSION || row.kind === KIND.CONTENT_BLOB) && compareBytes(orderKeyOf(row), orderKeyOf(table[i - 1])) === 0)) return 'an extension key or blob label appears twice';
     if (canonicalJson(manifest) !== manifestExtension.text) return 'the embedded manifest is not canonical JSON';
     if (manifest?.schema !== MANIFEST_SCHEMA_V6) return `the embedded manifest schema is ${JSON.stringify(manifest?.schema)}, expected ${MANIFEST_SCHEMA_V6}`;
     const layers = Array.isArray(manifest.layers) ? manifest.layers : [];

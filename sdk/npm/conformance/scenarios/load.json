@@ -96,6 +96,38 @@
       }
     },
     {
+      "id": "load.reference-canonical-v4-signed.opens",
+      "title": "A canonical v4 holo with its attestation row in key order among the extensions opens like the unsigned one (ADR-016 §4.2, ADR-019).",
+      "op": "load",
+      "archive": "reference-canonical-v4-signed",
+      "expect": {
+        "ok": true,
+        "result": {
+          "kind": "holo",
+          "name": "Calculator",
+          "verified": true,
+          "limits": {
+            "request": 52,
+            "response": 27,
+            "guestAllocation": 65536
+          },
+          "vectors": 22
+        }
+      }
+    },
+    {
+      "id": "load.refuse.canonical-v4-attestation-last",
+      "title": "A canonical v4 holo with its attestation row last, out of key order, is refused as altered, though its footer holds (ADR-016 §2.5).",
+      "op": "load",
+      "archive": "reference-canonical-v4-attestation-last",
+      "expect": {
+        "ok": false,
+        "error": {
+          "code": "digest_mismatch"
+        }
+      }
+    },
+    {
       "id": "load.reference-v6-carried.opens",
       "title": "The reference holo v6 carrying its semantic snapshot and sources opens with the same name, limits and vectors (ADR-018).",
       "op": "load",

@@ -1,0 +1,1 @@
+{ "kib": 2, "reason": "the archive reader hashes each byte once: a seal and label in one pass, each part labelled once, a parse reused by loadArchive, and the snapshot hashed by WebCrypto (about 1.6 KiB)" }

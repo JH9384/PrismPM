@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  MANIFEST_SCHEMA_V6, PROVENANCE_SCHEMA_V6, ROLES_V5, canonicalJson, holoDigest, parseArchive, resolveArchive, upgradeToV6,
+  MANIFEST_SCHEMA_V6, PROVENANCE_SCHEMA_V6, ROLES_V5, canonicalJson, holoDigest, isParsedArchive, parseArchive, parseArchiveAsync, resolveArchive, upgradeToV6,
 } from '../src/archive.mjs';
 import { appendAttestations, BUNDLE_MEDIA_TYPE, DSSE_PAYLOAD_TYPE, readAttestations, STATEMENT_TYPE, stripAttestations } from '../src/attestations.mjs';
 import { checkSubjects, experimental_verifyAttestations } from '../src/attest.mjs';
@@ -291,3 +291,39 @@ test('a holo whose provenance fails its schema still has its sources checked and
   assert.ok(verdict.reasons.some((r) => r.check === 'holo.documents'), 'the provenance fails its schema');
   assert.equal(verdict.sources?.present, true);
 });
+
+test('the reader hashes each byte once: the same label, seal and verdicts, and the snapshot by WebCrypto alike', async () => {
+  const { blake3, blake3Extended, toHex } = await import('../src/blake3.mjs');
+  // A seal and the whole file's label in one pass equal the two hashes made apart, across chunk boundaries.
+  for (const size of [0, 1, 1023, 1024, 1025, 65536, 1048577]) {
+    const body = new Uint8Array(size).map((_, i) => (i * 31) & 0xff);
+    const tail = blake3(body);
+    const [own, whole] = blake3Extended(body, tail);
+    assert.equal(toHex(own), toHex(tail), `seal of ${size}`);
+    assert.equal(toHex(whole), toHex(blake3(new Uint8Array([...body, ...tail]))), `label of ${size}`);
+  }
+  // The label of a v6 is the BLAKE3 of all its bytes, as before.
+  assert.equal(parseArchive(carried).kappa, `blake3:${blake3Hex(carried)}`);
+  // parseArchiveAsync gives parseArchive's result, and refuses a snapshot that is not its row in the same words.
+  const objects = parseArchive(carried).sections.map((s) => s.body.slice());
+  const wrongSnapshot = reassemble([...objects.slice(0, 7), enc.encode('{"another":"snapshot"}'), objects[8]], OPTIONAL_ROLES_V6);
+  for (const holo of [carried, wrongSnapshot]) {
+    const [sync, async] = [parseArchive(holo), await parseArchiveAsync(holo)];
+    assert.equal(async.optionalProblem, sync.optionalProblem);
+    assert.equal(async.kappa, sync.kappa);
+    assert.deepEqual(async.verification, sync.verification);
+  }
+  assert.match((await parseArchiveAsync(wrongSnapshot)).optionalProblem, /sha256 is not the source manifest/);
+});
+
+test('loadArchive takes a parse this module made in place of the bytes, and nothing that only looks like one', async () => {
+  const { loadArchive } = await import('../src/index.mjs');
+  const parsed = parseArchive(carried);
+  assert.equal(isParsedArchive(parsed), true);
+  assert.equal(isParsedArchive({ ...parsed }), false, 'a copy is not a parse this module made');
+  assert.equal(isParsedArchive(await parseArchiveAsync(carried)), true);
+  // A look-alike claiming to be verified is read as bytes, which it is not, and refused.
+  const forged = { ...parsed, verification: { footer: true, seal: true, labels: true, labelMismatches: [] } };
+  await assert.rejects(loadArchive(forged));
+});
+

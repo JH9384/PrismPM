@@ -757,6 +757,13 @@ const __vendor_blake3 = (() => {
     return new Blake3().update(bytes).digest(length);
   }
 
+  /** BLAKE3 of `bytes`, and of `bytes` followed by `tail`, reading `bytes` once: a sealed file's seal and its label. */
+  function blake3Extended(bytes, tail, length = 32) {
+    const hasher = new Blake3().update(bytes);
+    const first = hasher.digest(length);
+    return [first, hasher.update(tail).digest(length)];
+  }
+
   const HEX = Array.from({ length: 256 }, (_, b) => b.toString(16).padStart(2, '0'));
 
   function toHex(bytes) {
@@ -774,7 +781,7 @@ const __vendor_blake3 = (() => {
   function kappa(bytes) {
     return `blake3:${blake3Hex(bytes)}`;
   }
-  return Object.freeze({ Blake3, blake3, toHex, blake3Hex, kappa });
+  return Object.freeze({ Blake3, blake3, blake3Extended, toHex, blake3Hex, kappa });
 })();
 
 // src/vendor/json-schema.mjs

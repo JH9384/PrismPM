@@ -144,7 +144,10 @@ export function lower(snap, em, { hash = null } = {}) {
     remainder: { nat: () => [N, c0("LexLeanRuntime.instQuotientNat")] },
     equal: Object.fromEntries(["string", "uint8", "uint32", "uint64"].map((k) => [k, () => [c0(prim[k]), apps(E.const("instBEqOfDecidableEq", [z]), c0(prim[k]), c0("instDecidableEq" + prim[k]))]])),
     length: { bytes: () => [BA, c0("LexLeanRuntime.instLengthableByteArray")] },
+    append: { bytes: () => [BA, c0("LexLeanRuntime.instAppendableByteArray")] },
+    slice: { bytes: () => [BA, c0("LexLeanRuntime.instSliceableByteArray")] },
     index: { bytes: () => [BA, c0("UInt8"), c0("LexLeanRuntime.instIndexableByteArrayUInt8")] },
+    ...Object.fromEntries([["bit_and", "bitAnd"], ["bit_or", "bitOr"], ["bit_xor", "bitXor"], ["bit_not", "bitNot"], ["shift_left", "shiftLeft"], ["shift_right", "shiftRight"], ["checked_add", "checkedAdd"]].map(([op, name]) => [op, Object.fromEntries(["uint8", "uint32", "uint64"].map((k) => [k, Object.assign(() => [c0(prim[k]), c0("LexLeanRuntime.instFixed" + prim[k])], { lean: name })]))])),
   };
   const listOf = (ty, xs) => xs.reduceRight((acc, x) => apps(E.const("List.cons", [z]), ty, x, acc), E.app(E.const("List.nil", [z]), ty));
   const lamOver = (fvs, body) => fvs.reduceRight((acc, fv) => E.lam(fv.name, fv.type, abstract(acc, fv)), body);
@@ -204,8 +207,10 @@ export function lower(snap, em, { hash = null } = {}) {
       case "primitive": {
         // LexLean's runtime operations, as the generated Lean calls them: LexLeanRuntime.<op> with Nat's instance.
         const on = typeOf(here, ctx, t.arguments[0]).kind, inst = (prims[t.operation] ?? {})[on];
+        // A fixed-width value read as the natural number of its bits: `UInt8.toNat x`, as LexLean's backend spells it.
+        if (t.operation === "to_nat" && ["uint8", "uint32", "uint64"].includes(on)) return E.app(c0(prim[on] + ".toNat"), go(t.arguments[0]));
         if (!inst) fail(`primitive ${t.operation} over ${on} is not covered yet`);
-        return apps(c0("LexLeanRuntime." + t.operation), ...inst(), ...t.arguments.map(go));
+        return apps(c0("LexLeanRuntime." + (inst.lean ?? t.operation)), ...inst(), ...t.arguments.map(go));
       }
       case "if": {
         // `if c then a else b` over a Boolean c: `ite (c = true) a b` with the Boolean equality's decision.

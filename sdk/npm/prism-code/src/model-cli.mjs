@@ -70,7 +70,7 @@ function stepDiagnostics(result, fallback, dir = null) {
     if (own[0].remediation === null) own[0].remediation = result.message ?? null;
     return own;
   }
-  const missed = (result.theorems ?? []).filter((t) => !t.status.startsWith('proved'));
+  const missed = (result.theorems ?? []).filter((t) => !String(t.status).startsWith('proved'));
   const texts = missed.length > 0 ? modelTexts(dir) : [];
   if (missed.length > 0) return missed.map((t) => diagnostic({ ...coded(new PrismCodeError('proof.rejected', `${t.theorem}: ${t.status}`)), ...theoremPlace(texts, t.theorem), remediation: proofRemedy(String(t.status)) }));
   return [diagnostic({ code: result.code ?? fallback.code, message: result.message, remediation: result.next ?? null })];

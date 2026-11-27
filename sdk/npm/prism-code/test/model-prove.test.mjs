@@ -69,6 +69,37 @@ test("a loan app and a seat-booking app are proved by Lean's kernel, sending not
   assert.ok(seat.theorems.some((t) => t.status === 'proved, on fewer axioms than declared'));
 });
 
+test("a model that joins bytes with append is put to Lean's kernel and proved", { skip: !here && 'no lean-prover package beside this one' }, async () => {
+  // A seed-to-SVG generator: dispatch joins the document's fixed parts and a digit with LexLeanRuntime.append over
+  // ByteArray. Before, lowering refused the whole model ("primitive append over bytes is not covered yet").
+  const r = await modelProve(snapshot('svg-seed'), { kernel: await openModelKernel({ env: { PRISM_MODEL_KERNEL_DIR: kernelDir(), PRISM_KAPPA_DIR: storeDir() } }), fetch: noFetch });
+  assert.equal(r.refusal ?? null, null);
+  assert.equal(r.theorems.length, 1);
+  assert.match(r.theorems[0].status, /^proved/, r.theorems[0].status);
+  assert.equal(r.ok, true);
+});
+
+test("a model that cuts bytes with slice is put to Lean's kernel and proved", { skip: !here && 'no lean-prover package beside this one' }, async () => {
+  // A seed-to-SVG wordmark: escapeFrom copies each byte of the seed with LexLeanRuntime.slice over ByteArray, escaping
+  // & < > as XML requires. Before, lowering refused the whole model ("primitive slice over bytes is not covered yet").
+  const r = await modelProve(snapshot('svg-wordmark'), { kernel: await openModelKernel({ env: { PRISM_MODEL_KERNEL_DIR: kernelDir(), PRISM_KAPPA_DIR: storeDir() } }), fetch: noFetch });
+  assert.equal(r.refusal ?? null, null);
+  assert.equal(r.theorems.length, 2);
+  assert.ok(r.theorems.every((t) => /^proved/.test(t.status)), JSON.stringify(r.theorems));
+  assert.equal(r.ok, true);
+});
+
+test("a model that reads bytes as numbers and joins fixed-width bits is put to Lean's kernel and proved", { skip: !here && 'no lean-prover package beside this one' }, async () => {
+  // A PNG encoder: its CRC-32 keeps four UInt8 registers joined with bit_xor and reads table bytes with to_nat, and
+  // the table is proved equal to PNG's own algorithm with UInt32 bit_and, bit_xor, shift_right and checked_add.
+  // Before, lowering refused the whole model ("primitive to_nat over uint8 is not covered yet").
+  const r = await modelProve(snapshot('png-crc'), { kernel: await openModelKernel({ env: { PRISM_MODEL_KERNEL_DIR: kernelDir(), PRISM_KAPPA_DIR: storeDir() } }), fetch: noFetch });
+  assert.equal(r.refusal ?? null, null);
+  assert.equal(r.theorems.length, 5);
+  assert.ok(r.theorems.every((t) => /^proved/.test(t.status)), JSON.stringify(r.theorems));
+  assert.equal(r.ok, true);
+});
+
 test('a theorem whose proof kind is not covered is not proved, and says why', { skip: !here && 'no lean-prover package beside this one' }, async () => {
   const s = snapshot('loan');
   const th = s.modules.flatMap((m) => m.semantic.declarations).find((d) => d.kind === 'theorem');

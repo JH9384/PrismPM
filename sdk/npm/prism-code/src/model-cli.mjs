@@ -24,6 +24,7 @@
  */
 import { holospaceOf } from './holospace-link.mjs';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { holoWeight, weightLine } from './journey/weight.mjs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { PrismCodeError, PrismError } from './errors.mjs';
 import { lexleanProjectDir } from './tiers.mjs';
@@ -449,7 +450,8 @@ export async function modelBuild(path, { project: explicit = null, out = null, s
     artifact = join(resolve(out), basename(written));
     copyFileSync(written, artifact);
   }
-  const done = { ...summary, ...holospaceMember(built, forward(relative(process.cwd(), artifact) || artifact)), artifact: forward(relative(process.cwd(), artifact) || artifact), address: built.address, bytes: built.bytes ?? statSync(written).size, site: built.site ? forward(relative(process.cwd(), built.site) || built.site) : null };
+  const weight = /\.holo$/i.test(written) ? holoWeight(readFileSync(written)) : null;
+  const done = { ...summary, ...holospaceMember(built, forward(relative(process.cwd(), artifact) || artifact)), artifact: forward(relative(process.cwd(), artifact) || artifact), address: built.address, bytes: built.bytes ?? statSync(written).size, ...(weight ? { weight } : {}), site: built.site ? forward(relative(process.cwd(), built.site) || built.site) : null };
   if (keys) {
     if (built.kept) cache.keepModel(project.dir, keys.model, built.kept);
     cache.keepBuild(project.dir, keys.build, { holo: resolve(written), address: built.address, summary: done, diagnostics: gated.diagnostics });
@@ -583,6 +585,7 @@ export function formatReport(r) {
   if (s.modulesChecked !== undefined) lines.push(`  model      ${s.modulesChecked} module${s.modulesChecked === 1 ? '' : 's'}; ${s.theoremsVerified} of ${s.theoremsDeclared} theorems proved by Lean's kernel${s.reused ? ', in the earlier build named below' : ' in this process'}`);
   if (s.idsRegistered !== undefined) lines.push(`  contract   ${s.idsRegistered} IDs, ${s.scenarios} scenarios, ${s.authorities} authorities, ${s.claims} claims; ${s.contractViolations} violation${s.contractViolations === 1 ? '' : 's'}`);
   if (s.artifact) lines.push(`  artifact   ${s.artifact}${s.address ? ` (${s.address})` : ''}`);
+  if (s.weight) lines.push(`  size       ${weightLine(s.weight)}`);
   if (s.vectorsTotal !== undefined) lines.push(`  vectors    ${s.vectorsPassed} of ${s.vectorsTotal} acceptance vectors pass`);
   if (s.holospace) lines.push(...(s.holospace.run ? [`  holospace  ${s.holospace.run}: builds when the model changed, then opens the app in its own holospace on this machine`, `             or open ${s.holospace.link}`] : [`  holospace  open ${s.holospace.link}`]), `             and choose ${s.holospace.choose}: the app runs there, in its own holospace, in your browser`);
   if (s.identitiesVerified !== undefined) lines.push(`  identities ${s.identitiesVerified ? 'verified' : 'NOT verified'}${s.level ? `; assurance level ${s.level}` : ''}`);

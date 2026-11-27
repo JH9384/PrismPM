@@ -152,6 +152,7 @@
   "src/journey/text-view.mjs",
   "src/journey/toolchain.mjs",
   "src/journey/wasi-memory.mjs",
+  "src/journey/weight.mjs",
   "src/lock.mjs",
   "src/manifest.mjs",
   "src/middleware.mjs",

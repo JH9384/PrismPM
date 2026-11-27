@@ -36,7 +36,7 @@ function fakePort(answer) {
   };
   return port;
 }
-const connectMessage = { holospaceIde: 'connect', protocol: PROTOCOL, space: { id: 'holospace:abc', address: 'blake3:' + 'a'.repeat(64) }, app: { address: 'blake3:' + 'b'.repeat(64), name: 'Counter', from: 'https://apps.example/counter/' }, limits: { memory: 64 }, store: { writable: true } };
+const connectMessage = { holospaceIde: 'connect', protocol: PROTOCOL, space: { id: 'holospace:abc', address: 'blake3:' + 'a'.repeat(64) }, app: { address: 'blake3:' + 'b'.repeat(64), name: 'Counter', from: 'https://apps.example/counter/', holo: Uint8Array.of(0x48, 0x4f, 0x4c, 0x4f) }, limits: { memory: 64 }, store: { writable: true } };
 
 // Asked for only by the hash, and only in a frame.
 {
@@ -86,8 +86,10 @@ const connectMessage = { holospaceIde: 'connect', protocol: PROTOCOL, space: { i
   const host = await pending;
   assert.equal(port.started, true, 'the port is started');
   assert.deepEqual({ id: host.space.id, address: host.space.address }, connectMessage.space);
-  assert.deepEqual({ address: host.app.address, name: host.app.name, from: host.app.from }, connectMessage.app);
-  assert.equal(host.app.holo, null, 'holospace-ide/1 hands over no bytes of the app');
+  assert.deepEqual({ address: host.app.address, name: host.app.name, from: host.app.from }, { address: connectMessage.app.address, name: connectMessage.app.name, from: connectMessage.app.from });
+  assert.deepEqual(host.app.holo, Uint8Array.of(0x48, 0x4f, 0x4c, 0x4f), 'the bytes of the app come with the connect message');
+  assert.equal(host.app.holo instanceof Uint8Array, true);
+  assert.equal(hostOverPort(fakePort(() => undefined), { ...connectMessage, app: { ...connectMessage.app, holo: 'not bytes' } }).app.holo, null, 'anything but bytes is no holo');
   assert.deepEqual(host.limits, { memory: 64 });
   assert.equal(host.store.writable, true);
   for (const name of ['stat', 'readDirectory', 'readFile', 'writeFile', 'writeFiles', 'createDirectory', 'delete', 'rename', 'label']) assert.equal(typeof host.space.workspace[name], 'function', name);
@@ -116,6 +118,12 @@ const connectMessage = { holospaceIde: 'connect', protocol: PROTOCOL, space: { i
   const host = hostOverPort(port, connectMessage);
   const last = () => { const { call, args } = port.sent.at(-1); return { call, args }; };
   const w = host.space.workspace;
+  // run.open's view, { entry, files } with files a Map of path to bytes or text, is rendered here.
+  replies['run.open'] = { ...replies['run.open'], view: { entry: 'index.html', files: new Map([['index.html', '<p>text</p>'], ['app.js', enc.encode('export {}')]]) } };
+  const shown = viewFiles((await host.run.open(Uint8Array.of(1))).view);
+  assert.deepEqual(shown, { entry: 'index.html', files: { 'index.html': '<p>text</p>', 'app.js': 'export {}' } });
+  delete replies['run.open'].view;
+  port.sent.length = 0;
   assert.deepEqual(await w.stat('/App.lex.tex'), replies['workspace.stat']);
   assert.deepEqual(last(), { call: 'workspace.stat', args: ['/App.lex.tex'] });
   assert.deepEqual(await w.readDirectory('/'), [{ name: 'App.lex.tex', dir: false }, { name: 'src', dir: true }]);

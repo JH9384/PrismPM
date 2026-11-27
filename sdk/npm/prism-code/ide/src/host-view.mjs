@@ -68,13 +68,16 @@ const isBytes = (value) => Object.prototype.toString.call(value) === '[object Ui
 
 /**
  * A View's files in the form viewDocument takes: text as text, images as data: URLs; anything else is left out.
- * `view` is { entry, files } with files a Map or an object of name -> bytes (or { content: bytes }). Null for no View.
+ * `view` is run.open's: { entry, files } with files a Map (or an object) of name -> bytes or text, as Holospace's own
+ * viewFiles gives them (an image may already be { image: data URL }). Null for no View.
  */
 export function viewFiles(view) {
   if (!view || typeof view.entry !== 'string' || view.files === null || typeof view.files !== 'object') return null;
   const files = {};
   let total = 0;
   for (const [name, value] of view.files instanceof Map ? view.files : Object.entries(view.files)) {
+    if (typeof value === 'string') { total += value.length; if (total > VIEW_MAXIMUM) refuse('view.size', `the View is larger than ${VIEW_MAXIMUM} bytes`); files[name] = value; continue; }
+    if (typeof value?.image === 'string' && value.image.startsWith('data:image/')) { files[name] = { image: value.image }; continue; }
     const bytes = value?.content ?? value;
     if (!isBytes(bytes)) continue;
     total += bytes.length;

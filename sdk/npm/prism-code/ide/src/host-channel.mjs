@@ -337,9 +337,9 @@ export function hostOverPort(port, connect, { digest = null, scope = null } = {}
   const space = Object.freeze({ id: connect?.space?.id ?? null, address: connect?.space?.address ?? null, workspace, storage });
   return Object.freeze({
     space,
-    // holospace-ide/1 hands over no bytes of the app: the IDE then opens the model the holospace holds, or the one the
-    // app publishes beside its holo (model-editor.js, heldModel and the project at app.from).
-    app: Object.freeze({ address: connect?.app?.address ?? null, name: connect?.app?.name ?? null, from: connect?.app?.from ?? null, holo: null }),
+    // The app's bytes as the holospace verified them, from the connect message: the model a holo carries is opened from
+    // them (model-editor.js, holoModel). Anything that is not bytes is no holo.
+    app: Object.freeze({ address: connect?.app?.address ?? null, name: connect?.app?.name ?? null, from: connect?.app?.from ?? null, holo: ArrayBuffer.isView(connect?.app?.holo) ? bytesOf(connect.app.holo) : null }),
     limits: connect?.limits ?? null,
     store,
     replace: (bytes) => call('replace', bytesOf(bytes)),

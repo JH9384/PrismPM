@@ -249,6 +249,13 @@ const connectMessage = { holospaceIde: 'connect', protocol: PROTOCOL, space: { i
   const asked = port.sent.length;
   await bench.poll();
   assert.deepEqual(port.sent.slice(asked).map((m) => m.call), ['workspace.label'], 'an unmoved label is all that is asked');
+  // The holospace wrote a file from the project's disk: told so, the workbench compares at once, with no tick of its own.
+  events.length = 0;
+  files.set('src/a.txt', enc.encode('from disk'));
+  label += 1;
+  port.emit({ event: 'changed', value: ['src/a.txt'] });
+  await new Promise((done) => setTimeout(done, 50));
+  assert.deepEqual(events, [[FileChangeType.UPDATED, '/workspace/src/a.txt']], 'the change is announced once');
   watching.dispose();
 }
 

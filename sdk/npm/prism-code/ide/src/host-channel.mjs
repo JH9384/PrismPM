@@ -7,7 +7,8 @@
 //   2. The parent posts { holospaceIde: "connect", protocol, space, app, limits, store } with a port. Only a message
 //      whose source is this frame's parent window is taken.
 //   3. Everything after is on the port: { id, call, args } answered { id, ok, value } or { id, ok: false, error },
-//      and { event: "writable", value } when the store's lock moves.
+//      and { event: "writable", value } when the store's lock moves, and { event: "changed", value: [paths] } when the
+//      holospace wrote files into the workspace from elsewhere (a local project's disk, under &dev).
 //
 // `hostOverPort` builds an object in the shape the same-origin `holospaceHost` has, so the rest of the IDE is unchanged:
 // space.{ id, address, workspace, storage }, app.{ address, name, from, holo }, limits, store, replace, run, files, view.
@@ -351,6 +352,9 @@ export function hostOverPort(port, connect, { digest = null, scope = null } = {}
         const stored = provider === workspace;
         const bench = workbenchProvider(provider, { digest, ...(stored ? { readonly: () => store.writable === false, onReadonly: (listener) => store.onWritable(() => listener()) } : {}), ...options });
         if (stored) store.onWritable(() => bench.announceReadonly());
+        // Files the holospace wrote from elsewhere are compared at once, not at the next tick of the watch, so an open
+        // editor with no unsaved edits shows the new text as soon as it lands. Only a watched workspace is compared.
+        if (stored) on('changed', () => { bench.poll(); });
         return bench;
       },
     }),

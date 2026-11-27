@@ -209,6 +209,8 @@ jobs:
         run: node ide/tools/kappa-store-test.mjs
       - name: What a holospace answers is said as it answered it
         run: node ide/tools/host-words-test.mjs
+      - name: Across an origin the IDE reaches its holospace only by holospace-ide/1 calls, each the message the contract names
+        run: node ide/tools/host-channel-test.mjs
       - name: A folder a person opens is read as the package reads a project
         run: node ide/tools/folder-model-test.mjs
       - name: The workbench's theme is what the brand kit's tokens generate, with the contrast asked

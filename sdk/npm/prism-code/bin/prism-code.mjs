@@ -180,6 +180,7 @@ Usage:
                                                     holo, in a project: build it and publish what the build wrote.
                                                     The model's proofs go beside it, by the model's key, and the holo
                                                     link holo://blake3:<hex>?from=github:<owner>/<repo> is printed
+  prism-code run <owner>/<repository>               run the app the Prism registry lists under that name, by its label
   prism-code run holo://blake3:<hex>[?from=<store>] check the holo a holo link names, from the stores it names and those
                                                     this machine knows, taken only if it is that label, then run it
   prism-code pull <reference> [<out.holo> | dir://store:tag] [--policy <file>] [--store <dir>]
@@ -837,6 +838,20 @@ async function commandRun(positional, options) {
       try {
         const { file, store } = await holoFile(positional[0]);
         process.stderr.write(`${positional[0].slice(7, 26)}... from ${store}: the bytes of its label\n`);
+        positional[0] = file;
+      } catch (error) {
+        if (!String(error.code ?? '').startsWith('holo.')) throw error;
+        process.stderr.write(`${error.code}: ${error.message}\n`);
+        return error.code === 'holo.link' ? 1 : 2;
+      }
+    }
+    // An app's name, <owner>/<repository>, where no file, folder or local image here has it: the app the Prism
+    // registry resolves the name to, taken only if its bytes are the label the registry names.
+    else if (!existsSync(resolve(positional[0])) && (await import('../src/journey/stores.mjs')).isAppName(positional[0]) && (await imageOrPath(positional[0])) === positional[0]) {
+      const { namedHoloFile } = await import('../src/journey/stores.mjs');
+      try {
+        const { file, label } = await namedHoloFile(positional[0]);
+        process.stderr.write(`${positional[0]} is ${label.slice(0, 19)}... in the Prism registry: the bytes of its label\n`);
         positional[0] = file;
       } catch (error) {
         if (!String(error.code ?? '').startsWith('holo.')) throw error;

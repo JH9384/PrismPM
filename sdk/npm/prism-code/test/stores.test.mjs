@@ -104,3 +104,43 @@ test("a derivation in a store leads to a label: derived/<hex of the key>", async
   assert.deepEqual(await sync.bound(key), { label, store });
   assert.equal(await sync.bound(kappa(new TextEncoder().encode('another key'))), null);
 });
+
+test('an app\'s name resolves through the registry\'s record, and only to the bytes of the label it names', async () => {
+  const { namedHoloFile, isAppName } = await import('../src/journey/stores.mjs');
+  const { kappa } = await import('../src/blake3.mjs');
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  assert.deepEqual(['me/app', 'Me/My.App_1', 'me', 'me/app/more', './me/app', 'me/..', '-me/app'].map(isAppName), [true, true, false, false, false, false, false]);
+  const bytes = new TextEncoder().encode('a holo');
+  const label = kappa(bytes);
+  const registry = 'https://uor-foundation.github.io/prism-registry/names/';
+  const holo = `https://uor-foundation.github.io/prism-registry/holo/${label.slice(7)}.holo`;
+  const record = { spec: 'prism/name/1', name: 'me/app', address: label, holo: { url: holo } };
+  let served;
+  const asked = [];
+  const fetch = async (url) => { asked.push(String(url)); const body = served.get(String(url)); return body ? new Response(body) : new Response('', { status: 404 }); };
+  const home = mkdtempSync(join(tmpdir(), 'prism-name-'));
+  const env = { PRISM_HOME: home };
+  try {
+    served = new Map([[`${registry}me/app.json`, JSON.stringify(record)], [holo, bytes]]);
+    // A name is asked in lower case, as the registry writes it: one record, then the holo it names.
+    const found = await namedHoloFile('Me/App', { env, fetch });
+    assert.equal(found.label, label);
+    assert.deepEqual(new Uint8Array(readFileSync(found.file)), bytes);
+    assert.deepEqual(asked, [`${registry}me/app.json`, holo]);
+    // Planted defects: other bytes under the label, a record for another name, no record, and a name that is not one.
+    served = new Map([[`${registry}me/app.json`, JSON.stringify(record)], [holo, new TextEncoder().encode('other bytes')]]);
+    await assert.rejects(namedHoloFile('me/app', { env, fetch }), { code: 'holo.unresolved' });
+    served = new Map([[`${registry}me/app.json`, JSON.stringify({ ...record, name: 'you/app' })], [holo, bytes]]);
+    await assert.rejects(namedHoloFile('me/app', { env, fetch }), { code: 'holo.unresolved' });
+    served = new Map();
+    await assert.rejects(namedHoloFile('me/app', { env, fetch }), { code: 'holo.unresolved' });
+    await assert.rejects(namedHoloFile('me', { env, fetch }), { code: 'holo.link' });
+    // A record that points outside the serverless boundary is refused before a byte is asked of that host.
+    served = new Map([[`${registry}me/app.json`, JSON.stringify({ ...record, holo: { url: 'https://example.com/a.holo' } })]]);
+    await assert.rejects(namedHoloFile('me/app', { env, fetch }), { code: 'build.host-not-allowed' });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

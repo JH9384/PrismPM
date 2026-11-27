@@ -173,3 +173,42 @@ export async function holoFile(link, { env = process.env, fetch = globalThis.fet
   writeAtomic(file, bytes);
   return { file, label, store };
 }
+
+/** Where the Prism registry publishes the app each name resolves to: `names/<owner>/<repo>.json` (prism/name/1). */
+export const REGISTRY_NAMES = 'https://uor-foundation.github.io/prism-registry/names/';
+const NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/;
+
+/** Whether `text` has the shape of an app's name, `<owner>/<repository>`, as GitHub writes one. */
+export const isAppName = (text) => typeof text === 'string' && NAME.test(text);
+
+/**
+ * The holo an app's name resolves to, as a file on this machine (`$PRISM_HOME/holos/<hex>.holo`). The registry's
+ * record for the name says which app has it (the registry's kernel decides that, and proves how) and where its holo
+ * is served; the bytes are taken only if they are the label the record names, and the holo is then judged as every
+ * holo is. Two static files over HTTPS, and nothing is decided here. Throws `holo.unresolved` when the registry lists
+ * no app under the name or the bytes served are not that label.
+ */
+export async function namedHoloFile(name, { env = process.env, fetch = globalThis.fetch, registry = REGISTRY_NAMES, timeout = 15000 } = {}) {
+  if (!isAppName(name)) fail('holo.link', `${name} is not an app's name: write <owner>/<repository>`);
+  const get = buildFetch({ fetch });
+  const read = async (url) => {
+    try {
+      const response = await get(url, { signal: AbortSignal.timeout(timeout) });
+      return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+    } catch (error) {
+      if (error?.code === 'build.host-not-allowed') throw error;
+      return null;
+    }
+  };
+  const lower = name.toLowerCase();
+  let record = null;
+  try { record = JSON.parse(dec.decode(await read(new URL(`${lower}.json`, registry).href))); } catch { /* no record: said below */ }
+  if (record?.spec !== 'prism/name/1' || record.name !== lower || !LABEL.test(record.address ?? '') || typeof record.holo?.url !== 'string') {
+    fail('holo.unresolved', `the Prism registry lists no app under ${name}: it lists a public repository whose app builds and verifies, within about fifteen minutes of a push`);
+  }
+  const bytes = await read(record.holo.url);
+  if (!bytes || kappa(bytes) !== record.address) fail('holo.unresolved', `${record.holo.url} does not serve ${record.address}, the app ${name} resolves to; bytes that are not that label are never taken`);
+  const file = join(prismHome(env), 'holos', `${record.address.slice(7)}.holo`);
+  writeAtomic(file, bytes);
+  return { file, label: record.address, name: lower };
+}

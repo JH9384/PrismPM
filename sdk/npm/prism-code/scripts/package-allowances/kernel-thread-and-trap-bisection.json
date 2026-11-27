@@ -1,0 +1,4 @@
+{
+  "kib": 7,
+  "reason": "Lean's kernel runs on a worker thread with a stack large enough for a decide over a few hundred bytes, and a trap fails only its own theorem (prismpm#931): src/journey/kernel-thread.mjs is new (about 4.6 KiB), prove-core.mjs grows about 1.0 KiB (halving a trapped batch), and the vendored emit.mjs about 0.4 KiB (a closed equation inside a conjunction planned as Eq.refl)."
+}

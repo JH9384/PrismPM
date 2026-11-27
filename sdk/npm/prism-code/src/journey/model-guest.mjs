@@ -22,8 +22,8 @@ import { kappa } from '../blake3.mjs';
  */
 export const EVALUATOR_GUEST = Object.freeze({
   file: 'guest/evaluator.wasm',
-  kappa: 'blake3:1c7808481594cd3ed3966f6a6096a9ccc5a565c990b45365d3b8f43e276e30bc',
-  bytes: 22709,
+  kappa: 'blake3:24e68c12ec72d73bc9b99f38e73a93e8ec35d6a56796897b23129239bd4e0e44',
+  bytes: 27916,
   rustc: '1.97.1',
 });
 
@@ -39,7 +39,7 @@ const KIND = Object.freeze({ var: 0, num: 1, bytes: 2, string: 3, bool: 4, unit:
 const TAG = Object.freeze({ 'Option.none': 0, 'Option.some': 1, 'List.nil': 2, 'List.cons': 3, 'Nat.zero': 4, 'Nat.succ': 5, 'Bool.false': 6, 'Bool.true': 7, 'Ordering.lt': 8, 'Ordering.eq': 9, 'Ordering.gt': 10, 'Prod.mk': 11 });
 const FIRST_OWN_TAG = 32;
 /** The primitives the evaluator guest runs, and the result types its arithmetic is exact at. */
-export const GUEST_PRIMITIVES = Object.freeze({ subtract: 0, multiply: 1, quotient: 2, remainder: 3, to_nat: 4, to_int: 5, equal: 6, append: 7, length: 8, index: 9, slice: 10, compare_bytes: 11, negate: 12, checked_add: 13, checked_subtract: 14, checked_multiply: 15, checked_negate: 16, checked_quotient: 17, checked_convert: 18, bit_and: 19, bit_or: 20, bit_xor: 21, bit_not: 22, shift_left: 23, shift_right: 24, utf8_encode: 25, utf8_decode: 26 });
+export const GUEST_PRIMITIVES = Object.freeze({ subtract: 0, multiply: 1, quotient: 2, remainder: 3, to_nat: 4, to_int: 5, equal: 6, append: 7, length: 8, index: 9, slice: 10, compare_bytes: 11, negate: 12, checked_add: 13, checked_subtract: 14, checked_multiply: 15, checked_negate: 16, checked_quotient: 17, checked_convert: 18, bit_and: 19, bit_or: 20, bit_xor: 21, bit_not: 22, shift_left: 23, shift_right: 24, utf8_encode: 25, utf8_decode: 26, sha256: 27, sha512: 28 });
 /** The result types the guest computes at, as the program names them. */
 const RESULT = Object.freeze({ nat: 0, int: 1, uint8: 2, uint16: 3, uint32: 4, uint64: 5, int8: 6, int16: 7, int32: 8, int64: 9 });
 const FIXED_ONLY = new Set(['checked_add', 'checked_subtract', 'checked_multiply', 'checked_negate', 'checked_quotient', 'checked_convert', 'bit_and', 'bit_or', 'bit_xor', 'bit_not', 'shift_left', 'shift_right']);
@@ -61,10 +61,63 @@ const refuse = (code, message) => { throw new ModelEvalRefused(code, message); }
  * The program of a model: the bytes the evaluator guest runs. Refuses (`guest.uncovered`), by name, a model that
  * uses what the guest does not run. Returns `{ bytes, functions, nodes }`.
  */
-export function encodeProgram(snapshot) {
+/**
+ * Jets: a definition the guest runs natively, as one primitive, when its closure (the definition and every
+ * definition it calls, as the snapshot gives them) has exactly this content digest. Keyed by digest, not by name,
+ * so a definition that differs in one term is run as written. The model's definition stays the specification: the
+ * kernel proves it as it stands, and `guestAgrees` holds the guest's native answer to the reference evaluator,
+ * which runs the definition itself.
+ */
+export const JETS = Object.freeze({
+  // Verdant Studio's FIPS 180-4 definitions, Studio.Prism.Bundle.Digest::sha256 and ::sha512 (afflom/verdant-studio).
+  'blake3:2abe8bae8678605e2295fbceb33548d5a2dc75513de1e3f33341c780c7879de8': 'sha256',
+  'blake3:44b09dff5a3789798fa19d57361c06269e092a40ca7e5c56ecd54d689fa00473': 'sha512',
+});
+
+/** The canonical text of a JSON value: objects with their keys sorted, nothing else changed. */
+const canonical = (v) => (Array.isArray(v) ? `[${v.map(canonical).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}` : JSON.stringify(v));
+
+/**
+ * The content digest of a definition's closure: BLAKE3 over the canonical text of `[[qualified name, declaration],
+ * ...]` for the definition and every definition its body calls, directly or not, sorted by qualified name.
+ */
+export function closureDigest(reach, name) {
+  const { declared, resolve } = reach;
+  const seen = new Map();
+  const walk = (qualified) => {
+    if (seen.has(qualified)) return;
+    const at = declared.get(qualified) ?? refuse('guest.program', `${qualified} is not declared`);
+    seen.set(qualified, at.d);
+    const visit = (t) => {
+      if (Array.isArray(t)) { for (const x of t) visit(x); return; }
+      if (t === null || typeof t !== 'object') return;
+      if (t.kind === 'call') walk(resolve(at.module, t.function));
+      for (const value of Object.values(t)) if (value && typeof value === 'object') visit(value);
+    };
+    visit(at.d.body);
+  };
+  walk(name);
+  const closure = [...seen].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return kappa(new TextEncoder().encode(canonical(closure)));
+}
+
+export function encodeProgram(snapshot, { jets = JETS } = {}) {
   const program = modelProgram(snapshot);
   if (program.uncovered.length) refuse('guest.uncovered', `the model uses ${program.uncovered.join(', ')}, which is not run yet`);
   const { declared, resolve, constructorName } = program.reach;
+  // A call whose function's closure has a jet's digest runs as that primitive, Bytes to Bytes.
+  const jetOf = new Map();
+  const jetted = (name) => {
+    if (!jetOf.has(name)) {
+      // Only a definition from Bytes to Bytes can be one: the others are never digested.
+      const { d } = declared.get(name);
+      const candidate = Object.keys(jets).length > 0 && d.parameters?.length === 1 && d.parameters[0].type?.kind === 'bytes' && d.result?.kind === 'bytes';
+      const op = candidate ? jets[closureDigest(program.reach, name)] : undefined;
+      if (op !== undefined && GUEST_PRIMITIVES[op] === undefined) refuse('guest.program', `the jet for ${name} names ${op}, which the guest does not run`);
+      jetOf.set(name, op);
+    }
+    return jetOf.get(name);
+  };
 
   // The definitions the entry reaches, the entry first, in the order they are first called.
   const order = [program.entry];
@@ -75,6 +128,7 @@ export function encodeProgram(snapshot) {
     if (t === null || typeof t !== 'object') return;
     if (t.kind === 'call') {
       const name = resolve(here, t.function);
+      if (jetted(name) !== undefined) { for (const a of t.arguments) visit(a, here); return; }
       if (!indexOf.has(name)) { indexOf.set(name, order.length); order.push(name); }
     }
     if (t.kind === 'primitive') {
@@ -134,7 +188,12 @@ export function encodeProgram(snapshot) {
         case 'constructor': { const parts = t.arguments.map(go); return emit(KIND.constructor, tagOf(constructorName(here, t.constructor)), list(parts), parts.length); }
         case 'record': { const pairs = t.fields.flatMap((f) => [fieldId(f.field), go(f.value)]); return emit(KIND.record, list(pairs), t.fields.length); }
         case 'project': return emit(KIND.project, fieldId(t.field), go(t.value));
-        case 'call': { const parts = t.arguments.map(go); return emit(KIND.call, indexOf.get(resolve(here, t.function)), list(parts), parts.length); }
+        case 'call': {
+          const parts = t.arguments.map(go);
+          const callee = resolve(here, t.function), jet = jetted(callee);
+          if (jet !== undefined) return emit(KIND.primitive, GUEST_PRIMITIVES[jet] | (RESULT.nat << 16), list(parts), parts.length);
+          return emit(KIND.call, indexOf.get(callee), list(parts), parts.length);
+        }
         case 'if': return emit(KIND.if, go(t.condition), go(t.then_value), go(t.else_value));
         case 'and': case 'or': case 'add': case 'beq': case 'ble': case 'blt': return emit(KIND[t.kind], go(t.left), go(t.right));
         case 'not': return emit(KIND.not, go(t.value));

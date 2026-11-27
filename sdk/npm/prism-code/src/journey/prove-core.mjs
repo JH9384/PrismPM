@@ -124,6 +124,9 @@ export function verdictOf(th) {
     : got.length < th.declared.length ? 'proved, on fewer axioms than declared' : 'proved';
 }
 
+/** A kernel answer that is no verdict on any theorem: the kernel trapped, its stack or its memory exhausted. */
+const trapped = (r) => r.exit === 3 || /^trap: |INTERNAL PANIC/m.test(r.output);
+
 /**
  * Prove every theorem of a model from its semantic snapshot, on an open kernel `k`. `known` is the verdicts the
  * caller kept, by Merkle key; a theorem found there is not judged again, and `keep`, when given, is handed the map
@@ -171,28 +174,43 @@ export async function proveSnapshot(snapshot, k, { known = new Map(), keep = nul
     } else setAside = checked.ok ? `under the proofs kept for this model, ${short.length} theorems would rest on axioms they do not declare` : checked.reason;
   }
   const asked = todo.length;
-  while (todo.length) {
-    const file = p.file(todo);
-    for (const [n, why] of file.missed) named(n).status = why;
-    todo = todo.filter((n) => !file.missed.has(n));
-    if (!todo.length) break;
-    const t0 = performance.now(), r = k.check(file.text), ms = Math.round((performance.now() - t0) / todo.length);
-    if (r.exit === 0) {
-      for (const n of todo) { const t = named(n); t.axioms = r.axioms[n] ?? null; t.ms = ms; if (t.axioms) known.set(t.key, { axioms: t.axioms, ms }); }
-      // A proof of every theorem the prover covers was found in this run and accepted: the model's whole bundle, kept by its key.
-      const whole = todo.length === asked && theorems.every((t) => t.status || todo.includes(t.name));
-      if (key && whole && typeof proofs.put === 'function') {
-        try {
-          await proofs.put(key, proofsBundle({ key, semanticId: snapshot.semantic_id, kernel: k.labels.kernel, library: k.labels.library, lowering: LOWERING_LABEL, theorems: todo, lines: file.proofs }));
-        } catch { /* not kept: the next run finds them again */ }
+  // The theorems are judged together; a refusal that names its theorem sets that one aside and the rest are judged
+  // again. A refusal that names none (the kernel trapped: its stack or its memory ran out) is no verdict on the
+  // others, so they are halved and each half judged on its own, until the theorem that trapped stands alone.
+  const groups = [todo];
+  while (groups.length) {
+    let group = groups.shift();
+    while (group.length) {
+      const file = p.file(group);
+      for (const [n, why] of file.missed) named(n).status = why;
+      group = group.filter((n) => !file.missed.has(n));
+      if (!group.length) break;
+      const t0 = performance.now(), r = k.check(file.text), ms = Math.round((performance.now() - t0) / group.length);
+      if (r.exit === 0) {
+        for (const n of group) { const t = named(n); t.axioms = r.axioms[n] ?? null; t.ms = ms; if (t.axioms) known.set(t.key, { axioms: t.axioms, ms }); }
+        // A proof of every theorem the prover covers was found in this run and accepted: the model's whole bundle, kept by its key.
+        const whole = group.length === asked && theorems.every((t) => t.status || group.includes(t.name));
+        if (key && whole && typeof proofs.put === 'function') {
+          try {
+            await proofs.put(key, proofsBundle({ key, semanticId: snapshot.semantic_id, kernel: k.labels.kernel, library: k.labels.library, lowering: LOWERING_LABEL, theorems: group, lines: file.proofs }));
+          } catch { /* not kept: the next run finds them again */ }
+        }
+        break;
       }
+      const last = r.output.split('\n').slice(-1)[0].slice(0, 200);
+      const refused = /declaration '([^']+)'/.exec(r.output)?.[1];
+      const culprit = theorems.find((t) => t.name === refused && group.includes(t.name));
+      if (culprit) {
+        culprit.status = `not proved: Lean's kernel refused the proof found (${last})`;
+        group = group.filter((n) => n !== culprit.name);
+        continue;
+      }
+      if (!trapped(r)) return { ok: false, theorems, ...counts(), ms: elapsed(), refusal: `Lean's kernel refused the lowered model: ${r.output}` };
+      if (group.length === 1) { named(group[0]).status = `not proved: Lean's kernel stopped judging the proof found (${last})`; break; }
+      const half = Math.ceil(group.length / 2);
+      groups.unshift(group.slice(0, half), group.slice(half));
       break;
     }
-    const refused = /declaration '([^']+)'/.exec(r.output)?.[1];
-    const culprit = theorems.find((t) => t.name === refused && todo.includes(t.name));
-    if (!culprit) return { ok: false, theorems, ...counts(), ms: elapsed(), refusal: `Lean's kernel refused the lowered model: ${r.output}` };
-    culprit.status = `not proved: Lean's kernel refused the proof found (${r.output.split('\n').slice(-1)[0].slice(0, 200)})`;
-    todo = todo.filter((n) => n !== culprit.name);
   }
   if (judged && keep) await keep(known);
   for (const th of theorems) if (!th.status) th.status = verdictOf(th);
@@ -315,7 +333,7 @@ export async function proveDeclared(document, k) {
  * vendor/kernel-path's emit.mjs, lower.mjs and plan.mjs, in that order. Written here, since a page cannot read its
  * own modules' bytes; a test holds it to those files, so a change to them changes it.
  */
-export const LOWERING_LABEL = 'blake3:653210ed8d59f8ac613dcd8f27fabb5d8ac0c75aa44bce5428a0fb8e47ab07e1';
+export const LOWERING_LABEL = 'blake3:da504c67aca979363dbe39e36f20c23c21f1d6ffc7c02a9568c1614281a91f34';
 
 /** A theorem's verdict as the kernel-proof predicate names it (`https://uor.foundation/prism/kernel-proof/v1`). */
 const recordedStatus = (status) => (status.startsWith('proved') ? 'proved' : /is not covered here yet|no proof found/.test(status) ? 'unsupported' : 'refused');

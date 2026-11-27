@@ -34,6 +34,7 @@ import { COVERED } from '../vendor/kernel-path/plan.mjs';
 import { ModelKernelMissing, STANDARD_AXIOMS, openKernel, proveDeclared, proveSnapshot } from './prove-core.mjs';
 
 import { MODEL_KERNEL_COMMIT, MODEL_KERNEL_FILES, MODEL_KERNEL_REPOSITORY } from './model-kernel-pins.mjs';
+import { openKernelThread } from './kernel-thread.mjs';
 export { ModelKernelMissing, STANDARD_AXIOMS };
 
 // The kernel's files by address are stated where a page can load them too (model-kernel-pins.mjs).
@@ -150,9 +151,9 @@ export function openModelKernel({ env = process.env } = {}) {
       writeFileSync(own, glue);
       try { renameSync(own, loader); } catch { if (!kept()) loader = own; }
     }
-    const factory = (await import(pathToFileURL(loader).href)).default;
-    // Resumed from this machine's image when there is one; otherwise the library is read, and the image kept.
-    return openKernel({ factory, wasm, baseText: base.toString('utf8'), image: readImage(env), keepImage: (image) => keepImage(env, image), labels: { kernel: MODEL_KERNEL_FILES['lean-kernel.wasm.gz'].kappa, library: MODEL_KERNEL_FILES['base.ndjson.gz'].kappa } });
+    // Resumed from this machine's image when there is one; otherwise the library is read, and the image kept. The
+    // kernel runs on a thread of its own, whose stack holds the recursion a decide over a few hundred bytes takes.
+    return openKernelThread({ loader, wasm, baseText: base.toString('utf8'), image: readImage(env), keepImage: (image) => keepImage(env, image), labels: { kernel: MODEL_KERNEL_FILES['lean-kernel.wasm.gz'].kappa, library: MODEL_KERNEL_FILES['base.ndjson.gz'].kappa } });
   })();
   opened.catch(() => { opened = null; });
   return opened;

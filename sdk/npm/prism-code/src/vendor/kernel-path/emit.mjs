@@ -994,6 +994,11 @@ export function emitter(base) {
   // A goal that is a conjunction or an equivalence, once the model's own predicates are unfolded, is proved part by
   // part under the same parameters: `A ∧ B` by `And.intro`, `A ↔ B` by `Iff.intro` of its two implications. Each part
   // is a goal of its own, so an implication inside a conjunction becomes a goal whose premise is a hypothesis.
+  // A closed equation `a = b`: its proof is `Eq.refl a`, and the kernel evaluates both sides to judge it.
+  function reflexive(S) {
+    const [g, a] = spine(S);
+    return g.k === "const" && g.name === "Eq" && a.length === 3 && !hasFVar(S) ? { value: apps(E.const("Eq.refl", g.us), a[0], a[2]) } : null;
+  }
   function decompose(th, S) {
     const project = th.name.split(".")[0] + ".";
     let body = S; const fvs = [];
@@ -1012,7 +1017,9 @@ export function emitter(base) {
     const part = (P, tag) => {
       const sub = { ...th, name: `${th.name}.${tag}`, sub: true }, S2 = close(P);
       // Each part is a theorem of its own, written before the whole: smaller terms, and a refusal names the part.
-      const r = decompose(sub, S2) ?? compile(sub, S2);
+      // A closed equation is the kernel's to evaluate, as `linear` takes it: `Eq.refl`, never unfolded here, where
+      // a branch the evaluation never takes may reach code too large to unfold.
+      const r = reflexive(S2) ?? decompose(sub, S2) ?? compile(sub, S2);
       write({ name: sub.name, type: S2, value: r.value }); lib.decls.set(sub.name, { levelParams: [], type: S2 });
       return apps(c0(sub.name), ...fvs);
     };
@@ -1028,11 +1035,7 @@ export function emitter(base) {
     const S = given && given.value ? given.value : statementFromText(th);
     // A closed equation, such as a check over an app's own catalogs `= true`: the kernel evaluates both sides, so
     // the proof is `Eq.refl`. Nothing is unfolded here, where a large catalog would be expensive.
-    const [g, a] = spine(S);
-    if (g.k === "const" && g.name === "Eq" && a.length === 3 && !hasFVar(S)) {
-      lib.decls.set(th.name, { levelParams: [], type: S });
-      return { name: th.name, type: S, value: apps(E.const("Eq.refl", g.us), a[0], a[2]) };
-    }
+    { const r = reflexive(S); if (r) { lib.decls.set(th.name, { levelParams: [], type: S }); return { name: th.name, type: S, value: r.value }; } }
     // `rfl` under parameters, for an equation or an equivalence whose two sides are equal by definition: the kernel
     // decides that, once the parameters are bound.
     if (th.script && th.script.length === 1 && th.script[0].kind === "rfl") {

@@ -1,0 +1,4 @@
+{
+  "kib": 14,
+  "reason": "The evaluator guest frees what a value drops, and runs FIPS 180-4 SHA-256 and SHA-512 natively as jets keyed by closure digest (prismpm#931): src/journey/guest/evaluator.wasm grows about 5.1 KiB (the allocator and both digests in no_std Rust), the reference evaluator src/journey/model-eval.mjs about 5.4 KiB (both digests in pure JS, with their round constants), and model-guest.mjs about 3.3 KiB (closureDigest and the jet table)."
+}

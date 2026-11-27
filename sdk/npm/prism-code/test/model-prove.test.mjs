@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureModelKernel, modelProve, modelProveDeclared, openModelKernel, MODEL_KERNEL_FILES } from '../src/journey/model-prove.mjs';
-import { gunzipSync } from 'node:zlib';
+import { crc32 as zlibCrc32, gunzipSync } from 'node:zlib';
 import { proverWhere } from '../src/journey/frontend.mjs';
 import { plan } from '../src/vendor/kernel-path/plan.mjs';
 
@@ -96,6 +96,47 @@ test("a model that reads bytes as numbers and joins fixed-width bits is put to L
   const r = await modelProve(snapshot('png-crc'), { kernel: await openModelKernel({ env: { PRISM_MODEL_KERNEL_DIR: kernelDir(), PRISM_KAPPA_DIR: storeDir() } }), fetch: noFetch });
   assert.equal(r.refusal ?? null, null);
   assert.equal(r.theorems.length, 5);
+  assert.ok(r.theorems.every((t) => /^proved/.test(t.status)), JSON.stringify(r.theorems));
+  assert.equal(r.ok, true);
+});
+
+// A CRC-32 theorem over `n` bytes, added to the png-crc model: crc32 there is PNG's (ISO 3309), so node:zlib's is the oracle.
+const withCrcTheorems = (snap, sizes) => {
+  const m = snap.modules[0];
+  for (const n of sizes) {
+    const bytes = Buffer.alloc(n);
+    for (let i = 0; i < n; i++) bytes[i] = (i * 151 + 7) & 255;
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlibCrc32(bytes) >>> 0);
+    const name = `crc_of_${n}_bytes`;
+    const ir = { axioms: ['Quot.sound', 'propext'], kind: 'theorem', name, parameters: [], proof: { kind: 'decide' }, statement: { kind: 'eq', left: { arguments: [{ hex: bytes.toString('hex'), kind: 'bytes' }], function: { name: 'crc32' }, kind: 'call' }, right: { hex: crc.toString('hex'), kind: 'bytes' } } };
+    m.declarations.push({ axiom_policy: { axioms: ['Quot.sound', 'propext'], kind: 'exact' }, kind: 'theorem', lean_name: name, linked_ir: ir, logical_id: name });
+    m.semantic.declarations.push(ir);
+    m.linked_ir.semantic.declarations.push(ir);
+  }
+  return snap;
+};
+
+test("a decide over CRC-32 of 400 bytes is proved, and a theorem the kernel traps on fails alone", { skip: !here && 'no lean-prover package beside this one', timeout: 180000 }, async () => {
+  // The kernel's recursion runs on the stack of the thread that calls it: on Node's main thread CRC-32 over 256
+  // bytes trapped with "Maximum call stack size exceeded", and a trap names no theorem, so every theorem of the
+  // model was refused. Over 768 bytes the kernel's memory runs out; that theorem alone is not proved.
+  const r = await modelProve(withCrcTheorems(snapshot('png-crc'), [400, 768]), { kernel: await openModelKernel({ env: { PRISM_MODEL_KERNEL_DIR: kernelDir(), PRISM_KAPPA_DIR: storeDir() } }), fetch: noFetch });
+  assert.equal(r.refusal ?? null, null);
+  const status = Object.fromEntries(r.theorems.map((t) => [t.name.split('.').pop(), t.status]));
+  assert.match(status.crc_of_400_bytes, /^proved/, status.crc_of_400_bytes);
+  assert.match(status.crc_of_768_bytes, /^not proved: Lean's kernel stopped judging/, status.crc_of_768_bytes);
+  assert.equal(r.theorems.filter((t) => /^proved/.test(t.status)).length, 6, JSON.stringify(status));
+  assert.equal(r.ok, false);
+});
+
+test('a decide over a conjunction is planned without unfolding a branch its evaluation never takes', { skip: !here && 'no lean-prover package beside this one', timeout: 60000 }, async () => {
+  // `route 0 v` is `v`; its other branch doubles `v` 32 times, a term of 2^32 appends once unfolded. Each closed
+  // equation of the conjunction is the kernel's to evaluate (Eq.refl), as a closed equation alone is. Before, the
+  // planner unfolded every branch of each part and never finished.
+  const r = await modelProve(snapshot('planner-branch'), { kernel: await openModelKernel({ env: { PRISM_MODEL_KERNEL_DIR: kernelDir(), PRISM_KAPPA_DIR: storeDir() } }), fetch: noFetch });
+  assert.equal(r.refusal ?? null, null);
+  assert.equal(r.theorems.length, 2);
   assert.ok(r.theorems.every((t) => /^proved/.test(t.status)), JSON.stringify(r.theorems));
   assert.equal(r.ok, true);
 });

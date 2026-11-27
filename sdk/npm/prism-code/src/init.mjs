@@ -114,7 +114,7 @@ export function planInit({ name, template = DEFAULT_TEMPLATE }) {
  */
 export function nextSteps(directory, { shadow = null } = {}) {
   const run = `npx prism-code@${VERSION}`;
-  const step = (verb, what) => `  ${`${run} ${verb}`.padEnd(run.length + 20)}${what}`;
+  const step = (verb, what) => `  ${`${run} ${verb}`.padEnd(run.length + 26)}${what}`;
   // npx runs the first prism-code it finds in a node_modules at or above the folder before it fetches one asked for
   // by name alone, and that one may be older, with other verbs. Say which, so the pinned spelling is not a matter of taste.
   const warning = shadow ? [`Note: prism-code ${shadow.version} is installed in ${shadow.folder}: a bare \`npx prism-code\` here runs it, not ${VERSION}. Use the commands below, which name ${VERSION}, or remove that install.`, ''] : [];
@@ -131,6 +131,9 @@ export function nextSteps(directory, { shadow = null } = {}) {
     step('build --json', 'check, then write the app'),
     step('verify --json', 'judge what was built and replay every acceptance vector'),
     step('run --input <text>', 'one request, answered and printed'),
+    '',
+    'To share it:',
+    step('push github:<you>/<repo>', 'publishes the app to your public repository and prints the link anyone runs or opens'),
     '',
   ].join('\n');
 }

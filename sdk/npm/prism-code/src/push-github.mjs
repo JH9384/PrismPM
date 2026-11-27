@@ -25,6 +25,7 @@ import { canonicalJson } from './archive.mjs';
 import { PrismCodeError, PrismError } from './errors.mjs';
 import { kappa } from './blake3.mjs';
 import { HOLOSPACE_PAGE } from './holospace-link.mjs';
+import { VERSION } from './version.mjs';
 import { holoLink, learnStore, storeUrl } from './journey/stores.mjs';
 
 const API = 'https://api.github.com';
@@ -221,6 +222,7 @@ export async function runPushGithub(positional, options, usage) {
       if (result.proofs) process.stdout.write(`proofs: ${result.proofs.theorems} theorems, ${result.proofs.label} by the model's key ${result.proofs.key}: a build elsewhere has Lean's kernel check them instead of finding them\n`);
       else process.stdout.write('proofs: none published: the holo carries no model whose every theorem this prover proves\n');
       process.stdout.write(`holo: ${result.holo}\n`);
+      process.stdout.write(`run:  npx prism-code@${VERSION} run "${result.holo}"\n`);
       process.stdout.write(`open: ${result.link}\n`);
     }
     return 0;

@@ -6,6 +6,15 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.8](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.7...prism-code-v0.11.8) (2026-11-27)
+
+
+### Features Added
+
+* **prism-code:** init names the command that shares an app, and push prints the command that runs it ([#925](https://github.com/UOR-Foundation/prismpm/issues/925)) ([796ca49](https://github.com/UOR-Foundation/prismpm/commit/796ca491f1dd6102e9319b193cf2bec90f1ebecd))
+* **prism-code:** run in a project is one window: watched, with the IDE shown and its saves written to disk ([#926](https://github.com/UOR-Foundation/prismpm/issues/926)) ([1cc809e](https://github.com/UOR-Foundation/prismpm/commit/1cc809ea4cc028794086aa90ac6af32fcc01ef88))
+* **prism-code:** the IDE compares its workspace at once when the holospace says files changed ([#927](https://github.com/UOR-Foundation/prismpm/issues/927)) ([d6eec8a](https://github.com/UOR-Foundation/prismpm/commit/d6eec8abb9116baeaa4470922b74bb9a99cbb499))
+
 ## [0.11.7](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.6...prism-code-v0.11.7) (2026-11-27)
 
 

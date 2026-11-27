@@ -55,6 +55,7 @@ import extHostWorkerUrl from '@codingame/monaco-vscode-api/workers/extensionHost
 import editorWorkerUrl from '@codingame/monaco-vscode-api/workers/editor.worker?worker&url';
 import { LEXLEAN, registerLexLean, tokenTypes } from './lexlean-language.js';
 import { limitsSaid, replaceSaid, stoppedSaid } from './host-words.mjs';
+import { channelAsked, connectHost } from './host-channel.mjs';
 import { prismTerminal } from './model-terminal.js';
 import { ITerminalService } from '@codingame/monaco-vscode-terminal-service-override';
 
@@ -110,10 +111,33 @@ window.prismModel.guarantees = () => {
 // Holospace's library, takes the model from the app's holospace, and asks the host to replace the running app after
 // a build. The IDE is inside the trust of that origin: the host's gate decides for apps and extensions, not for
 // this page's own code. Read once; a page with no host is the published site, unchanged.
-const HOST = (() => {
-  try { return window.holospaceHost ?? (window.parent !== window ? window.parent.holospaceHost : null) ?? null; } catch { return null; }
-})();
+//
+// Across an origin (holospace-ide/1, host-channel.mjs): the holospace frames this page from the IDE's own site, pinned
+// by its label at /b/<label>/, with #host=holospace-ide/1. The page cannot reach the holospace's page or storage; it
+// says hello to its parent, takes the port the holospace connects with, and builds the same `holospaceHost` shape
+// over it, every call gated by the holospace. The workbench's file system and the app's View are made here.
+const CHANNEL = channelAsked(window);
+// When this page was taken as a build pinned by its label (/b/<label>/edit/ide/): the site's root, and the label's hex.
+const PINNED_AT = /^(.*\/)b\/([0-9a-f]{64})\//.exec(location.pathname);
+if (CHANNEL) say('Waiting for the holospace that opened this IDE to connect…');
+const HOST = CHANNEL
+  ? await connectHost(window, { digest: async (bytes) => (await import(/* @vite-ignore */ new URL('../prism-code/blake3.mjs', location.href).href)).kappa(bytes) }).catch((error) => {
+    state.hostError = { code: String(error?.code ?? ''), message: String(error?.message ?? error) };
+    say(`The holospace that opened this IDE did not connect to it (${state.hostError.message}). It is opened as the published IDE, with nothing of the holospace.`, 'bad');
+    return null;
+  })
+  : (() => {
+    try { return window.holospaceHost ?? (window.parent !== window ? window.parent.holospaceHost : null) ?? null; } catch { return null; }
+  })();
 state.host = HOST !== null;
+state.hostChannel = CHANNEL && HOST !== null;
+// Who the visitor is, for every app run in a holospace, is the holospace's to say, so the workbench's Accounts control
+// has nothing to offer there. A same-origin holospace hides it from its own page; across an origin this page does.
+if (state.hostChannel) {
+  const style = document.createElement('style');
+  style.textContent = '.activitybar .action-item:has(> .codicon-accounts-view-bar-icon) { display: none !important; }';
+  document.head.append(style);
+}
 // Opened from an app's holospace, the page says only what the person acts on: the app, its code, the proof, and what
 // went wrong. Where the model came from and how the app is run are the holospace's to know, and are not said here.
 document.documentElement.classList.toggle('hosted', HOST !== null);
@@ -121,7 +145,11 @@ document.documentElement.classList.toggle('hosted', HOST !== null);
 // Offline, by content: the site's service worker, where the site was assembled with one (tools/build-offline-site.mjs).
 // It serves each published file only as the bytes its BLAKE3 label names, from this browser once it has them. This
 // page loaded before the worker could take over, so it tells the worker what it loaded.
-if (!HOST && 'serviceWorker' in navigator) {
+// A pinned build is served by the worker at the site's root, which a first visit registered (404.html) before loading
+// this page; a page that was served some other way registers it, so the next load is served by label.
+if (PINNED_AT && 'serviceWorker' in navigator && !navigator.serviceWorker.controller) {
+  navigator.serviceWorker.register(PINNED_AT[1] + 'sw.js', { scope: PINNED_AT[1] }).catch(() => { /* served as it was */ });
+} else if (!HOST && !PINNED_AT && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register(new URL('../../sw.js', location.href)).then(async () => {
     const worker = (await navigator.serviceWorker.ready).active;
     navigator.serviceWorker.addEventListener('message', ({ data }) => { if (data && 'warmed' in data) state.offline = data; });
@@ -659,7 +687,7 @@ const theorems = () => {
 //                      A holo is made from one model, so this is never written two ways.
 // It is this origin's own record of its own work, trusted no further than the origin that serves this page's code.
 const KEPT = 'prism-ide-kept/1';
-const IDE_LABEL = /\/ide\/([0-9a-f]{64})\//.exec(location.pathname)?.[1] ?? null;
+const IDE_LABEL = /\/(?:ide|b)\/([0-9a-f]{64})\//.exec(location.pathname)?.[1] ?? null;
 const shared = (name) => name.startsWith('holo-');
 const keptAt = (name) => new URL(shared(name) ? `_kept/${name}` : `_kept/${IDE_LABEL}/${name}`, location.origin).href;
 // The holo the holospace runs now: the one it opened, until it replaces it with a build from this page.

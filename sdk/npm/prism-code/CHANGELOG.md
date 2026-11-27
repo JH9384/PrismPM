@@ -6,6 +6,17 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.7](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.6...prism-code-v0.11.7) (2026-11-27)
+
+
+### Features Added
+
+* **prism-code:** over holospace-ide/1 the IDE opens the app's own holo, and its View as run.open gives it ([7e34c91](https://github.com/UOR-Foundation/prismpm/commit/7e34c917f76c7f325c8d3363df3690835890c6c0))
+* **prism-code:** Prism IDE in a holospace across an origin, over holospace-ide/1 ([35fb54c](https://github.com/UOR-Foundation/prismpm/commit/35fb54cadd7a73a52fd840b265c156a8d6b2364f))
+* **prism-code:** run &lt;owner&gt;/&lt;repository&gt; runs the app the Prism registry lists under that name ([#922](https://github.com/UOR-Foundation/prismpm/issues/922)) ([fedd8c3](https://github.com/UOR-Foundation/prismpm/commit/fedd8c3c71f8fbe5f1c8fc1ec27a607194f6be48))
+* **prism-code:** the IDE site serves a build pinned by its label at /b/&lt;label&gt;/ ([ad7b258](https://github.com/UOR-Foundation/prismpm/commit/ad7b258151a35bd713bf10107d9213b4cf4c1697))
+* **prism-code:** the IDE takes its holospace over holospace-ide/1, from its own origin ([90f9c98](https://github.com/UOR-Foundation/prismpm/commit/90f9c98386ef3c51e6bf67f670045d1623d4e3a4))
+
 ## [0.11.6](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.5...prism-code-v0.11.6) (2026-11-26)
 
 

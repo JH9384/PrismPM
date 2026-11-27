@@ -215,6 +215,8 @@ jobs:
         run: node ide/tools/theme-test.mjs --fetch
       - name: The site's worker serves a listed file only as the bytes its label names, and from its store with the network off
         run: node ide/tools/offline-test.mjs
+      - name: A build pinned by its label is served only as the listing and files that label names, and boots on a first visit
+        run: node ide/tools/pinned-build-test.mjs
       # The terminal's command line is tested against the tables above, with xterm.js as the lockfile installs it.
       - name: Install the IDE's pinned dependencies
         working-directory: sdk/npm/prism-code/ide

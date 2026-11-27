@@ -20,6 +20,12 @@ So a page that has been opened once opens again with the network off, and one ch
 
 A page this browser holds opens without waiting on the site. The worker serves from the listing it holds and, while the page loads, asks for the newest one under an address no cache has seen. A newer listing is taken up at the next page load, never in the middle of one, so a page is one build and not two; stored files that no listing names are then dropped. Only a browser that holds no listing waits for the site, for at most 2.5 s. A file of the build in use that the site no longer has at its path is asked for by its label, under `kappa/`, where the site keeps earlier builds. A file that fails its check is tried a second time past any cache in between, and then against the newest listing, before it is refused: a file is not refused for being newer than the listing the worker happened to hold.
 
+## A build pinned by its label
+
+A holospace frames the IDE as `<site>/b/<64 hex>/edit/ide/index.html#host=holospace-ide/1`, where the hex is the BLAKE3 label of one build's `offline.json`. The worker serves everything under `/b/<hex>/` from `kappa/` alone: the listing at `kappa/<hex>` only if its bytes are that label, and each file at `kappa/<hex of its label>` only if its bytes are that label and size. A path the listing does not name is 404; bytes that are not their label are refused (502) and not kept. Nothing under `/b/` goes to the network by path. What was taken is kept in its own cache, which a new deployment of the site does not drop, and is checked again each time it is served. Files are served with the type their listed path names, since `kappa/` names none.
+
+On the first visit no worker serves the site yet, so the host answers `404.html` (written by `build-offline-site.mjs`, not listed). At `/b/<hex>/` it registers the worker at the site's root and, once it is active, loads the same address again with `?prism-boot=1`, which the worker serves. A second miss is said on the page, not looped on. `tools/pinned-build-test.mjs` tests both, with a flipped byte in a listing and in a file.
+
 ## Tested
 
 `tools/offline-test.mjs`, in the IDE kernels workflow, runs the worker exactly as it is published against a network and a store held in memory:

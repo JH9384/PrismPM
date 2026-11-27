@@ -3,7 +3,7 @@
 // held to by `prism-code check` is judged in the browser, by the same rules, over the files the IDE holds.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -194,4 +194,19 @@ test('the contract rules load where no built-in can: they import only modules th
   };
   visit(new URL('../src/contract-rules.mjs', import.meta.url));
   assert.ok(seen.size >= 4);
+});
+
+test('a new text file is made inside the model\'s folder only, its folders with it, and never as policy, skipped or past a link', async (t) => {
+  const root = await initialised(t);
+  const module = '\begin{lexlean}{Extra}\n\end{lexlean}\n';
+  assert.deepEqual(writeTemplateFile(root, 'app/src/Extra.lex.tex', module), { path: 'app/src/Extra.lex.tex', bytes: module.length, label: kappa(new TextEncoder().encode(module)) });
+  assert.equal(readFileSync(join(root, 'app', 'src', 'Extra.lex.tex'), 'utf8'), module);
+  writeTemplateFile(root, 'app/view/parts/card.css', '.card {}\n');
+  assert.equal(readFileSync(join(root, 'app', 'view', 'parts', 'card.css'), 'utf8'), '.card {}\n', 'the folders it needs are made');
+  assert.ok(held(root).files['app/src/Extra.lex.tex'], 'the workspace shows the new file');
+  // Outside the model's folder, in a folder left out of the workspace, or with a file where a folder is needed: refused.
+  for (const path of ['NEW.md', 'features/suites/new.feature', 'app/.prism/x.txt', 'app/src/Extra.lex.tex/inner.txt']) {
+    assert.throws(() => writeTemplateFile(root, path, 'x'), { code: 'workspace.write' }, path);
+  }
+  assert.equal(existsSync(join(root, 'NEW.md')), false, 'nothing is made when refused');
 });

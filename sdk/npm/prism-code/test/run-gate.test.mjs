@@ -113,3 +113,25 @@ test('run judges the grant it will run under: world.capabilities sees the --capa
   assert.equal(r.code, 'served', r.err);
   assert.match(r.out, /\ncapabilities: set online of .*caps\.json\n/);
 });
+
+test('a project served is one window: watched, its holospace opened with the IDE shown and saves written to disk; --no-watch builds it once', async () => {
+  const project = join(dir, 'one-window');
+  assert.equal(spawnSync(process.execPath, [bin, 'init', project, '--no-skill'], { encoding: 'utf8' }).status, 0);
+  const served = (args) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [bin, 'run', project, '--port', '0', '--no-open', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let stopped = false;
+    child.stdout.on('data', (chunk) => {
+      out += chunk;
+      if (!stopped && /\nholospace: [^\n]*\n/.test(out)) { stopped = true; setTimeout(() => child.kill(), args.length ? 0 : 500); }
+    });
+    child.stderr.resume();
+    child.on('error', reject);
+    child.on('exit', () => resolve(out));
+  });
+  const watched = await served([]);
+  assert.match(watched, /^open: http:\/\/127\.0\.0\.1:\d+\/holospace\/space\.html#app=blake3:[0-9a-f]{64}&holo=%2F_hologram%2Fapp\.holo&dev&edit$/m);
+  assert.match(watched, /^workspace: /m, 'the project is served beside the holo, so the IDE shows and saves it');
+  const once = await served(['--no-watch']);
+  assert.match(once, /^open: http:\/\/[^\n]*&holo=%2F_hologram%2Fapp\.holo$/m, '--no-watch opens the app alone, as before');
+});

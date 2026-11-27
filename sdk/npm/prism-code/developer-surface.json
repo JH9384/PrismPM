@@ -458,6 +458,11 @@
     },
     {
       "kind": "flag",
+      "place": "--no-watch",
+      "name": "no-watch"
+    },
+    {
+      "kind": "flag",
       "place": "--out",
       "name": "out"
     },

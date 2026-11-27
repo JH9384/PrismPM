@@ -89,13 +89,14 @@ const { version } = require('../package.json');
 const USAGE = `prism-code ${version}
 
 Usage:
-  prism-code run [<project>] [<input> | --input <text>] [--rm] [--port N] [--host H] [--watch] [--no-open]
+  prism-code run [<project>] [<input> | --input <text>] [--rm] [--port N] [--host H] [--watch | --no-watch] [--no-open]
                                                     in a project, or given its folder: build it when the model changed,
                                                     proving every theorem and replaying every vector in this process,
                                                     then run exactly the holo that build wrote, pinned by its digest,
                                                     and open it in the browser on a terminal (--no-open: do not).
-                                                    --watch builds it again on every save, reusing what did not change,
-                                                    and every open page, the app's and its holospace, opens the new holo
+                                                    served, a project is watched: every save, on disk or in the IDE
+                                                    beside the app, is built again, reusing what did not change, and
+                                                    every open page opens the new holo (--no-watch: build it once)
   prism-code run <app.holo> [--policy <file>] [--capabilities <file>] [--capability-set <name>] [--record <file>] [--port N] [--host H]
                                                     check the holo, then serve its view; POST /_hologram/intent
                                                     dispatches. A holo that fails check is refused (exit 1, 2 for
@@ -811,11 +812,19 @@ async function reprovedToRun(path) {
   return pinnedPolicy(resolve(path), 'reproved-here');
 }
 
+// The holospace link flag that opens the page with the IDE shown, as the shell reads it.
+const IDE_SHOWN = 'edit';
+
 async function commandRun(positional, options) {
   if (positional.length > 2) return usage('run takes one artifact and at most one input');
   // `--watch` keeps a project running as it changes: every save is built again (only what changed, build-cache.mjs),
   // and every open page, the app's own and its holospace, opens the new holo.
-  const watching = options.watch === true;
+  // A project served, not asked one request, is being worked on: it is watched unless told not to (--no-watch), and
+  // its holospace opens with the IDE shown and its saves written to the project on disk (&dev), in one window.
+  const serving = !Object.hasOwn(options, 'input') && positional.length < 2;
+  const projectHere = positional.length === 0 ? isProject('.', options.project ?? null) : isProject(positional[0], options.project ?? null);
+  const watching = options.watch === true || (serving && projectHere && options['no-watch'] !== true);
+  delete options['no-watch'];
   // On a terminal, run opens the app in the browser itself, unless told not to; a script or CI gets the address only.
   const opening = options['no-open'] !== true && process.stdout.isTTY === true && !process.env.CI;
   delete options['no-open'];
@@ -899,7 +908,7 @@ async function commandRun(positional, options) {
   const { workspaceOfHolo } = await import('../src/template-workspace.mjs');
   const project = workspaceOfHolo(positional[0]);
   const { url, holospaceUrl, close, swap, runtime } = await serve(app, { port, host: options.host ?? '127.0.0.1', holo, shell, workspace: project ?? null, live: watching });
-  const opens = holospaceUrl ? `${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}` : url;
+  const opens = holospaceUrl ? `${holospaceUrl}#app=${kappa(holo)}&holo=${encodeURIComponent('/_hologram/app.holo')}${watching && project ? `&dev&${IDE_SHOWN}` : ''}` : url;
   if (holospaceUrl) process.stdout.write(`open: ${opens}\n`);
   process.stdout.write(`${app.name ?? 'application'} (${app.kind}) at ${url}\n`);
   process.stdout.write(app.capabilities.set === null ? 'capabilities: none granted\n' : `capabilities: set ${app.capabilities.set} of ${options.capabilities}\n`);

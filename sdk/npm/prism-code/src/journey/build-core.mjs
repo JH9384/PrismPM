@@ -57,6 +57,24 @@ export async function readBack(bytes) {
   return { verified: app.identities.verified === true, passed: acceptance.passed, total: acceptance.total, failed: acceptance.failed.length };
 }
 
+/**
+ * The holo made from a checked snapshot, then read back: the step of a build that runs the app's guest, once per
+ * request it is compared on and once per acceptance vector read back, each in a fresh instance. Resolves
+ * `{ made, back }`, or `{ made, backError: { code, message } }` when the holo does not load; plain data throughout,
+ * so it can be run in another worker and the instances end with it (buildFromFiles' `make`).
+ */
+export async function makeHolo(snapshot, options) {
+  const made = await holoFromSnapshot(snapshot, options);
+  if (!made.ok) return { made };
+  const { bytes, label, name, carries, page, compared } = made.built;
+  const plain = { ok: true, built: { bytes, label, name, carries, page, compared } };
+  try {
+    return { made: plain, back: await readBack(bytes) };
+  } catch (error) {
+    return { made: plain, backError: { code: error.code ?? null, message: String(error.message ?? error) } };
+  }
+}
+
 const enc = new TextEncoder();
 
 /**
@@ -92,7 +110,7 @@ export function placed(d) {
  * accepted every theorem. `holo` is `{ bytes, label, name, semanticId, carries }`, `carries` saying whether it holds
  * its snapshot, its sources and its proof record.
  */
-export async function buildFromFiles({ files, lexlean, evaluator, prove = null, sources = true, log = () => {}, onStage = () => {} }) {
+export async function buildFromFiles({ files, lexlean, evaluator, prove = null, sources = true, log = () => {}, onStage = () => {}, make = makeHolo }) {
   const started = performance.now();
   const ms = () => Math.round(performance.now() - started);
   const given = filesOf(files);
@@ -134,14 +152,11 @@ export async function buildFromFiles({ files, lexlean, evaluator, prove = null, 
 
   onStage('build');
   const carried = sources ? [...given].map(([path, bytes]) => ({ path: path.slice(1), bytes })) : null;
-  const made = await holoFromSnapshot(taken.snapshot, { evaluator, snapshotBytes: taken.bytes, proved: prove !== null, sources: carried, proof: record, page: given });
+  const { made, back, backError } = await make(taken.snapshot, { evaluator, snapshotBytes: taken.bytes, proved: prove !== null, sources: carried, proof: record, page: given });
   if (!made.ok) return { ...made, diagnostics, semanticId, proved: prove !== null, theorems, holo: null, ms: ms() };
   const { built } = made;
-  let back;
-  try {
-    back = await readBack(built.bytes);
-  } catch (error) {
-    return { ok: false, stage: 'build', where: 'kernel', code: error.code ?? null, diagnostics, semanticId, proved: prove !== null, theorems, holo: null, ms: ms(), message: `The holo that was built does not load (${error.message}).` };
+  if (backError) {
+    return { ok: false, stage: 'build', where: 'kernel', code: backError.code, diagnostics, semanticId, proved: prove !== null, theorems, holo: null, ms: ms(), message: `The holo that was built does not load (${backError.message}).` };
   }
   const ok = back.verified && back.failed === 0;
   const proof = prove

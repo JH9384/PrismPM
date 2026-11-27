@@ -65,6 +65,19 @@ async function keepBytes(store, key, bytes) {
   try { await store.bind(key, await store.put(bytes)); } catch { /* not kept: the next visit does the work again */ }
 }
 
+// The holo-making step of a build, run in a worker that ends after it (model-holo-worker.mjs), so the hundreds of guest
+// instances it makes end with that worker and not with this one, which keeps the kernel open. Where workers cannot
+// start workers, it runs here, as before.
+const makeElsewhere = typeof Worker === 'function'
+  ? (snapshot, options) => new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./model-holo-worker.mjs', import.meta.url), { type: 'module' });
+    const done = (settle, value) => { worker.terminate(); settle(value); };
+    worker.onmessage = ({ data }) => (data.error ? done(reject, Object.assign(new Error(data.error.message), { code: data.error.code })) : done(resolve, data));
+    worker.onerror = (event) => { event.preventDefault?.(); done(reject, new Error(`the holo worker failed: ${event.message ?? 'it did not start'}`)); };
+    worker.postMessage({ snapshot, options });
+  })
+  : undefined;
+
 let opened = null;
 // The evaluator guest, fetched once and admitted by the label the package pins: bytes that are not it build nothing.
 let evaluator = null;
@@ -117,7 +130,7 @@ onmessage = async ({ data }) => {
     const files = new Map(Object.entries(data.files).map(([path, text]) => [path, typeof text === 'string' ? enc.encode(text) : text]));
     if (data.build) {
       k.reset();
-      const built = await buildFromFiles({ files, lexlean: module, evaluator: await guest(), prove: build, onStage: (stage) => postMessage({ stage, of: data.id }) });
+      const built = await buildFromFiles({ files, lexlean: module, evaluator: await guest(), prove: build, make: makeElsewhere, onStage: (stage) => postMessage({ stage, of: data.id }) });
       postMessage({ id: data.id, built, ms: Math.round(performance.now() - started) }, built.holo ? [built.holo.bytes.buffer] : []);
       return;
     }

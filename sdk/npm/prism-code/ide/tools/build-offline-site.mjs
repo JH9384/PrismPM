@@ -23,9 +23,19 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kappa } from '../../src/blake3.mjs';
+import { VERSION } from '../../src/version.mjs';
 
 export const OFFLINE_SCHEMA = 'prism-ide/offline-site/1';
 export const IDE_SCHEMA = 'prism-ide/label/1';
+
+/**
+ * The prism-code this site is: the release's version when it is built from the commit that set that version, and
+ * otherwise the version with the commit after a `+`, as 0.11.8+a38d275b, so a build ahead of the release never
+ * reports itself as the release. `release` is the commit that last changed src/version.mjs.
+ */
+export function siteVersion(commit, release) {
+  return commit && release && commit === release ? VERSION : `${VERSION}+${String(commit ?? 'unknown').slice(0, 8)}`;
+}
 /** The page of the site the IDE starts at, as a path of the listing. */
 export const IDE_ENTRY = 'edit/ide/index.html';
 
@@ -36,7 +46,7 @@ export function ideLabel(listingBytes, commit) {
   // The sizes of the listing's parts are repeated here for a reader; the parts themselves are in the listing, which
   // is what the label covers.
   return { schema: IDE_SCHEMA, kappa: kappa(listingBytes), bytes: listingBytes.length, listing: 'offline.json', entry: listing.files?.[IDE_ENTRY] ? IDE_ENTRY : null, files: Object.keys(listing.files ?? {}).length,
-    parts: { workbench: sized('workbench'), theorems: sized('theorems') }, commit };
+    parts: { workbench: sized('workbench'), theorems: sized('theorems') }, commit, version: listing.version ?? null };
 }
 const ide = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -119,7 +129,7 @@ export function workbenchParts(out, paths) {
 }
 
 /** The listing of a site folder: every file but the listing and the worker themselves, by path, in order. */
-export function offlineListing(out, commit) {
+export function offlineListing(out, commit, version = null) {
   const files = {};
   const walk = (dir) => {
     for (const name of readdirSync(dir).sort()) {
@@ -135,14 +145,14 @@ export function offlineListing(out, commit) {
     }
   };
   walk(out);
-  return { schema: OFFLINE_SCHEMA, commit, files, parts: workbenchParts(out, Object.keys(files)) };
+  return { schema: OFFLINE_SCHEMA, commit, ...(version ? { version } : {}), files, parts: workbenchParts(out, Object.keys(files)) };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [outArg, commit = 'unknown'] = process.argv.slice(2);
-  if (!outArg) { console.error('usage: node tools/build-offline-site.mjs <out dir> [commit]'); process.exit(64); }
+  const [outArg, commit = 'unknown', release = null] = process.argv.slice(2);
+  if (!outArg) { console.error('usage: node tools/build-offline-site.mjs <out dir> [commit] [commit of the release]'); process.exit(64); }
   const out = resolve(outArg);
-  const listing = offlineListing(out, commit);
+  const listing = offlineListing(out, commit, siteVersion(commit, release));
   const listingBytes = new TextEncoder().encode(JSON.stringify(listing) + '\n');
   writeFileSync(join(out, 'offline.json'), listingBytes);
   const label = ideLabel(listingBytes, commit);
@@ -151,5 +161,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   writeFileSync(join(out, '404.html'), bootPage());
   const total = Object.values(listing.files).reduce((sum, file) => sum + file.bytes, 0);
   console.log(`offline: ${Object.keys(listing.files).length} files, ${(total / 1048576).toFixed(1)} MiB, each named by its BLAKE3 label; commit ${commit}`);
-  console.log(`ide: ${label.kappa} names the whole site (offline.json, ${label.bytes} bytes)`);
+  console.log(`ide: ${label.kappa} names the whole site (offline.json, ${label.bytes} bytes), prism-code ${listing.version}`);
 }

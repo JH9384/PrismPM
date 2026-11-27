@@ -5,17 +5,18 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { kappa } from '../../src/blake3.mjs';
-import { ideLabel, offlineListing } from './build-offline-site.mjs';
+import { ideLabel, offlineListing, siteVersion } from './build-offline-site.mjs';
+import { VERSION } from '../../src/version.mjs';
 import { STORE, buildKappaStore, readerOf } from './build-kappa-store.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'kappa-store-'));
 const hex = (label) => label.slice(7);
 
 /** A site folder with these files, its listing and its label written as build-offline-site.mjs writes them. */
-function site(name, files, commit) {
+function site(name, files, commit, version = null) {
   const out = join(root, name);
   for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(out, path)), { recursive: true }); writeFileSync(join(out, path), text); }
-  const bytes = new TextEncoder().encode(JSON.stringify(offlineListing(out, commit)) + '\n');
+  const bytes = new TextEncoder().encode(JSON.stringify(offlineListing(out, commit, version)) + '\n');
   writeFileSync(join(out, 'offline.json'), bytes);
   writeFileSync(join(out, 'ide.json'), JSON.stringify(ideLabel(bytes, commit)) + '\n');
   return out;
@@ -68,6 +69,23 @@ const thirdPinned = site('three-pinned', { ...common, 'edit/ide/assets/model.js'
 await buildKappaStore(thirdPinned, { read: readerOf(second), keep: 2, pinned: [made1.label] });
 assert.equal(openByLabel(thirdPinned, made1.label).commit, 'c1', 'a named build is kept beyond the count');
 assert.equal(made3.label, JSON.parse(readFileSync(join(thirdPinned, 'ide.json'), 'utf8')).kappa);
+
+// A build says which prism-code it is: the release only at the commit that set the version, else version+commit.
+assert.equal(siteVersion('a38d275b0000', 'a38d275b0000'), VERSION);
+assert.equal(siteVersion('a38d275b0000', 'ec916c7d0000'), `${VERSION}+a38d275b`);
+assert.equal(siteVersion('a38d275b0000', null), `${VERSION}+a38d275b`);
+// A release's build is kept however many builds follow it, and listed by its version; its label carries the version.
+const rel = site('rel', { ...common, 'edit/ide/assets/model.js': 'console.log("r")' }, 'r1', '9.9.9');
+const madeRel = await buildKappaStore(rel, { read: null });
+assert.equal(JSON.parse(readFileSync(join(rel, 'ide.json'), 'utf8')).version, '9.9.9');
+let last = rel;
+for (const n of [1, 2, 3]) {
+  const next = site(`after-${n}`, { ...common, 'edit/ide/assets/model.js': `console.log("a${n}")` }, `a${n}`, `9.9.9+a${n}`);
+  await buildKappaStore(next, { read: readerOf(last), keep: 2 });
+  last = next;
+}
+assert.equal(openByLabel(last, madeRel.label).commit, 'r1', 'the release build outlives the count');
+assert.deepEqual(JSON.parse(readFileSync(join(last, STORE, 'releases.json'), 'utf8')).releases, { '9.9.9': madeRel.label });
 
 // History is not dropped quietly: a published site that lists a build and has lost a file of it stops the build,
 // and so does one that answers a label with other bytes, and a label named to be kept that is not there.

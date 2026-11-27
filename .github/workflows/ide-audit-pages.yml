@@ -64,6 +64,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          # The parent too: whether this commit set the version says whether this build is the release's.
+          fetch-depth: 2
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '22'
@@ -139,8 +141,16 @@ jobs:
           JS
       # Last, over the whole site: every published file is listed with its BLAKE3 label, and a service worker
       # serves each one only as those bytes, from the visitor's browser once it has them.
+      # The site says which prism-code it is: the release's version only when this commit set it (release-please's
+      # release commit), and otherwise that version with the commit after a `+`, so a build ahead of npm never claims
+      # to be the release.
       - name: Make the site work offline, by content
-        run: node ide/tools/build-offline-site.mjs "$RUNNER_TEMP/audit-site" "$GITHUB_SHA"
+        shell: bash
+        run: |
+          set -euo pipefail
+          release=""
+          if git rev-parse -q --verify HEAD^ >/dev/null && ! git diff --quiet HEAD^ HEAD -- src/version.mjs; then release="$GITHUB_SHA"; fi
+          node ide/tools/build-offline-site.mjs "$RUNNER_TEMP/audit-site" "$GITHUB_SHA" "$release"
       - name: The worker parses, and its listing names every page by the label of its bytes
         shell: bash
         run: |

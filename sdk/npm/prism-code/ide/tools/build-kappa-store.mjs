@@ -66,7 +66,9 @@ export async function buildKappaStore(out, { read = null, keep = 20, pinned = []
   const listing = JSON.parse(new TextDecoder().decode(listingBytes));
   put(label, listingBytes);
   for (const [path, entry] of Object.entries(listing.files)) put(entry.kappa, new Uint8Array(readFileSync(join(out, path))));
-  const builds = [{ label, commit: listing.commit ?? null }];
+  const builds = [{ label, commit: listing.commit ?? null, version: listing.version ?? null }];
+  // A build made at a release (its version has no `+commit`) is kept however old, and listed by version.
+  const isRelease = (version) => typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version);
 
   // The builds the published site keeps, carried forward by label.
   let carried = 0;
@@ -77,7 +79,7 @@ export async function buildKappaStore(out, { read = null, keep = 20, pinned = []
     const wanted = new Set(pinned);
     for (const build of before) {
       if (!LABEL.test(build?.label ?? '') || build.label === label) continue;
-      if (builds.length >= keep && !wanted.has(build.label)) continue;
+      if (builds.length >= keep && !wanted.has(build.label) && !isRelease(build.version)) continue;
       const kept = await read(STORE + hexOf(build.label));
       if (kept === null) throw new Error(`the published site lists the build ${build.label} and does not hold its listing`);
       put(build.label, kept);
@@ -89,12 +91,15 @@ export async function buildKappaStore(out, { read = null, keep = 20, pinned = []
         put(entry.kappa, bytes);
         carried++;
       }
-      builds.push({ label: build.label, commit: build.commit ?? null });
+      builds.push({ label: build.label, commit: build.commit ?? null, version: build.version ?? null });
     }
     for (const want of wanted) if (want !== label && !builds.some((build) => build.label === want)) throw new Error(`tools/kept-labels.json names ${want}, which the published site does not keep`);
   }
 
   writeFileSync(join(store, 'index.json'), JSON.stringify({ schema: STORE_SCHEMA, builds }) + '\n');
+  // The IDE of each release, by version: the same prism-code as `npx prism-code@<version>`, at a path that never moves.
+  const releases = Object.fromEntries(builds.filter((build) => isRelease(build.version)).reverse().map((build) => [build.version, build.label]));
+  writeFileSync(join(store, 'releases.json'), JSON.stringify({ schema: 'prism-ide/releases/1', releases }) + '\n');
   const named = JSON.parse(readFileSync(join(out, 'ide.json'), 'utf8'));
   if (named.kappa !== label) throw new Error(`ide.json names ${named.kappa}, and offline.json is ${label}`);
   writeFileSync(join(out, 'ide.json'), JSON.stringify({ ...named, store: STORE }) + '\n');

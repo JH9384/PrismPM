@@ -1,7 +1,7 @@
 /**
  * Where a built holo is opened: its own holospace, on the published Holospace page, in the browser, with no server.
  *
- *   https://hologram-technologies.github.io/holospace-shell/space.html#app=blake3:<label>
+ *   https://hologram-technologies.github.io/holospace/space.html#app=blake3:<label>
  *
  * The link names the app by its κ-label only. A holo built on this machine is at no address that page can fetch,
  * so the page asks for the file and takes it only if its bytes are that label; the link chooses which app is
@@ -9,7 +9,7 @@
  */
 import { VERSION } from './version.mjs';
 
-export const HOLOSPACE_PAGE = 'https://hologram-technologies.github.io/holospace-shell/space.html';
+export const HOLOSPACE_PAGE = 'https://hologram-technologies.github.io/holospace/space.html';
 
 const LABEL = /^blake3:[0-9a-f]{64}$/;
 

@@ -8,7 +8,7 @@ import { VERSION } from '../src/version.mjs';
 const label = `blake3:${'0123456789abcdef'.repeat(4)}`;
 
 test('the link names the app by its κ-label on the published Holospace page, and nothing else', () => {
-  assert.equal(HOLOSPACE_PAGE, 'https://hologram-technologies.github.io/holospace-shell/space.html');
+  assert.equal(HOLOSPACE_PAGE, 'https://hologram-technologies.github.io/holospace/space.html');
   assert.equal(holospaceLink(label), `${HOLOSPACE_PAGE}#app=${label}`);
   const url = new URL(holospaceLink(label));
   assert.equal(url.protocol, 'https:');

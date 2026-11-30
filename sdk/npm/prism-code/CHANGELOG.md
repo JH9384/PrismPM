@@ -6,6 +6,29 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.9](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.8...prism-code-v0.11.9) (2026-11-30)
+
+### Features Added
+
+* **ide:** in a holospace, the app's preview is open beside the code from the start ([#935](https://github.com/UOR-Foundation/prismpm/issues/935)) ([7733f8b](https://github.com/UOR-Foundation/prismpm/commit/7733f8b25a17115198ef2f367df37cf69c4fc940))
+* **prism-code:** build says what a first open downloads, by part, against a 200 KB budget ([#930](https://github.com/UOR-Foundation/prismpm/issues/930)) ([a38d275](https://github.com/UOR-Foundation/prismpm/commit/a38d275bc379bd90d02e44487692329cf75eefa3))
+
+### Breaking Changes
+
+None.
+
+### Bugs Fixed
+
+* **lean-prover:** lower append over bytes, so a model that builds its response is proved ([#928](https://github.com/UOR-Foundation/prismpm/issues/928)) ([5b50aeb](https://github.com/UOR-Foundation/prismpm/commit/5b50aeb6106041138c51dc2a75e38003a6badfb2))
+* **prism-code:** a guest that frees memory, native SHA-2 jets, and a prover that survives deep decides and conjunctions ([#931](https://github.com/UOR-Foundation/prismpm/issues/931)) ([93f5640](https://github.com/UOR-Foundation/prismpm/commit/93f5640c6014c9a4700ec5f5c0069b3f6e50d444))
+* **prism-code:** open built apps on the Holospace page, now at hologram-technologies.github.io/holospace ([#938](https://github.com/UOR-Foundation/prismpm/issues/938)) ([7a9deb7](https://github.com/UOR-Foundation/prismpm/commit/7a9deb7279c10cfe9be7af265171f4f134e93a90))
+* **prism-code:** the IDE runs a build's guest replays in a worker of their own ([#933](https://github.com/UOR-Foundation/prismpm/issues/933)) ([a719646](https://github.com/UOR-Foundation/prismpm/commit/a719646a0a46707ee6d470cde5a1ac20dca01cc7))
+* **prism-code:** the IDE site says when it is ahead of the release, and keeps each release's build by version ([#934](https://github.com/UOR-Foundation/prismpm/issues/934)) ([5d6b544](https://github.com/UOR-Foundation/prismpm/commit/5d6b5448b4afdc7937a48a19690191d6ed4b88f9))
+
+### Other Changes
+
+* **prism-code:** the archive reader hashes each byte once, and loadArchive takes only its own parses ([#932](https://github.com/UOR-Foundation/prismpm/issues/932)) ([642257c](https://github.com/UOR-Foundation/prismpm/commit/642257cc85e6d5d5b20dc98b435c4caf0322c543))
+
 ## [0.11.8](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.7...prism-code-v0.11.8) (2026-11-27)
 
 
@@ -14,6 +37,10 @@ To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.m
 * **prism-code:** init names the command that shares an app, and push prints the command that runs it ([#925](https://github.com/UOR-Foundation/prismpm/issues/925)) ([796ca49](https://github.com/UOR-Foundation/prismpm/commit/796ca491f1dd6102e9319b193cf2bec90f1ebecd))
 * **prism-code:** run in a project is one window: watched, with the IDE shown and its saves written to disk ([#926](https://github.com/UOR-Foundation/prismpm/issues/926)) ([1cc809e](https://github.com/UOR-Foundation/prismpm/commit/1cc809ea4cc028794086aa90ac6af32fcc01ef88))
 * **prism-code:** the IDE compares its workspace at once when the holospace says files changed ([#927](https://github.com/UOR-Foundation/prismpm/issues/927)) ([d6eec8a](https://github.com/UOR-Foundation/prismpm/commit/d6eec8abb9116baeaa4470922b74bb9a99cbb499))
+
+### Breaking Changes
+
+None.
 
 ## [0.11.7](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.6...prism-code-v0.11.7) (2026-11-27)
 
@@ -25,6 +52,10 @@ To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.m
 * **prism-code:** run &lt;owner&gt;/&lt;repository&gt; runs the app the Prism registry lists under that name ([#922](https://github.com/UOR-Foundation/prismpm/issues/922)) ([fedd8c3](https://github.com/UOR-Foundation/prismpm/commit/fedd8c3c71f8fbe5f1c8fc1ec27a607194f6be48))
 * **prism-code:** the IDE site serves a build pinned by its label at /b/&lt;label&gt;/ ([ad7b258](https://github.com/UOR-Foundation/prismpm/commit/ad7b258151a35bd713bf10107d9213b4cf4c1697))
 * **prism-code:** the IDE takes its holospace over holospace-ide/1, from its own origin ([90f9c98](https://github.com/UOR-Foundation/prismpm/commit/90f9c98386ef3c51e6bf67f670045d1623d4e3a4))
+
+### Breaking Changes
+
+None.
 
 ## [0.11.6](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.5...prism-code-v0.11.6) (2026-11-26)
 
@@ -40,6 +71,10 @@ To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.m
 * **prism-code:** Prism IDE moves a project made before the toolchain moved to the pinned one ([6a6935b](https://github.com/UOR-Foundation/prismpm/commit/6a6935b014dbdde7b6a003ee6e6770f3d868e407))
 * **prism-code:** run and system info say which holospace they use ([#920](https://github.com/UOR-Foundation/prismpm/issues/920)) ([4ec9d5b](https://github.com/UOR-Foundation/prismpm/commit/4ec9d5bb4e2d83303ed0779611ae92b3c1b598ee))
 * **prism-code:** watch keeps game state, a project pins its prism-code, build repairs its lock, eval --as-vector, references carry models, a speed gate ([669dd32](https://github.com/UOR-Foundation/prismpm/commit/669dd32f88755cc8192952e3e878131bd7da46e2))
+
+### Breaking Changes
+
+None.
 
 
 ### Bugs Fixed

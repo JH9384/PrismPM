@@ -1,0 +1,4 @@
+{
+  "kib": 7,
+  "reason": "The kernel path's lowering of Result, list length/append/index/slice and implication (vendor/kernel-path/lower.mjs), and prism-code lock --toolchain with the template's toolchain reference (model-cli.mjs, journey/template.mjs), its help and its skill line (#946): 6,310 bytes."
+}

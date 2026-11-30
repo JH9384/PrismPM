@@ -612,7 +612,7 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
   // than each file asked of a public gateway as the page asks for it.
   // The IDE's site is fetched alongside, not when the page first asks for it, so it is there or nearly by then. A file of
   // it an earlier run kept is read from disk by its label, so a later run asks the network for nothing.
-  const ideKept = shell.pin?.ide ? await stat(join(shell.dir, 'ide', shell.pin.ide.label.slice(7))).then(() => true, () => false) : true;
+  const ideKept = hosted && shell.pin?.ide ? await stat(join(shell.dir, 'ide', shell.pin.ide.label.slice(7))).then(() => true, () => false) : true;
   if (hosted && !ideKept) shell.ideTree ??= fetchTree(shell.pin.ide.cid, { env: shell.env ?? process.env, fetch: shell.fetch ?? globalThis.fetch }).catch(() => null);
   if (hosted && shell.pin && release?.version !== shell.pin.version) await shellSynced;
   // A write of the workspace: from this server's own origin only (see above), then as `workspace.write` judges it.

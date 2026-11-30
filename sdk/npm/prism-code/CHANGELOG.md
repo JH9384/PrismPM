@@ -6,6 +6,13 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.10](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.9...prism-code-v0.11.10) (2026-11-30)
+
+
+### Features Added
+
+* **prism-code:** everything prism-code pins comes from IPFS, never GitHub ([#937](https://github.com/UOR-Foundation/prismpm/issues/937)) ([9da6d89](https://github.com/UOR-Foundation/prismpm/commit/9da6d89aee9898c7b74173fac5ddba338d287250))
+
 ## [0.11.9](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.8...prism-code-v0.11.9) (2026-11-30)
 
 ### Features Added

@@ -325,10 +325,11 @@ export async function modelEval(path, { project: explicit = null, requests = [],
  * current. The lock is proposed here (journey/relock.mjs) and judged by LexLean, which checks it byte for byte as
  * `lexlean lock --check`: nothing is written unless LexLean accepts it as the lock it would have written itself.
  */
-export async function modelLock(path, { project: explicit = null, check = false, env = process.env } = {}) {
+export async function modelLock(path, { project: explicit = null, check = false, toolchain = false, env = process.env } = {}) {
   const started = Date.now();
   const project = await openProject(path, explicit);
   if (project.refused) return answer('lock', started, EXIT.REFUSED, {}, project.diagnostics);
+  if (toolchain) return moveLock(project, started, env);
   const { lockCandidate } = await import('./journey/relock.mjs');
   const { projectFiles, runLexleanWasm } = await import('./journey/lexlean-wasm.mjs');
   let candidate;
@@ -360,6 +361,42 @@ export async function modelLock(path, { project: explicit = null, check = false,
     writeFileSync(file, candidate.text);
     summary.written = true;
   }
+  return answer('lock', started, EXIT.OK, summary, project.diagnostics);
+}
+
+/**
+ * `lock --toolchain`: move the project to the Lean toolchain of the template this package carries (relock.mjs,
+ * `moveToToolchain`), as Prism IDE offers when LexLean names another toolchain (LLC0101). The lock's toolchain heads
+ * are LexLean's own, so they are the template's; the moved `lexlean.toml`, `lean-toolchain` and lock are written only
+ * when LexLean, checking the lock with them, accepts it.
+ */
+async function moveLock(project, started, env) {
+  const { moveToToolchain } = await import('./journey/relock.mjs');
+  const { projectFiles, runLexleanWasm } = await import('./journey/lexlean-wasm.mjs');
+  const { templateToolchain } = await import('./journey/template.mjs');
+  const reference = templateToolchain();
+  let changed;
+  try {
+    changed = moveToToolchain(projectFiles(project.dir), reference);
+  } catch (error) {
+    if (!(error instanceof PrismCodeError)) throw error;
+    return answer('lock', started, EXIT.REFUSED, { toolchain: reference.toolchain }, [...project.diagnostics, diagnostic({ code: error.code, message: error.message, file: 'lexlean.toml', remediation: 'Change what the message names, then run prism-code lock --toolchain again; never edit the lock by hand.' })]);
+  }
+  const moved = [...changed].map(([p, body]) => [p, new TextEncoder().encode(body)]);
+  const summary = { toolchain: reference.toolchain, moved: moved.map(([p]) => p).sort(), written: false };
+  const judged = await runLexleanWasm(project.dir, ['--diagnostic-format', 'json', 'lock', '--check'], { env, files: moved.map(([p, b]) => [`/${p}`, b]) });
+  if (judged.exit !== 0) {
+    let said = [];
+    try {
+      said = JSON.parse(judged.stdout.toString()).diagnostics ?? [];
+    } catch {
+      // LexLean gave no command result; its exit code is the answer.
+    }
+    const why = said.map((d) => `${d.code}: ${d.message}`).join('; ') || `LexLean exited ${judged.exit}`;
+    return answer('lock', started, EXIT.REFUSED, summary, [...project.diagnostics, diagnostic({ ...coded(new PrismCodeError('lock.refused', `LexLean does not accept the project moved to ${reference.toolchain} (${why}), so nothing was written.`)), file: 'lexlean.lock', remediation: 'The project needs something this command does not lock; the message says what LexLean found.' })]);
+  }
+  for (const [p, b] of moved) writeFileSync(join(project.dir, p), b);
+  summary.written = true;
   return answer('lock', started, EXIT.OK, summary, project.diagnostics);
 }
 

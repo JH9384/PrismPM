@@ -57,3 +57,17 @@ test('a move with no usable reference is refused, never guessed', () => {
   refused({ lock: lock.replace(/^language = "[^"\n]*"$/m, 'language = "9.9"'), toolchain: read(root, 'lean-toolchain') }, /language/);
   assert.throws(() => moveToToolchain(new Map(), { lock, toolchain: read(root, 'lean-toolchain') }), (error) => error.code === 'lock.unresolved');
 });
+
+test('prism-code lock --toolchain moves a project to the carried template\'s toolchain, and LexLean accepts it', { skip: noLexlean }, async () => {
+  const { modelLock } = await import('../src/model-cli.mjs');
+  const { templateToolchain } = await import('../src/journey/template.mjs');
+  const { old } = starterAndOld();
+  const to = templateToolchain().toolchain;
+  const moved = await modelLock(old, { toolchain: true });
+  assert.equal(moved.code, 0, JSON.stringify(moved.report.diagnostics));
+  assert.deepEqual(moved.report.summary, { toolchain: to, moved: ['lean-toolchain', 'lexlean.lock', 'lexlean.toml'], written: true });
+  assert.equal(read(old, 'lean-toolchain').trim(), to);
+  assert.deepEqual((await wasmCheck(old)).diagnostics, []);
+  // Moved once, the lock is current: plain lock --check agrees.
+  assert.equal((await modelLock(old, { check: true })).code, 0);
+});

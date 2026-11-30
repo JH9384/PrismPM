@@ -82,6 +82,22 @@ export function nameApp(files, name) {
  * unless `force`. With `name`, the app is written under that name (`nameApp`). Resolves to `{ written, kept, label }`,
  * the paths written and kept, and the template's label.
  */
+/**
+ * The Lean toolchain the carried template is locked for, as `moveToToolchain` (relock.mjs) takes a reference:
+ * `{ lock, toolchain }`, the text of its app's `lexlean.lock` and `lean-toolchain`, each admitted by its label.
+ */
+export function templateToolchain({ bundle = BUNDLE } = {}) {
+  const template = canonicalTemplate({ bundle });
+  const read = (path) => {
+    const label = template.files[`${APP_FOLDER}/${path}`] ?? altered(`the template carries no ${APP_FOLDER}/${path}`);
+    const b = new Uint8Array(readFileSync(join(bundle, 'objects', label.replace(/^blake3:/, ''))));
+    if (kappa(b) !== label) altered(`the template's ${APP_FOLDER}/${path} is not the bytes its label ${label} names`);
+    return new TextDecoder().decode(b);
+  };
+  return { lock: read('lexlean.lock'), toolchain: read('lean-toolchain').trim() };
+}
+const altered = (message) => { throw new PrismCodeError('template.altered', message); };
+
 export function writeTemplate(dir, { force = false, bundle = BUNDLE, name = null } = {}) {
   const template = canonicalTemplate({ bundle });
   let bytes = new Map();

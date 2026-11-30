@@ -41,7 +41,9 @@ export function lower(snap, em, { hash = null } = {}) {
     }
     return fail(`${member.name} is not declared in ${here} or what it imports`);
   };
-  const isBuiltin = (c) => !c.module && /^(List|Nat|Option|Bool)\./.test(c.name);
+  const isBuiltin = (c) => !c.module && /^(List|Nat|Option|Bool|Result)\./.test(c.name);
+  // LexLean's `Result T E` is Lean's `Except E T`: the error type first, as the generated Lean writes it.
+  const resultOf = (sem) => [sem.error ?? fail("a result without its error type"), sem.ok ?? fail("a result without its ok type")];
   const ctorName = (here, c) => c.module ? full(c.module, c.name) : ref(here, c);
   // Every declaration of the project by its Lean name, in module order then source order.
   const order = [], byName = new Map();
@@ -54,7 +56,7 @@ export function lower(snap, em, { hash = null } = {}) {
     if (!t || typeof t !== "object") return t;
     const o = { ...t };
     if (t.kind === "named") o.member = { name: ref(here, t.member), abs: true };
-    for (const k of ["element", "value", "argument"]) if (t[k] && typeof t[k] === "object") o[k] = absType(here, t[k]);
+    for (const k of ["element", "value", "argument", "ok", "error"]) if (t[k] && typeof t[k] === "object") o[k] = absType(here, t[k]);
     if (t.arguments) o.arguments = t.arguments.map((a) => absType(here, a));
     return o;
   };
@@ -68,6 +70,7 @@ export function lower(snap, em, { hash = null } = {}) {
       case "named": return apps(c0(ref(here, t.member)), ...(t.arguments ?? []).map((a) => type(here, a)));
       case "option": return E.app(E.const("Option", [z]), type(here, t.element ?? t.value ?? t.argument));
       case "list": return E.app(E.const("List", [z]), type(here, t.element));
+      case "result": return apps(E.const("Except", [z, z]), ...resultOf(t).map((s) => type(here, s)));
       default: return fail(`type ${t.kind} is not covered yet`);
     }
   };
@@ -82,6 +85,9 @@ export function lower(snap, em, { hash = null } = {}) {
       case "bool": return { rec: "Bool.rec", params: [], levels: [one], ctors: [{ name: "Bool.false", fields: [] }, { name: "Bool.true", fields: [] }] };
       case "option": { const v = sem.element ?? sem.value ?? sem.argument; return { rec: "Option.rec", params: [type(here, v)], levels: [one, z], ctors: [
         { name: "Option.none", fields: [] }, { name: "Option.some", fields: [{ sem: v }] }] }; }
+      // Except.rec.{u_1, u, v} ε α: its constructors in Lean's order, error then ok, each matched by LexLean's name.
+      case "result": { const [e, v] = resultOf(sem); return { rec: "Except.rec", params: [type(here, e), type(here, v)], levels: [one, z, z], ctors: [
+        { name: "Except.error", lex: "Result.error", fields: [{ sem: e }] }, { name: "Except.ok", lex: "Result.ok", fields: [{ sem: v }] }] }; }
       case "named": {
         const n = ref(here, sem.member), { mod, d } = declOf(n);
         if (d.kind !== "inductive") fail(`a match on the ${d.kind} ${n} is not covered yet`);
@@ -91,7 +97,7 @@ export function lower(snap, em, { hash = null } = {}) {
       default: return fail(`a match on a ${sem.kind} is not covered yet`);
     }
   };
-  const sameCtor = (here, shape, branch, c) => shape.user ? ctorName(here, branch.constructor) === c.name : branch.constructor.name === c.name;
+  const sameCtor = (here, shape, branch, c) => shape.user ? ctorName(here, branch.constructor) === c.name : branch.constructor.name === (c.lex ?? c.name);
 
   // The semantic type of a term, where the lowering needs it: a field's owner, an equation's type, a match's result.
   const bindSem = (ctx, name, sem) => new Map(ctx).set(name, { sem, fv: null });
@@ -103,7 +109,7 @@ export function lower(snap, em, { hash = null } = {}) {
       case "bytes": return { kind: "bytes" };
       case "integer": return { kind: t.representation };
       case "bool": case "and": case "or": case "not": case "beq": case "ble": case "blt": return { kind: "bool" };
-      case "eq": case "le": case "lt": case "iff": case "prop_and": case "prop_or": return { kind: "prop" };
+      case "eq": case "le": case "lt": case "iff": case "implies": case "prop_and": case "prop_or": return { kind: "prop" };
       case "if": return typeOf(here, ctx, t.then_value);
       case "let": return typeOf(here, bindSem(ctx, t.binder.name, absType(here, t.binder.type)), t.body);
       case "record": return { kind: "named", member: { name: ref(here, t.type), abs: true }, arguments: [] };
@@ -111,6 +117,7 @@ export function lower(snap, em, { hash = null } = {}) {
       case "nil": return { kind: "list", element: absType(here, t.element) };
       case "cons": return { kind: "list", element: typeOf(here, ctx, t.head) };
       case "constructor": {
+        if (/^Result\./.test(t.constructor.name) && isBuiltin(t.constructor)) return { kind: "result", ok: absType(here, t.type_arguments[0]), error: absType(here, t.type_arguments[1]) };
         if (isBuiltin(t.constructor)) return { kind: "option", element: absType(here, t.type_arguments[0]) };
         const n = ctorName(here, t.constructor); return { kind: "named", member: { name: n.slice(0, n.lastIndexOf(".")), abs: true }, arguments: [] }; }
       case "call": { const n = ref(here, t.function), { mod, d } = declOf(n); return absType(mod, d.result ?? fail(`${t.function.name} has no result type`)); }
@@ -136,17 +143,18 @@ export function lower(snap, em, { hash = null } = {}) {
   const natLit = (v) => apps(E.const("OfNat.ofNat", [z]), c0("Nat"), E.nat(v), E.app(c0("instOfNatNat"), E.nat(v)));
   const eqAt = (ty, a, b) => apps(E.const("Eq", [one]), ty, a, b);
   // LexLeanRuntime's operations by operand type: the type arguments and instance Lean's elaborator passes.
-  const N = c0("Nat"), BA = c0("ByteArray");
+  const N = c0("Nat"), BA = c0("ByteArray"), listT = (T) => E.app(E.const("List", [z]), T);
   const prims = {
     subtract: { nat: () => [N, c0("instSubNat")] },
     multiply: { nat: () => [N, c0("instMulNat")] },
     quotient: { nat: () => [N, c0("LexLeanRuntime.instQuotientNat")] },
     remainder: { nat: () => [N, c0("LexLeanRuntime.instQuotientNat")] },
     equal: Object.fromEntries(["string", "uint8", "uint32", "uint64"].map((k) => [k, () => [c0(prim[k]), apps(E.const("instBEqOfDecidableEq", [z]), c0(prim[k]), c0("instDecidableEq" + prim[k]))]])),
-    length: { bytes: () => [BA, c0("LexLeanRuntime.instLengthableByteArray")] },
-    append: { bytes: () => [BA, c0("LexLeanRuntime.instAppendableByteArray")] },
-    slice: { bytes: () => [BA, c0("LexLeanRuntime.instSliceableByteArray")] },
-    index: { bytes: () => [BA, c0("UInt8"), c0("LexLeanRuntime.instIndexableByteArrayUInt8")] },
+    // Over a list, the class is at `List T` and its instance takes T: LexLeanRuntime.instLengthableList T.
+    length: { bytes: () => [BA, c0("LexLeanRuntime.instLengthableByteArray")], string: () => [c0("String"), c0("LexLeanRuntime.instLengthableString")], list: (T) => [listT(T), E.app(c0("LexLeanRuntime.instLengthableList"), T)] },
+    append: { bytes: () => [BA, c0("LexLeanRuntime.instAppendableByteArray")], list: (T) => [listT(T), E.app(c0("LexLeanRuntime.instAppendableList"), T)] },
+    slice: { bytes: () => [BA, c0("LexLeanRuntime.instSliceableByteArray")], list: (T) => [listT(T), E.app(c0("LexLeanRuntime.instSliceableList"), T)] },
+    index: { bytes: () => [BA, c0("UInt8"), c0("LexLeanRuntime.instIndexableByteArrayUInt8")], list: (T) => [listT(T), T, E.app(c0("LexLeanRuntime.instIndexableList"), T)] },
     ...Object.fromEntries([["bit_and", "bitAnd"], ["bit_or", "bitOr"], ["bit_xor", "bitXor"], ["bit_not", "bitNot"], ["shift_left", "shiftLeft"], ["shift_right", "shiftRight"], ["checked_add", "checkedAdd"]].map(([op, name]) => [op, Object.fromEntries(["uint8", "uint32", "uint64"].map((k) => [k, Object.assign(() => [c0(prim[k]), c0("LexLeanRuntime.instFixed" + prim[k])], { lean: name })]))])),
   };
   const listOf = (ty, xs) => xs.reduceRight((acc, x) => apps(E.const("List.cons", [z]), ty, x, acc), E.app(E.const("List.nil", [z]), ty));
@@ -183,6 +191,11 @@ export function lower(snap, em, { hash = null } = {}) {
       case "constructor": {
         // Option's constructors take the element type, as Lean writes them: Option.some.{0} T x.
         if (isBuiltin(t.constructor)) {
+          // Result's constructors are Except's, with both type arguments, error type first: Except.ok.{0, 0} E T x.
+          if (/^Result\.(ok|error)$/.test(t.constructor.name)) {
+            const sem = absType(here, { kind: "result", ok: t.type_arguments[0], error: t.type_arguments[1] });
+            return apps(E.const(t.constructor.name.replace(/^Result/, "Except"), [z, z]), ...resultOf(sem).map((s) => type(here, s)), ...(t.arguments ?? []).map(go));
+          }
           if (!/^Option\.(some|none)$/.test(t.constructor.name)) fail(`constructor ${t.constructor.name} is not covered yet`);
           return apps(E.const(t.constructor.name, [z]), type(here, absType(here, t.type_arguments[0])), ...(t.arguments ?? []).map(go));
         }
@@ -206,11 +219,11 @@ export function lower(snap, em, { hash = null } = {}) {
       case "add": return apps(E.const("HAdd.hAdd", [z, z, z]), c0("Nat"), c0("Nat"), c0("Nat"), apps(E.const("instHAdd", [z]), c0("Nat"), c0("instAddNat")), go(t.left), go(t.right));
       case "primitive": {
         // LexLean's runtime operations, as the generated Lean calls them: LexLeanRuntime.<op> with Nat's instance.
-        const on = typeOf(here, ctx, t.arguments[0]).kind, inst = (prims[t.operation] ?? {})[on];
+        const onSem = typeOf(here, ctx, t.arguments[0]), on = onSem.kind, inst = (prims[t.operation] ?? {})[on];
         // A fixed-width value read as the natural number of its bits: `UInt8.toNat x`, as LexLean's backend spells it.
         if (t.operation === "to_nat" && ["uint8", "uint32", "uint64"].includes(on)) return E.app(c0(prim[on] + ".toNat"), go(t.arguments[0]));
         if (!inst) fail(`primitive ${t.operation} over ${on} is not covered yet`);
-        return apps(c0("LexLeanRuntime." + (inst.lean ?? t.operation)), ...inst(), ...t.arguments.map(go));
+        return apps(c0("LexLeanRuntime." + (inst.lean ?? t.operation)), ...inst(on === "list" ? type(here, onSem.element) : undefined), ...t.arguments.map(go));
       }
       case "if": {
         // `if c then a else b` over a Boolean c: `ite (c = true) a b` with the Boolean equality's decision.
@@ -225,6 +238,8 @@ export function lower(snap, em, { hash = null } = {}) {
       }
       case "eq": return eqAt(type(here, typeOf(here, ctx, t.left)), go(t.left), go(t.right));
       case "iff": return apps(c0("Iff"), go(t.left), go(t.right));
+      // `p → q`: a function type whose body does not use its argument.
+      case "implies": return E.pi("h", go(t.premise), go(t.conclusion));
       case "prop_and": return apps(c0("And"), go(t.left), go(t.right));
       case "prop_or": return apps(c0("Or"), go(t.left), go(t.right));
       case "le": case "lt": {

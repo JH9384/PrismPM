@@ -89,6 +89,25 @@ test("a model that cuts bytes with slice is put to Lean's kernel and proved", { 
   assert.equal(r.ok, true);
 });
 
+test("a model with Result, list length, append, index and slice, and an implication is put to Lean's kernel and proved", { skip: !here && 'no lean-prover package beside this one' }, async () => {
+  // Result is Lean's Except (error type first), each list operation is LexLeanRuntime's at List T with its instance
+  // taking T, and p -> q is a function type. Before, lowering refused the whole model ("Result.ok is not declared",
+  // "primitive length over list is not covered yet", "implies is not covered yet"), and so Prism Foundry's 393 theorems.
+  const open = async () => openModelKernel({ env: { PRISM_MODEL_KERNEL_DIR: kernelDir(), PRISM_KAPPA_DIR: storeDir() } });
+  const r = await modelProve(snapshot('result-list'), { kernel: await open(), fetch: noFetch });
+  assert.equal(r.refusal ?? null, null);
+  assert.equal(r.theorems.length, 7);
+  assert.ok(r.theorems.every((t) => /^proved/.test(t.status)), JSON.stringify(r.theorems));
+  assert.equal(r.ok, true);
+  // The same model claiming the error branch's code for a value the guard lets through is not proved.
+  const wrong = structuredClone(snapshot('result-list'));
+  const th = wrong.modules.flatMap((m) => m.semantic.declarations).find((d) => d.name === 'a_small_pick_is_ok');
+  th.statement.right.value = '99';
+  const refused = await modelProve(wrong, { kernel: await open(), fetch: noFetch });
+  assert.equal(refused.ok, false);
+  assert.doesNotMatch(refused.theorems.find((t) => t.name.endsWith('.a_small_pick_is_ok')).status, /^proved/);
+});
+
 test("a model that reads bytes as numbers and joins fixed-width bits is put to Lean's kernel and proved", { skip: !here && 'no lean-prover package beside this one' }, async () => {
   // A PNG encoder: its CRC-32 keeps four UInt8 registers joined with bit_xor and reads table bytes with to_nat, and
   // the table is proved equal to PNG's own algorithm with UInt32 bit_and, bit_xor, shift_right and checked_add.

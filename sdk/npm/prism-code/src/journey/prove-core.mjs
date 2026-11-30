@@ -333,7 +333,7 @@ export async function proveDeclared(document, k) {
  * vendor/kernel-path's emit.mjs, lower.mjs and plan.mjs, in that order. Written here, since a page cannot read its
  * own modules' bytes; a test holds it to those files, so a change to them changes it.
  */
-export const LOWERING_LABEL = 'blake3:da504c67aca979363dbe39e36f20c23c21f1d6ffc7c02a9568c1614281a91f34';
+export const LOWERING_LABEL = 'blake3:c4689e3c3c70221c5b155327c1e115ad25fbedefca4ea9129e7cd7b8a49e5037';
 
 /** A theorem's verdict as the kernel-proof predicate names it (`https://uor.foundation/prism/kernel-proof/v1`). */
 const recordedStatus = (status) => (status.startsWith('proved') ? 'proved' : /is not covered here yet|no proof found/.test(status) ? 'unsupported' : 'refused');

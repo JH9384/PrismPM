@@ -59,7 +59,9 @@ folder is the same project to a holospace until its ID is changed.
 
 When you change `app/lexlean.toml`, to give the project its own name or a
 lexicon of its own, `npx prism-code lock` writes `lexlean.lock` again, and
-LexLean checks it before it is written.
+LexLean checks it before it is written. A project made before LexLean's Lean
+toolchain moved is refused with `LLC0101`; `npx prism-code lock --toolchain`
+moves it to the toolchain of the template prism-code carries.
 
 An agent with the skill does the same: it edits the model, runs `check` after
 every edit, and builds and verifies before it calls the work done.

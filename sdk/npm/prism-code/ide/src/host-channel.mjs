@@ -32,9 +32,12 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
  * The handshake. Resolves with { port, connect } once the parent connects; rejects with code ide.connect when it does
  * not within `timeout` ms. `every` is how often hello is said again.
  */
+/** What this editor draws itself, said with each hello, so a holospace need not draw the same thing beside it. */
+export const SHOWS = Object.freeze(['preview', 'terminal']);
+
 export function handshake(win = globalThis, { timeout = 60000, every = 500 } = {}) {
   return new Promise((resolve, reject) => {
-    const hello = () => { try { win.parent.postMessage({ holospaceIde: 'hello', protocol: PROTOCOL }, '*'); } catch { /* said again */ } };
+    const hello = () => { try { win.parent.postMessage({ holospaceIde: 'hello', protocol: PROTOCOL, shows: SHOWS }, '*'); } catch { /* said again */ } };
     let again = null;
     let late = null;
     const stop = () => { win.removeEventListener('message', onMessage); clearInterval(again); clearTimeout(late); };
@@ -335,6 +338,28 @@ export function hostOverPort(port, connect, { digest = null, scope = null } = {}
       });
     },
   });
+  // The holospace's own shell, drawn in this page's terminal panel. The shell, its prompt and its line editing are the
+  // holospace's; this page sends what is typed and draws what comes back ({ event: "terminal", value: { id, text } },
+  // text null once the shell has ended). A holospace that offers none refuses the call, and the caller keeps its own.
+  const terminal = Object.freeze({
+    async open({ cols = 80, rows = 24, write, ended = () => {} }) {
+      // The shell's first words (its prompt) are sent before the answer that names the terminal: held until it is known.
+      let id = null;
+      const early = [];
+      const take = (value) => { if (value.text === null) { off(); ended(); } else if (typeof value.text === 'string') write(value.text); };
+      const off = on('terminal', (value) => { if (value === null || typeof value !== 'object') return; if (id === null) early.push(value); else if (value.id === id) take(value); });
+      let opened;
+      try { opened = await call('terminal.open', cols, rows); } catch (error) { off(); throw error; }
+      id = opened.id;
+      for (const value of early) if (value.id === id) take(value);
+      return Object.freeze({
+        id, name: typeof opened.name === 'string' ? opened.name : 'holospace',
+        input: (text) => call('terminal.input', id, String(text)).catch(() => {}),
+        resize: (toCols, toRows) => call('terminal.resize', id, toCols, toRows).catch(() => {}),
+        close: () => { off(); call('terminal.close', id).catch(() => {}); },
+      });
+    },
+  });
   const space = Object.freeze({ id: connect?.space?.id ?? null, address: connect?.space?.address ?? null, workspace, storage });
   return Object.freeze({
     space,
@@ -345,6 +370,7 @@ export function hostOverPort(port, connect, { digest = null, scope = null } = {}
     store,
     replace: (bytes) => call('replace', bytesOf(bytes)),
     run,
+    terminal,
     // The space's workspace is the store's, read-only while another tab holds its lock; when the lock moves, the files
     // the workbench has open are told, so their mark follows.
     files: Object.freeze({
@@ -364,6 +390,15 @@ export function hostOverPort(port, connect, { digest = null, scope = null } = {}
 }
 
 /** Handshake, then the host. Rejects with the handshake's error. */
+/**
+ * Says to the holospace that this editor has drawn its window: the code is open in it. A holospace that showed
+ * something in the editor's place while it loaded can take it away now. It is a statement, like hello: it asks
+ * for nothing, and a holospace that does not know it hears nothing.
+ */
+export function sayDrawn(win = globalThis) {
+  try { win.parent.postMessage({ holospaceIde: 'drawn', protocol: PROTOCOL }, '*'); return true; } catch { return false; }
+}
+
 export async function connectHost(win = globalThis, options = {}) {
   const { port, connect, origin } = await handshake(win, options);
   const host = hostOverPort(port, connect, { ...options, scope: win });

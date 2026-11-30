@@ -18,8 +18,11 @@ import { Emitter } from '@codingame/monaco-vscode-api/vscode/vs/base/common/even
 /**
  * The service override for `initialize`. `makeLine({ sink, echo, clear })` resolves a command line
  * (programs.mjs, createCommandLine) that writes through the three it is given. `seen` records each terminal made.
+ * `host`, in a holospace that offers its shell (host-channel.mjs, terminal), makes the panel that shell's screen:
+ * one terminal, the holospace's, with its commands, its files and its toolchain. Where it is refused, or there is no
+ * holospace, the panel is the Prism command line as before.
  */
-export function prismTerminal(makeLine, seen = []) {
+export function prismTerminal(makeLine, seen = [], host = null) {
   let next = 0;
   class Process extends SimpleTerminalProcess {
     constructor(id, out) {
@@ -35,6 +38,15 @@ export function prismTerminal(makeLine, seen = []) {
     }
     async start() {
       const fire = (text) => { if (text) this.out.fire(text); };
+      if (host) {
+        try {
+          this.hosted = await host.open({ cols: this.size?.[0] ?? 80, rows: this.size?.[1] ?? 24, write: fire, ended: () => fire('[the shell ended]') });
+          if (this.size) this.hosted.resize(this.size[0], this.size[1]);
+          seen.push(this);
+          setTimeout(() => this.properties.fire({ type: 'title', value: this.hosted.name }), 0);
+          return undefined;
+        } catch { this.hosted = null; /* no shell is offered here: the command line below */ }
+      }
       this.line = await makeLine({
         // A piece may end inside a character, so the decoder keeps what is unfinished for the next piece.
         // The panel acknowledges characters, in batches of 5000, so the piece is counted in characters and drained
@@ -50,7 +62,7 @@ export function prismTerminal(makeLine, seen = []) {
       this.line.editor.start();
       return undefined;
     }
-    input(data) { this.line?.editor.feed(data); }
+    input(data) { if (this.hosted) this.hosted.input(data); else this.line?.editor.feed(data); }
     /** The panel has drawn this many more characters. */
     acknowledgeDataEvent(count) {
       let left = count;
@@ -63,9 +75,9 @@ export function prismTerminal(makeLine, seen = []) {
         if (head[0] === 0) this.waiting.shift();
       }
     }
-    sendSignal() { this.line?.writer.stop(); }
-    shutdown() { this.line?.writer.stop(); }
-    resize() {}
+    sendSignal() { if (this.hosted) this.hosted.input(String.fromCharCode(3)); else this.line?.writer.stop(); }
+    shutdown() { if (this.hosted) this.hosted.close(); else this.line?.writer.stop(); }
+    resize(cols, rows) { this.size = [cols, rows]; this.hosted?.resize(cols, rows); }
     clearBuffer() {}
   }
   class Backend extends SimpleTerminalBackend {

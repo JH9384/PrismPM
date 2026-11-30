@@ -55,7 +55,7 @@ import extHostWorkerUrl from '@codingame/monaco-vscode-api/workers/extensionHost
 import editorWorkerUrl from '@codingame/monaco-vscode-api/workers/editor.worker?worker&url';
 import { LEXLEAN, registerLexLean, tokenTypes } from './lexlean-language.js';
 import { limitsSaid, replaceSaid, stoppedSaid } from './host-words.mjs';
-import { channelAsked, connectHost } from './host-channel.mjs';
+import { channelAsked, connectHost, sayDrawn } from './host-channel.mjs';
 import { prismTerminal } from './model-terminal.js';
 import { ITerminalService } from '@codingame/monaco-vscode-terminal-service-override';
 
@@ -878,7 +878,7 @@ try {
     ...getExtensionsOverride({ enableWorkerExtensionHost: true }), ...getFilesOverride(), ...getConfigurationOverride(),
     ...getWorkbenchOverride(), ...getModelOverride(), ...getLanguagesOverride(), ...getThemeOverride(), ...getMarkersOverride(),
     ...getStorageOverride(), ...getLifecycleOverride(), ...getNotificationsOverride(), ...getDialogsOverride(),
-    ...prismTerminal(commandLine, terminals),
+    ...prismTerminal(commandLine, terminals, HOST?.terminal ?? null),
     // The Explorer, so every file of the model can be opened; the keyboard shortcuts and the command palette.
     ...getExplorerOverride(), ...getKeybindingsOverride(), ...getQuickAccessOverride(),
     ...getSearchOverride(), ...getPreferencesOverride(), ...getOutlineOverride(), ...getOutputOverride(), ...getSnippetsOverride(), ...getAccessibilityOverride(),
@@ -915,6 +915,8 @@ try {
   // The file ending should be enough; if the workbench chose otherwise, say which language this is.
   if (model.getLanguageId() !== LEXLEAN) monaco.editor.setModelLanguage(model, LEXLEAN);
   state.model = { lines: model.getLineCount(), language: model.getLanguageId() };
+  // The window is drawn and the code is open in it: a holospace is told, after the frame that paints it.
+  if (HOST) requestAnimationFrame(() => requestAnimationFrame(() => { state.drawnSaid = sayDrawn(); }));
   // The terminal panel, open from the start. A test reaches its command lines through window.prismModel.terminals.
   window.prismModel.terminals = terminals;
   // The workbench's emulator for the terminal in front, so a test can read what was drawn and when.
@@ -1108,7 +1110,7 @@ try {
       const h = await library();
       const opened = await h.open(bytes.slice());
       const replayed = opened.replay ? `; ${opened.replay.passed} of ${opened.replay.total} of its examples replayed` : '';
-      state.run = { verdict: opened.verdict, error: opened.error ?? null, kind: opened.kind ?? null, stateful: opened.stateful ?? null, replay: opened.replay ?? null, sent: [], answers: [] };
+      state.run = { verdict: opened.verdict, error: opened.error ?? null, kind: opened.kind ?? null, stateful: opened.stateful ?? null, replay: opened.replay ?? null, live: opened.live === true, sent: [], answers: [] };
       if (opened.verdict !== 'verified') {
         runBox.dataset.state = 'refused';
         runVerdict.textContent = `Not run: the holo was judged "${opened.verdict}"` + (opened.error ? ` (${opened.error})` : '') + '. Nothing of it was started.';
@@ -1132,6 +1134,7 @@ try {
         running = { runner: h.run(opened), steps: [] };
         runBox.dataset.state = 'verified';
         runVerdict.textContent = `Ready to run ${opened.name ?? 'the app'}: its holo was judged verified in this tab${replayed}. Each request is one call on a fresh instance.`;
+        if (opened.live === true) runVerdict.textContent = `${opened.name ?? 'The app'} is running in this holospace; what is asked here is asked of it.`;
       }
       runForm.hidden = false;
       // The preview tab takes the app's name, and opens to the side the first time an app runs on this page.
@@ -1258,6 +1261,10 @@ try {
   try { const kept = localStorage.getItem('prism-ide-live'); if (kept !== null) liveBox.checked = kept === 'on'; } catch { /* no storage: the box as the page has it */ }
   // In an app's holospace there is no bar to switch it with: every edit that is proved runs, as a preview does.
   if (HOST) liveBox.checked = true;
+  // In an app's holospace the app it holds is running already, so its preview is open beside the code from the
+  // start, as a project's is in an editor in a browser; each proved build then takes its place. The holo is the
+  // one the holospace handed over, judged again here like any other before anything of it is shown.
+  if (HOST?.app?.holo) openRun(new Uint8Array(HOST.app.holo)).then(() => { if (running) runningLabel = APP_ADDRESS; }).catch(() => {});
   // And the build line says nothing while all is well: it is shown only for a build that did not happen ("Not built")
   // or that the holospace refused, so the code, the app and the editor's own marks are all there is.
   if (HOST) new MutationObserver(() => took.classList.toggle('problem', /^Not built/.test(took.textContent ?? '') || took.classList.contains('refused'))).observe(took, { childList: true, characterData: true, subtree: true });
@@ -1407,6 +1414,15 @@ try {
       took.append(' ' + told.text);
       // In the app's holospace the build line is shown only when the person must act: here, a build it refused.
       if (told.state.replaced) appNow = built.holo.label;
+      // The holospace now runs this build itself. The copy this page had it run, to show the change before the
+      // holospace had judged it, is given up for the one that runs there: asked for by the same bytes, the holospace
+      // hands back the app it runs (handle 0, `live`), and making its runner closes the copy. One app runs, once.
+      if (told.state.replaced && running && runningLabel === built.holo.label) {
+        try {
+          const now = await HOST.run.open(built.holo.bytes.slice());
+          if (now?.live === true && running && runningLabel === built.holo.label) { running.runner = HOST.run.runner(now); state.run.live = true; }
+        } catch { /* a holospace that does not offer it: the copy keeps answering */ }
+      }
       if (!told.state.replaced) { took.classList.add('refused', 'problem'); }
     };
     if (HOST) { if (live) askHost().catch(() => {}); else await askHost(); }

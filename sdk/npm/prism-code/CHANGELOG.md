@@ -6,6 +6,13 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.11](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.10...prism-code-v0.11.11) (2026-11-30)
+
+
+### Bugs Fixed
+
+* **prism-code:** serve() with no holospace shell no longer throws ([#941](https://github.com/UOR-Foundation/prismpm/issues/941)) ([9ef6c00](https://github.com/UOR-Foundation/prismpm/commit/9ef6c00e8dd072c18494882c0b9c8abfc50e4961))
+
 ## [0.11.10](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.9...prism-code-v0.11.10) (2026-11-30)
 
 

@@ -11,7 +11,8 @@
  *
  * <release-dir> is the site the holospace-shell pages workflow assembles: precache.json and every file it lists, and
  * ide.json. <CIDv1> is that folder added to IPFS as is:
- *   ipfs add -r -Q --cid-version 1 --raw-leaves <release-dir>
+ *   ipfs add -r -Q --cid-version 1 --raw-leaves --hash=blake3 <release-dir>
+ * (BLAKE3, the UOR content address: every block of it is then named by its BLAKE3, and a raw block's CID is its κ-label)
  * This script reads files and writes one; it fetches nothing and publishes nothing.
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';

@@ -9,6 +9,8 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { blake3, kappa } from '../src/blake3.mjs';
+import { stamp } from '../scripts/pin-bootstrap.mjs';
 
 const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
 const base32 = (bytes) => {
@@ -37,7 +39,8 @@ const varint = (n) => {
   return Buffer.from(out);
 };
 const sha256 = (b) => createHash('sha256').update(b).digest();
-const cidOf = (codec, block) => Buffer.concat([varint(1), varint(codec), varint(0x12), varint(32), sha256(block)]);
+// A CIDv1 of `block` by BLAKE3 (0x1e, the UOR content address, as prism-code pins) or sha2-256 (0x12).
+const cidOf = (codec, block, hash = 0x1e) => Buffer.concat([varint(1), varint(codec), varint(hash), varint(32), hash === 0x1e ? Buffer.from(blake3(block)) : sha256(block)]);
 const field = (n, bytes) => Buffer.concat([varint((n << 3) | 2), varint(bytes.length), bytes]);
 
 /** A gzipped ustar holding `files` (path to text). */
@@ -59,11 +62,11 @@ function tgz(files) {
 }
 
 /** A directory holding `name` (one raw leaf), as a CAR, with the directory's CID. `forge` alters the leaf after its CID is taken. */
-function carOf(name, bytes, { forge = false } = {}) {
-  const leafCid = cidOf(0x55, bytes);
+function carOf(name, bytes, { forge = false, hash = 0x1e } = {}) {
+  const leafCid = cidOf(0x55, bytes, hash);
   const link = Buffer.concat([field(1, leafCid), field(2, Buffer.from(name)), varint(3 << 3), varint(bytes.length)]);
   const dir = Buffer.concat([field(2, link), field(1, Buffer.from([8, 1]))]);
-  const dirCid = cidOf(0x70, dir);
+  const dirCid = cidOf(0x70, dir, hash);
   const section = (cid, block) => Buffer.concat([varint(cid.length + block.length), cid, block]);
   const header = Buffer.from('header');
   const leaf = forge ? Buffer.concat([bytes.subarray(0, -1), Buffer.from([bytes.at(-1) ^ 1])]) : bytes;
@@ -86,10 +89,9 @@ const FILE = 'prism-code-9.9.9.tgz';
 const PACKAGE = tgz({ 'package/bin/prism-code.mjs': "process.stdout.write('ran ' + process.argv.slice(2).join(' ') + ' via ' + process.env.PRISM_CODE_RUNNER.split(' ')[0]);\n" });
 const integrity = `sha512-${createHash('sha512').update(PACKAGE).digest('base64')}`;
 
-function stamped(cid, pinnedIntegrity = integrity) {
+function stamped(cid, { pinnedIntegrity = integrity, pinnedLabel = kappa(new Uint8Array(PACKAGE)) } = {}) {
   const at = join(mkdtempSync(join(tmpdir(), 'prism-boot-')), 'prism-init.mjs');
-  const template = readFileSync(new URL('../bootstrap/prism-init.mjs', import.meta.url), 'utf8');
-  writeFileSync(at, template.replace('@VERSION@', '9.9.9').replace('@CID@', cid).replace('@FILE@', FILE).replace('@INTEGRITY@', pinnedIntegrity));
+  writeFileSync(at, stamp({ version: '9.9.9', cid, file: FILE, integrity: pinnedIntegrity, blake3: pinnedLabel }));
   return at;
 }
 
@@ -134,11 +136,33 @@ test('a block that is not the bytes its CID names, or a tarball that is not the 
   }
   const ipfs = await gateway({ [honest.cid]: honest.car });
   try {
-    const ran = await boot(stamped(honest.cid, `sha512-${'A'.repeat(86)}==`), ipfs.origin);
+    const ran = await boot(stamped(honest.cid, { pinnedIntegrity: `sha512-${'A'.repeat(86)}==` }), ipfs.origin);
     assert.equal(ran.status, 2);
     assert.match(ran.stderr, /not the pinned npm integrity/);
     assert.equal(ran.stdout, '');
   } finally {
     await ipfs.close();
+  }
+});
+
+test('the pin is BLAKE3 first: a tarball whose κ-label is not the pinned one is never run, and sha2-256 CIDs still read', async () => {
+  const honest = carOf(FILE, PACKAGE);
+  const ipfs = await gateway({ [honest.cid]: honest.car });
+  try {
+    const ran = await boot(stamped(honest.cid, { pinnedLabel: `blake3:${'0'.repeat(64)}` }), ipfs.origin);
+    assert.equal(ran.status, 2);
+    assert.match(ran.stderr, /not the pinned BLAKE3/);
+    assert.equal(ran.stdout, '');
+  } finally {
+    await ipfs.close();
+  }
+  const sha = carOf(FILE, PACKAGE, { hash: 0x12 });
+  const old = await gateway({ [sha.cid]: sha.car });
+  try {
+    const ran = await boot(stamped(sha.cid), old.origin);
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.equal(ran.stdout, 'ran init app via node');
+  } finally {
+    await old.close();
   }
 });

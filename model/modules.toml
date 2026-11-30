@@ -594,6 +594,10 @@ path = "sdk/npm/prism-code/src/replay.mjs"
 module = "verify"
 
 [[owner]]
+path = "sdk/npm/prism-code/src/self-label.mjs"
+module = "client"
+
+[[owner]]
 path = "sdk/npm/prism-code/src/session.mjs"
 module = "containers"
 

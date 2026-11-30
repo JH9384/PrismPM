@@ -245,6 +245,9 @@ ${groupUsage()}
 The singular spellings name the same groups: prism-code container ls, image ls, volume ls
   prism-code <plugin> [args]                        run prism-<plugin> from the PATH; a built-in verb always wins
   prism-code --version | --help
+  prism-code version --json                         the version, and the BLAKE3 label of the package that is running:
+                                                    each file's label, listed in path order, labelled; check it against
+                                                    the label published for that version away from npm
 
 Options for inspect:  --json                       the whole inspection as canonical JSON
                       --format <path>              one value, by dotted path: sections[0].digest.sha256
@@ -1168,6 +1171,14 @@ async function main(argv) {
     return command ? 0 : 64;
   }
   if (command === '--version' || command === '-v' || command === 'version') {
+    // With --json, also the BLAKE3 κ-label of the package that is running (self-label.mjs), to check against the one
+    // published for this version away from npm.
+    if (rest.includes('--json')) {
+      const { packageLabel } = await import('../src/self-label.mjs');
+      const { blake3, files } = packageLabel();
+      process.stdout.write(`${JSON.stringify({ schema: 'prism-code/version/1', version, blake3, files })}\n`);
+      return 0;
+    }
     process.stdout.write(`${version}\n`);
     return 0;
   }

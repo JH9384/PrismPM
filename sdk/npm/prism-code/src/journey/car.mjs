@@ -1,13 +1,19 @@
 /**
  * A file out of a CAR, as a trustless IPFS gateway answers `/ipfs/<cid>/<path>?format=car`: the blocks from the
  * directory `cid` down the path to the file, and the file's own. Every block is taken only when its bytes hash to its
- * CID (sha2-256), and the file is rebuilt from the blocks the pinned CID reaches, so a gateway can give nothing but
- * the bytes that CID names. CIDv1 only, dag-pb directories (not sharded) and raw or dag-pb file blocks: what
- * `ipfs add --cid-version 1 --raw-leaves` writes. No dependency: it runs in Node and in a page alike.
+ * CID, and the file is rebuilt from the blocks the pinned CID reaches, so a gateway can give nothing but the bytes
+ * that CID names. The hash is BLAKE3, the UOR content address, for what prism-code pins (`ipfs add --hash=blake3`: a
+ * raw block's CID digest is then its κ-label); sha2-256, IPFS's default, is read too. CIDv1 only, dag-pb directories
+ * (not sharded) and raw or dag-pb file blocks: what `ipfs add --cid-version 1 --raw-leaves` writes. It runs in Node
+ * and in a page alike.
  */
+import { blake3 } from '../blake3.mjs';
 const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
 const RAW = 0x55;
 const DAG_PB = 0x70;
+/** The multihash codes read: BLAKE3 (32 bytes), the UOR content address, and sha2-256. */
+export const BLAKE3 = 0x1e;
+export const SHA2_256 = 0x12;
 
 const refuse = (message) => {
   throw new Error(`car: ${message}`);
@@ -44,7 +50,10 @@ function varint(bytes, at) {
 
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
-/** A binary CIDv1 at `at`: `{ codec, digest, key, end }`, sha2-256 only. */
+/**
+ * A binary CIDv1 at `at`: `{ codec, hash, digest, key, end }`, BLAKE3 or sha2-256, 32 bytes. `key` names the block
+ * by both its hash and its digest, so a digest of one hash never stands for a block named by the other.
+ */
 function readCid(bytes, at) {
   let version, codec, hash, length;
   [version, at] = varint(bytes, at);
@@ -52,16 +61,19 @@ function readCid(bytes, at) {
   [codec, at] = varint(bytes, at);
   [hash, at] = varint(bytes, at);
   [length, at] = varint(bytes, at);
-  if (hash !== 0x12 || length !== 32) refuse('only sha2-256 CIDs are read');
+  if ((hash !== BLAKE3 && hash !== SHA2_256) || length !== 32) refuse('only BLAKE3 and sha2-256 CIDs of 32 bytes are read');
   const digest = bytes.subarray(at, at + 32);
-  return { codec, digest, key: hex(digest), end: at + 32 };
+  return { codec, hash, digest, key: `${hash.toString(16)}:${hex(digest)}`, end: at + 32 };
 }
 
-/** The key (hex of the sha2-256 digest) of a CIDv1 in base32. */
+/** The key (hash and digest) of a CIDv1 in base32. */
 export const cidKey = (cid) => readCid(base32(String(cid).slice(1)), 0).key;
 
+/** The hash a CIDv1 in base32 names its bytes by: `blake3` or `sha2-256`. */
+export const cidHash = (cid) => (readCid(base32(String(cid).slice(1)), 0).hash === BLAKE3 ? 'blake3' : 'sha2-256');
+
 /** Every block of a CAR, each admitted only when its bytes hash to its CID: key to `{ codec, block }`. */
-export async function readCar(bytes, { sha256 }) {
+export async function readCar(bytes, { sha256 = webSha256 } = {}) {
   let [headerLength, at] = varint(bytes, 0);
   at += headerLength;
   const blocks = new Map();
@@ -71,7 +83,8 @@ export async function readCar(bytes, { sha256 }) {
     const end = at + length;
     const cid = readCid(bytes, at);
     const block = bytes.subarray(cid.end, end);
-    if (hex(await sha256(block)) !== cid.key) refuse('a block is not the bytes its CID names');
+    const digest = cid.hash === BLAKE3 ? blake3(block) : await sha256(block);
+    if (hex(digest) !== hex(cid.digest)) refuse('a block is not the bytes its CID names');
     blocks.set(cid.key, { codec: cid.codec, block });
     at = end;
   }

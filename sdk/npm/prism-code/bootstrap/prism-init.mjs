@@ -5,10 +5,11 @@
  *   node prism-init.mjs init <app>          then, in <app>, the commands init prints
  *
  * It asks IPFS gateways for the prism-code tarball as a CAR (the trustless gateway format), checks every block against
- * the SHA-256 its CID names, rebuilds the file from the blocks the pinned CID reaches, checks the file's npm integrity
- * (SHA-512) too, unpacks it under ~/.prism/bootstrap/<cid>/ and runs its bin with this node. A gateway is never
- * trusted: bytes that are not the pinned ones are refused, and the next gateway is asked. This file is one raw block on
- * IPFS, so its CID is the SHA-256 of its bytes: whoever has the CID can check this file with `sha256sum`.
+ * the BLAKE3 its CID names (the UOR content address; sha2-256 CIDs are read too), rebuilds the file from the blocks the
+ * pinned CID reaches, and takes it only when its BLAKE3 κ-label and its npm integrity (SHA-512) are the pinned ones. It
+ * unpacks it under ~/.prism/bootstrap/<cid>/ and runs its bin with this node. A gateway is never trusted: bytes that
+ * are not the pinned ones are refused, and the next gateway is asked. This file is one raw block on IPFS, added with
+ * BLAKE3, so its CID's digest is the BLAKE3 of its bytes: whoever has the CID can check this file with `b3sum`.
  *
  *   PRISM_IPFS_GATEWAYS   gateways to ask, in order (default: this machine's kubo, then public ones)
  */
@@ -21,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 // Written by scripts/pin-bootstrap.mjs for each release.
-const PIN = { version: '@VERSION@', cid: '@CID@', file: '@FILE@', integrity: '@INTEGRITY@' };
+const PIN = { version: '@VERSION@', cid: '@CID@', file: '@FILE@', integrity: '@INTEGRITY@', blake3: '@BLAKE3@' };
 const GATEWAYS = (process.env.PRISM_IPFS_GATEWAYS ?? 'http://127.0.0.1:8080 https://trustless-gateway.link https://ipfs.filebase.io').split(/[\s,]+/).filter(Boolean);
 const NL = String.fromCharCode(10);
 
@@ -59,7 +60,7 @@ function varint(bytes, at) {
     shift += 7;
   }
 }
-/** A binary CIDv1 at `at`: `{ codec, digest, key, end }`, sha2-256 only. */
+/** A binary CIDv1 at `at`: `{ codec, hash, digest, key, end }`, BLAKE3 (0x1e) or sha2-256 (0x12), 32 bytes. */
 function readCid(bytes, at) {
   let version, codec, hash, length;
   [version, at] = varint(bytes, at);
@@ -67,11 +68,14 @@ function readCid(bytes, at) {
   [codec, at] = varint(bytes, at);
   [hash, at] = varint(bytes, at);
   [length, at] = varint(bytes, at);
-  if (hash !== 0x12 || length !== 32) die('only sha2-256 CIDs are pinned');
+  if ((hash !== 0x1e && hash !== 0x12) || length !== 32) die('only BLAKE3 and sha2-256 CIDs of 32 bytes are pinned');
   const digest = bytes.subarray(at, at + 32);
-  return { codec, digest, key: Buffer.from(digest).toString('hex'), end: at + 32 };
+  return { codec, hash, digest, key: `${hash.toString(16)}:${Buffer.from(digest).toString('hex')}`, end: at + 32 };
 }
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest();
+
+// ----- BLAKE3, the UOR content address: prism-code's own src/blake3.mjs, inlined when this file is stamped -----
+// @BLAKE3_SOURCE@
 
 // ----- CAR: every block, admitted only when its bytes hash to its CID -----
 function readCar(bytes) {
@@ -84,7 +88,8 @@ function readCar(bytes) {
     const end = at + length;
     const cid = readCid(bytes, at);
     const block = bytes.subarray(cid.end, end);
-    if (!sha256(block).equals(Buffer.from(cid.digest))) throw new Error('a block is not the bytes its CID names');
+    const digest = cid.hash === 0x1e ? blake3(block) : sha256(block);
+    if (!Buffer.from(digest).equals(Buffer.from(cid.digest))) throw new Error('a block is not the bytes its CID names');
     blocks.set(cid.key, { codec: cid.codec, block });
     at = end;
   }
@@ -151,6 +156,7 @@ async function fetchVerified() {
       // A trustless gateway sends a CAR, checked block by block; another sends the file, held to the integrity alone.
       const car = /application\/vnd\.ipld\.car/.test(response.headers.get('content-type') ?? '');
       const bytes = car ? fileOf(readCar(body), root.key, PIN.file) : Buffer.from(body);
+      if (kappa(bytes) !== PIN.blake3) throw new Error('the file is not the pinned BLAKE3 κ-label');
       if (integrityOf(bytes) !== PIN.integrity) throw new Error('the file is not the pinned npm integrity');
       return bytes;
     } catch (error) {
@@ -198,7 +204,7 @@ const bin = join(dir, 'package', 'bin', 'prism-code.mjs');
 // The kept tarball is checked again on every run, and what runs is unpacked from it each time: a file on disk that
 // was changed after it was unpacked is never what runs.
 let bytes = existsSync(file) ? readFileSync(file) : null;
-if (!bytes || integrityOf(bytes) !== PIN.integrity) {
+if (!bytes || kappa(bytes) !== PIN.blake3 || integrityOf(bytes) !== PIN.integrity) {
   process.stderr.write(`prism-init: fetching prism-code ${PIN.version} from IPFS (${PIN.cid}); every block is checked against its CID${NL}`);
   bytes = await fetchVerified();
   mkdirSync(dir, { recursive: true });

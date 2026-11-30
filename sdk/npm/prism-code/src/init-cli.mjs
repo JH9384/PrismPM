@@ -186,6 +186,10 @@ export async function runInit(argv, { out = process.stdout, err = process.stderr
   const page = writeStarterPage(join(directory, APP_FOLDER));
   const template = canonicalTemplate();
   out.write(`Creating ${name} in ${directory}\n`);
+  // Which prism-code made it, by the BLAKE3 label of the package that is running (self-label.mjs): the one to compare
+  // with the label published for this version away from npm.
+  const { packageLabel } = await import('./self-label.mjs');
+  out.write(`  prism-code ${VERSION.padEnd(11)} ${packageLabel().blake3}, the package that is running\n`);
   out.write(`  prism.toml             application ${name} 0.1.0, no capabilities granted\n`);
   out.write(`  the canonical template ${made.written.length + made.kept.length} files of ${template.repository}, ${made.label}\n`);
   out.write(`  ${`${APP_FOLDER}/src/`.padEnd(22)} the model to edit, module ${appNames(name).module}: grow its one claim into your app\n`);

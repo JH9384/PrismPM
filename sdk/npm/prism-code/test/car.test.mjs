@@ -43,3 +43,26 @@ test('a block that is not its CID\'s bytes is refused, and a missing one stops t
   const partial = await readCar(car([[0x70, root], [0x70, sub], [0x70, fileNode], [0x55, one]]), { sha256: webSha256 });
   assert.throws(() => fileAt(partial, cidKey(cid), 'a/b.txt'), /lacks a block/);
 });
+
+test('BLAKE3 CIDs, the UOR content address: blocks checked by BLAKE3, and a raw block\'s CID digest is its κ-label', async () => {
+  const { blake3, kappa } = await import('../src/blake3.mjs');
+  const { cidHash } = await import('../src/journey/car.mjs');
+  const b3cid = (codec, block) => Buffer.concat([varint(1), varint(codec), varint(0x1e), varint(32), Buffer.from(blake3(block))]);
+  const leaf = Buffer.from('a file named by its BLAKE3');
+  const dir = node([['f.txt', b3cid(0x55, leaf), leaf.length]]);
+  const rootCid = `b${base32(b3cid(0x70, dir))}`;
+  const section3 = (codec, block) => { const c = b3cid(codec, block); return Buffer.concat([varint(c.length + block.length), c, block]); };
+  const car3 = Buffer.concat([varint(6), Buffer.from('header'), section3(0x70, dir), section3(0x55, leaf)]);
+  assert.equal(cidHash(rootCid), 'blake3');
+  assert.equal(cidHash(cid), 'sha2-256');
+  const blocks = await readCar(car3);
+  assert.equal(Buffer.from(fileAt(blocks, cidKey(rootCid), 'f.txt')).toString(), 'a file named by its BLAKE3');
+  // The leaf's CID digest is the file's κ-label.
+  assert.equal(`blake3:${Buffer.from(b3cid(0x55, leaf).subarray(4)).toString('hex')}`, kappa(new Uint8Array(leaf)));
+  // A forged block under a BLAKE3 CID is refused.
+  const forged = Buffer.from(car3);
+  forged[forged.lastIndexOf(leaf)] ^= 1;
+  await assert.rejects(readCar(forged), /a block is not the bytes its CID names/);
+  // A sha2-256 digest does not stand for a block named by BLAKE3: the keys differ by hash.
+  assert.notEqual(cidKey(rootCid).split(':')[0], cidKey(cid).split(':')[0]);
+});

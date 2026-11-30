@@ -1,0 +1,1 @@
+{ "kib": 5, "reason": "BLAKE3 throughout: the label of the package that is running (self-label.mjs, version --json, init says it), and the CAR reader checking BLAKE3 blocks (about 4.4 KiB)" }

@@ -179,6 +179,7 @@
   "src/push-pull.mjs",
   "src/replay-cli.mjs",
   "src/replay.mjs",
+  "src/self-label.mjs",
   "src/session.mjs",
   "src/sha256.mjs",
   "src/signing.mjs",

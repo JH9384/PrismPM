@@ -205,3 +205,23 @@ test('run serves the pinned release\'s IDE from IPFS beside the page, each file 
     await ipfs.close();
   }
 });
+
+test('a gateway that throttles (429) is asked again after its Retry-After, up to three times, before the next', { timeout: 60000 }, async () => {
+  const { fetchFromIpfs } = await import('../src/journey/ipfs.mjs');
+  const bytes = new TextEncoder().encode('pinned bytes');
+  const label = kappa(bytes);
+  const answer = (status) => new Response(status === 200 ? bytes : null, { status, headers: { 'retry-after': '1' } });
+  const fake = (statuses) => {
+    const asked = [];
+    return { asked, fetch: async (url) => (asked.push(String(url)), answer(statuses[Math.min(asked.length - 1, statuses.length - 1)])) };
+  };
+  const env = { PRISM_IPFS_GATEWAYS: 'http://127.0.0.1:1' };
+  const busy = fake([429, 429, 200]);
+  const got = await fetchFromIpfs(PINNED_OBJECTS_CID, 'x', { env, fetch: busy.fetch, admit: (b) => kappa(b) === label });
+  assert.deepEqual(Buffer.from(got.bytes), Buffer.from(bytes));
+  assert.equal(busy.asked.length, 3);
+  const never = fake([429]);
+  const none = await fetchFromIpfs(PINNED_OBJECTS_CID, 'x', { env, fetch: never.fetch, admit: (b) => kappa(b) === label });
+  assert.equal(none.bytes, null);
+  assert.equal(never.asked.length, 4, 'one request and three more, then the next gateway');
+});

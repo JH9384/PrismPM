@@ -173,6 +173,11 @@
     },
     {
       "kind": "verb",
+      "place": "prism-code version",
+      "name": "version"
+    },
+    {
+      "kind": "verb",
       "place": "prism-code auth login",
       "name": "login"
     },

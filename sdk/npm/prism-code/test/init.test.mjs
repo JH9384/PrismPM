@@ -221,3 +221,17 @@ test('init says when an older prism-code above the folder would answer a bare np
   assert.match(steps, /prism-code 0\.10\.1 is installed in .*a bare `npx prism-code` here runs it/);
   assert.doesNotMatch(nextSteps('app'), /Note:/);
 });
+
+test('next steps run prism-code again from where npx fetched it, when that was not the npm registry', async () => {
+  const { installedFrom, nextSteps } = await import('../src/init.mjs');
+  const url = 'http://127.0.0.1:8080/ipfs/bafybeibnuijnquh62jtpfmquqmzpkglswt7s53nw7bz37z65gq2vz2bzxu/prism-code.tgz';
+  const lock = (resolved) => () => JSON.stringify({ packages: { 'node_modules/prism-code': { resolved } } });
+  assert.equal(installedFrom({ packageDir: '/x/node_modules/prism-code', readText: lock(url) }), url);
+  assert.equal(installedFrom({ packageDir: '/x/node_modules/prism-code', readText: lock('https://registry.npmjs.org/prism-code/-/prism-code-0.11.8.tgz') }), null);
+  // A mirror of the registry is a registry too: npx asks it by name and version.
+  assert.equal(installedFrom({ packageDir: '/x/node_modules/prism-code', readText: lock('http://127.0.0.1:4873/prism-code/-/prism-code-0.11.9.tgz') }), null);
+  assert.equal(installedFrom({ packageDir: '/x', readText: () => { throw new Error('no file'); } }), null);
+  assert.equal(installedFrom({ packageDir: '/x/node_modules/prism-code', readText: lock('http://h/a b;rm') }), null);
+  assert.match(nextSteps('app', { from: url }), new RegExp(`npx ${url.replace(/[.?/]/g, '\$&')} check --json`));
+  assert.match(nextSteps('app', { from: null }), /npx prism-code@\d+\.\d+\.\d+ check --json/);
+});

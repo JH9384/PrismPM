@@ -1,0 +1,1291 @@
+{
+ "schema": "prism-code/holospace-release-pin/1",
+ "repository": "Hologram-Technologies/holospace-shell",
+ "commit": "7eaf742bc8831ffbd144c2d20ea2462f7b980916",
+ "version": "70cb4fafb43a74d1",
+ "cid": "bafybeidqxfdhs2jshww3iqxw7gia73aihbcktmkhmri7ucncoqjvl2dl3a",
+ "adjusted": [
+  "ide.json: names Prism IDE blake3:176dd86d2311… at https://www.uor.foundation/prism/ide/",
+  "space.html: frame-src also admits https://www.uor.foundation, where that IDE is served"
+ ],
+ "files": [
+  {
+   "path": "adopt.mjs",
+   "bytes": 5264,
+   "blake3": "blake3:8f9748304898dc65eee0e06e86b12465bf3729ef33c63f29b2410aab14ffcc34"
+  },
+  {
+   "path": "backing.mjs",
+   "bytes": 11731,
+   "blake3": "blake3:8360a9b5acb08247942d21414459bcf416e21cca0bb8ece5954676da9b0a3cb9"
+  },
+  {
+   "path": "dev.mjs",
+   "bytes": 7049,
+   "blake3": "blake3:1753462499de4b07ca6041c8dc6c24c77e5a1e1d026ef2204aa2c33a6ce4596b"
+  },
+  {
+   "path": "events.mjs",
+   "bytes": 2247,
+   "blake3": "blake3:4dac0cd60fcdb1c4b27a68dd2d76ea523889e96fb82ac728815b416c51f88014"
+  },
+  {
+   "path": "fixtures/Calculator.holo",
+   "bytes": 24801,
+   "blake3": "blake3:4efe02106778d44a469cc0fc8f6998167af7c9075a3ac605c150098c0f5243bb"
+  },
+  {
+   "path": "fixtures/Calculator.v5.holo",
+   "bytes": 23885,
+   "blake3": "blake3:f8aed8f2c159cf6a27421aa6271bf4c3e66826bf307647d53a563d6400962ec5"
+  },
+  {
+   "path": "fixtures/Calculator.v5.signed.holo",
+   "bytes": 25321,
+   "blake3": "blake3:38d86c4f84b90de7afbf65694919718972993c87d444ab86e3fb488b7694daa7"
+  },
+  {
+   "path": "fixtures/Calculator.v6.holo",
+   "bytes": 23885,
+   "blake3": "blake3:882e9127273760c776a0a4d38f3228e3f8c14e7b1d0f51f7e75d4341ece1b384"
+  },
+  {
+   "path": "fixtures/PaymentApproval.v5.holo",
+   "bytes": 24599,
+   "blake3": "blake3:b467ee859fa40b32a394574355b99863304aa1a731803043d43797045f8e4c08"
+  },
+  {
+   "path": "fixtures/SessionProbe.holo",
+   "bytes": 15041,
+   "blake3": "blake3:751d98dbf66341e06d17394274baf52f2a0fb81bc121da1d1f11e74a0428891b"
+  },
+  {
+   "path": "fixtures/capability-gate.holo",
+   "bytes": 25716,
+   "blake3": "blake3:535855b3a6b188b0aa7ced83716fc55ea31f0706e9ad1636ea99379c0ad4833a"
+  },
+  {
+   "path": "fixtures/evaluator-loan.holo",
+   "bytes": 43113,
+   "blake3": "blake3:46fe9d361184740a3bd169f98455bc7707933019957c8e17b60d213fcec74f31"
+  },
+  {
+   "path": "fixtures/evaluator-seat.holo",
+   "bytes": 64256,
+   "blake3": "blake3:ac6b0dcfe3f24904b6a9d8ca60ce255907788beda6d2f780f74963d918e2768b"
+  },
+  {
+   "path": "fixtures/holo-linux-desktop.holo",
+   "bytes": 392353,
+   "blake3": "blake3:d0820927f0a44635ef7c0320813e1c1c439e02e56c804621adf38bcacfaf72d4"
+  },
+  {
+   "path": "fixtures/holo-linux.holo",
+   "bytes": 392262,
+   "blake3": "blake3:bf862616226dc454e2ae7c2ab2b0696d867289df922ae068ad1c2f4e8c1c065b"
+  },
+  {
+   "path": "fixtures/http/Cargo.lock",
+   "bytes": 854,
+   "blake3": "blake3:cd6bacb80f7fab395de0af66efc328603facf26753174fe75336f2ab32c0f90c"
+  },
+  {
+   "path": "fixtures/http/Cargo.toml",
+   "bytes": 367,
+   "blake3": "blake3:b0ece1b366ebe088dd810ae41a68343ce287a856c642cb6992adf3a98a37dc6b"
+  },
+  {
+   "path": "fixtures/http/build.mjs",
+   "bytes": 3191,
+   "blake3": "blake3:2bf69957ab8da0752c3aef255246d2df9f34841443b2e7b2b1714e8928fc6b1f"
+  },
+  {
+   "path": "fixtures/http/fixtures.json",
+   "bytes": 540,
+   "blake3": "blake3:cee7dcccb4b0fbf38725cf1526e807d974ad8b4dae4dff844eb14f781c4be4d6"
+  },
+  {
+   "path": "fixtures/http/one.wasm",
+   "bytes": 100267,
+   "blake3": "blake3:b4411cad7aceb84d4e89086b72fb9a34a950d614d9f69e313648148d81b3ea8d"
+  },
+  {
+   "path": "fixtures/http/rust-toolchain.toml",
+   "bytes": 79,
+   "blake3": "blake3:d4f385ee1801045347e39de924a52c532bf133ef0f21f6903a10f4c8e1032e0c"
+  },
+  {
+   "path": "fixtures/http/src/lib.rs",
+   "bytes": 5416,
+   "blake3": "blake3:904e7a28b4a672add5529733ef199b688c4e31bcf683a9f62af3120876f8606d"
+  },
+  {
+   "path": "fixtures/http/two.wasm",
+   "bytes": 100267,
+   "blake3": "blake3:af9ce3870298da39f8b2d7d627fcc9f9822a1153338f98f2c6006551ec4a9357"
+  },
+  {
+   "path": "fixtures/loan.v6.holo",
+   "bytes": 42834,
+   "blake3": "blake3:87d43e2c7c64eb2d3f2221fc5aeb677a3dfa3829bde0eed3af4759ee607784b2"
+  },
+  {
+   "path": "fixtures/old-toolchain/README.md",
+   "bytes": 833,
+   "blake3": "blake3:cca41c9b50d1682670c262b5eb10331a5114bb2d19e4ec63561ab62994ece6a3"
+  },
+  {
+   "path": "fixtures/old-toolchain/app.holo",
+   "bytes": 28472,
+   "blake3": "blake3:8e7162368c1a905afa238a9784002b9f8133214de410662c56a4de0c038b3599"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/lake-manifest.json",
+   "bytes": 136,
+   "blake3": "blake3:89f544bb9702a81acc0f67cf3126eebaef35a3e5a6fb1c1317307cbc16c9e6e0"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/lakefile.toml",
+   "bytes": 137,
+   "blake3": "blake3:acb59d42b9b85bfeea4c176bea0d8ef1ba969e9ed128a1e547f8833f926c613b"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-component-kind.toml",
+   "bytes": 356,
+   "blake3": "blake3:4a4bc16735c757b172894de566d90dba79111b82c84a61d462e98337b8a819eb"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-component.toml",
+   "bytes": 337,
+   "blake3": "blake3:52950b3b48641290ee98f3c8c51ad3b559a95af4b0cbbffc91413d76a4887702"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-concern.toml",
+   "bytes": 329,
+   "blake3": "blake3:d898f1cc969794979d3ddbfe775c045db610b8cd726d1beeb1e7f3b739e78a50"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-edge-kind.toml",
+   "bytes": 336,
+   "blake3": "blake3:5a9fcb6ce67bc90c23a85894eff6880e32279a38736ce4730c83f89a3e66a801"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-edge.toml",
+   "bytes": 317,
+   "blake3": "blake3:e4aae1723653d9946c612c6db3200b8a44a96028afa777658a25e57e8bb4bb14"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-model-kind.toml",
+   "bytes": 339,
+   "blake3": "blake3:bc6887937582c55467774bc4d215f25fd122351040fb6c1c1279e9c518723583"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-stakeholder.toml",
+   "bytes": 331,
+   "blake3": "blake3:fc78ad0d0cd19654ecc8d36fd3b8388ff4143f8e2920f06671fcd65205b112fe"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-standard-reference.toml",
+   "bytes": 359,
+   "blake3": "blake3:376d19b54f6ea4c684484fb8ff9c4310ae7f706ff9f743a50f95f622d10cb1f6"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-text-application-model.toml",
+   "bytes": 382,
+   "blake3": "blake3:5c19851f5484a241558f9f9b3ec607bbf0efdf62e85641d27418766fee1da499"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-view-class.toml",
+   "bytes": 339,
+   "blake3": "blake3:8e88521ae744d278faa06619b06202478d74cfe4fd09645d77d899802950baba"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-view.toml",
+   "bytes": 316,
+   "blake3": "blake3:8c30c3bf8c69ffa7d1a9b674d7b7ad74c04aaecba35b2410fd3b1225c0911c9f"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-viewpoint-class.toml",
+   "bytes": 359,
+   "blake3": "blake3:b69ffb95eab6bc1d61698824a061e7588b51a328c4abc17e1aabb5f8206b53f9"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/arch-viewpoint.toml",
+   "bytes": 336,
+   "blake3": "blake3:43c48d94ac315d5856828421b75313ac07a19c04db3bf15e4ec2e42a94166ee9"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/holo-flat-validation-input.toml",
+   "bytes": 369,
+   "blake3": "blake3:35371daf1aed0d5725dc812adb866120b1a49ed032e72b2d63a82ad6876e322b"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/holo-normalized-model.toml",
+   "bytes": 358,
+   "blake3": "blake3:fb32df41e2a4b6e46491965e6077d6c9015510b1455b7ef3e261941a7e83f65e"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/holo-standards-profile.toml",
+   "bytes": 360,
+   "blake3": "blake3:08caae8b8b501db289a2397e957cd4919e2b7a9f3b896f432e850ca63c1dee59"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/prism-bounded-byte-buffer.toml",
+   "bytes": 360,
+   "blake3": "blake3:b91625c04c95724a03265184da547f9d3767f9d2e9c7b8e301a78a23252cb6dc"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/prism-browser-system-model.toml",
+   "bytes": 378,
+   "blake3": "blake3:1b92d391db52bec0a5b8838ca4696e42cb35e6c0617df85e096ec15e2e4f005f"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/prism-production-system-model.toml",
+   "bytes": 367,
+   "blake3": "blake3:43fb9df6162cbbd269740235fb4f5eb6cd975aac6de4bdc943882db6aa6492c8"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/entries/prism-unicode-text-codec.toml",
+   "bytes": 349,
+   "blake3": "blake3:34a90b8c3aae544b714175b0162c00b72345d4d6337327152727113ce98aa6f2"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/language/prism.arch/lexicon.toml",
+   "bytes": 169,
+   "blake3": "blake3:64e10d507af387ea5b472587b1f2acd0b6060461b0a8cdcf97415aa5414423bc"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/lean-toolchain",
+   "bytes": 25,
+   "blake3": "blake3:1b0f23da1d5148a0a39a74869f8dab76a2981fcfe811492878ef814bb8c6dcce"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/lexlean.lock",
+   "bytes": 1959,
+   "blake3": "blake3:4e0157deb4e613f655d19461ab1aeedd0270b067ce1d9cf21bf6845b9c2c3d06"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/lexlean.toml",
+   "bytes": 756,
+   "blake3": "blake3:e5c9d9d136f76db8de801371db420fdb3ba1baaae4f1372a96caa3ec56c5c290"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/prismpm.toml",
+   "bytes": 191,
+   "blake3": "blake3:dae48f0947750d91639a877aa59d9f01fd279a83e288682d21a540dd1b5f638d"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/project.json",
+   "bytes": 1408,
+   "blake3": "blake3:f2af65e00d309f39c6ecd7d3d3cc1caa895aa9ddd362a65088a479963b5c9e0e"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/src/Contract.lex.tex",
+   "bytes": 15157,
+   "blake3": "blake3:2f53eb94312f866e7fb1d3837f581076556d662c4ddf118cb98c674fcd7e3789"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/src/Foundation/Bytes.lex.tex",
+   "bytes": 1494,
+   "blake3": "blake3:a290811dc62988371714d20b402453bcf93981f28dd27e3d87a6c169ffd23a90"
+  },
+  {
+   "path": "fixtures/old-toolchain/model/src/Foundation/View/Text/V1/Model.lex.tex",
+   "bytes": 1739,
+   "blake3": "blake3:d418633e309b95d421cf787e713798dfdf6bf5b155b3bd2cda98b43cb538be70"
+  },
+  {
+   "path": "fixtures/signed/Calculator.signed.holo",
+   "bytes": 30727,
+   "blake3": "blake3:bb53ccdde349ca82e6d91862b8fbbbf138abe632c80bb2315f72c728b9ebef81"
+  },
+  {
+   "path": "fixtures/signed/PaymentApproval.mismatch.holo",
+   "bytes": 33525,
+   "blake3": "blake3:ed5ba35d9a250edf981f12884dd44b93463ba6db58af80cf4725b539796cae50"
+  },
+  {
+   "path": "fixtures/signed/PaymentApproval.signed.holo",
+   "bytes": 31441,
+   "blake3": "blake3:19ee7fe1f0b2650c04edc73882a0f0ef9cde23309bad5ed913325a0f8e99bd73"
+  },
+  {
+   "path": "fixtures/signed/signer.pub.pem",
+   "bytes": 178,
+   "blake3": "blake3:063b8b59eab99edda5fdc872ce88b40ab041e435401fe06b08afbb9c3da20ae5"
+  },
+  {
+   "path": "fixtures/signed/stranger.pub.pem",
+   "bytes": 178,
+   "blake3": "blake3:fc74ba1a1bda4e18afaa39cfe2f65e0bca7b472acc06a953860bdc8b59039043"
+  },
+  {
+   "path": "fixtures/sigstore/adapter-compose-image-index.json",
+   "bytes": 493,
+   "blake3": "blake3:78b415d4ed9bb55b2b9c6336aefe1008b13e4c96a499431d83e94f63d78281ae"
+  },
+  {
+   "path": "fixtures/sigstore/adapter-compose-linux-amd64.sbom-manifest.json",
+   "bytes": 1470,
+   "blake3": "blake3:cfef4ffa0cbe48a82f5962d1201b39821f099667da5b9e5fe472e2de873b874f"
+  },
+  {
+   "path": "fixtures/sigstore/adapter-compose-linux-amd64.sbom.sigstore.json",
+   "bytes": 11109,
+   "blake3": "blake3:40add14acef28925d7d4810ece40a67c8a50593330628f1bf0b8209e9032e405"
+  },
+  {
+   "path": "fixtures/sigstore/adapter-compose-provenance.sigstore.json",
+   "bytes": 11369,
+   "blake3": "blake3:d531c11345befd42065a6252270a3c111b450c185153481c0535668b50dd54a2"
+  },
+  {
+   "path": "fixtures/sigstore/rekor2-dsse-happy-path/README",
+   "bytes": 565,
+   "blake3": "blake3:a45f2995788c7f4757b8cb8f3a0b979a5d84de71553e084c666fa10c129b3842"
+  },
+  {
+   "path": "fixtures/sigstore/rekor2-dsse-happy-path/a.txt",
+   "bytes": 109,
+   "blake3": "blake3:2f818f31a41b12b47794dee32b3484ab3b568968afc59949e336e387bacd5e95"
+  },
+  {
+   "path": "fixtures/sigstore/rekor2-dsse-happy-path/bundle.sigstore.json",
+   "bytes": 11153,
+   "blake3": "blake3:8de855aabc7952fdf1f1586539c9098fa32a90de1c5f102fe5fc89bacde96f27"
+  },
+  {
+   "path": "fixtures/sigstore/rekor2-dsse-happy-path/trusted_root.json",
+   "bytes": 8250,
+   "blake3": "blake3:d914b2c334c376bfe70a6ad7ff19acca127d00a52ded4f9e330d099399278773"
+  },
+  {
+   "path": "fixtures/sources.signatures.json",
+   "bytes": 5142,
+   "blake3": "blake3:f100cbe7e1c30ce074747cf6040e3b215222d521c70f4d31f1f6266633755fc1"
+  },
+  {
+   "path": "fixtures/template.proof.holo",
+   "bytes": 179043,
+   "blake3": "blake3:e775ec187a948708664edf88202264b014ff747bf42d6c53dc003a225910c595"
+  },
+  {
+   "path": "fixtures/wasi/Cargo.lock",
+   "bytes": 167,
+   "blake3": "blake3:4f589d5ad938c66518f4f8e6cde56bd37ce2167e8d3ed2c75d423d9050ae187b"
+  },
+  {
+   "path": "fixtures/wasi/Cargo.toml",
+   "bytes": 201,
+   "blake3": "blake3:0614e9ba3e421cc34a7f26ba9d156cbc7ad92277fe472231a45fdcba31f9f8d7"
+  },
+  {
+   "path": "fixtures/wasi/build.mjs",
+   "bytes": 2599,
+   "blake3": "blake3:cabb7849105691f34bad1ab22712f739bd1d80ab851696537ba037d224ed6cf2"
+  },
+  {
+   "path": "fixtures/wasi/fixtures.json",
+   "bytes": 555,
+   "blake3": "blake3:8692f0ad0169744fd0eab1375f6351affdd3d818c18585a52c4c445c542f2ed0"
+  },
+  {
+   "path": "fixtures/wasi/probe.wasm",
+   "bytes": 138796,
+   "blake3": "blake3:1599dbd96485f313c34f98b76433e6d53d47a57d85a4aae03f0bfb1e848bcdf8"
+  },
+  {
+   "path": "fixtures/wasi/rust-toolchain.toml",
+   "bytes": 79,
+   "blake3": "blake3:d4f385ee1801045347e39de924a52c532bf133ef0f21f6903a10f4c8e1032e0c"
+  },
+  {
+   "path": "fixtures/wasi/sockets.wasm",
+   "bytes": 125580,
+   "blake3": "blake3:4991934b46c5e27bc9e2a171e8002d7a125fee3752ab6309b7b986631a057773"
+  },
+  {
+   "path": "fixtures/wasi/src/bin/probe.rs",
+   "bytes": 3527,
+   "blake3": "blake3:2dc4e12721f1600eaf0ed1915775190e7d7aa7e26d747306d1c9c27c6d5e51c2"
+  },
+  {
+   "path": "fixtures/wasi/src/bin/sockets.rs",
+   "bytes": 276,
+   "blake3": "blake3:4bf2d649f13e8c3817edfcdf7514b397d4c5eac606c3f861f52e8874e84ee5f7"
+  },
+  {
+   "path": "fixtures/wasi/src/bin/tty.rs",
+   "bytes": 1671,
+   "blake3": "blake3:b6a67f17bfe794925eee9f60513d87cff8c1c5866d3e8e85c0b3710f8f4c6726"
+  },
+  {
+   "path": "fixtures/wasi/tty.wasm",
+   "bytes": 84898,
+   "blake3": "blake3:f9a8e8338e7d25fd7dca71f894e1d5f345a30b59b7066e1428ff6c1f0af0c85e"
+  },
+  {
+   "path": "frame/mount.mjs",
+   "bytes": 2231,
+   "blake3": "blake3:1f2299fde001d50a534c2bfe9193c17dde71824658f40eb284d2783f7ce74769"
+  },
+  {
+   "path": "frame/published/03cee6c658dce4a4eed6aeb640ea3dd02ba79b5402066c2c7fff8ffd52a072ef/prism-id.mjs",
+   "bytes": 96780,
+   "blake3": "blake3:7a624fb60fe5987ec492502c711db3ba97debab7b579c16d5b47ca864092a28c"
+  },
+  {
+   "path": "frame/published/2bf2116307d11dd9ebcffe88bb27f7eafea352ad2abb51af48cfa7eb415629c3/prism-frame.mjs",
+   "bytes": 65356,
+   "blake3": "blake3:0bf7a4b302485d28fcd70be3442fb57251277e466b92437bb8d029aa69eaef17"
+  },
+  {
+   "path": "frame/published/backdrops/0wFwSZn6I-I-thumb.jpg",
+   "bytes": 5741,
+   "blake3": "blake3:2fb225a64a08102cfaa8f8092b034cf679f3cbcd7ffc8de01064f78ae6afe3e7"
+  },
+  {
+   "path": "frame/published/backdrops/0wFwSZn6I-I.jpg",
+   "bytes": 93706,
+   "blake3": "blake3:a2eff536636714070c2284fdaca63e72165b6c6776a7efc5a250f83375eedeb4"
+  },
+  {
+   "path": "frame/published/backdrops/9wH624ALFQA-thumb.jpg",
+   "bytes": 13783,
+   "blake3": "blake3:611cf479fe7d724d686b2d3f6d3cf020b9e54538f818607a5739da9745925f19"
+  },
+  {
+   "path": "frame/published/backdrops/9wH624ALFQA.jpg",
+   "bytes": 317653,
+   "blake3": "blake3:948d39f6d7c0c3378d257bb2730c46979ea4d4a81e48be7462b6f3373ea36b47"
+  },
+  {
+   "path": "frame/published/backdrops/E0AHdsENmDg-thumb.jpg",
+   "bytes": 11838,
+   "blake3": "blake3:540119de00873c14b2960588bc01d04ead4b08a518bff8e9527f24134302cfb3"
+  },
+  {
+   "path": "frame/published/backdrops/E0AHdsENmDg.jpg",
+   "bytes": 360255,
+   "blake3": "blake3:43fbfe67c1ba1b0d23514467df8e8937679733d9bcc42bdae458aceea509aca6"
+  },
+  {
+   "path": "frame/published/backdrops/Q1p7bh3SHj8-thumb.jpg",
+   "bytes": 9825,
+   "blake3": "blake3:d9f50131f7eed379e6672d5d2432529d548f9513dd81669b19a29bbe2cc2ac3a"
+  },
+  {
+   "path": "frame/published/backdrops/Q1p7bh3SHj8.jpg",
+   "bytes": 160923,
+   "blake3": "blake3:8859a9328dddeb8ee6e5682e0e63bdc865f4513d12698ae0abf38d1501512b51"
+  },
+  {
+   "path": "frame/published/backdrops/RF4p4rTM-2s-thumb.jpg",
+   "bytes": 9947,
+   "blake3": "blake3:75be0f6676d63cafe59fd1e359183de0e67378f2c6dc68710cb59f541d4be9ca"
+  },
+  {
+   "path": "frame/published/backdrops/RF4p4rTM-2s.jpg",
+   "bytes": 172690,
+   "blake3": "blake3:bd35c918b12dc02035cf2bbc21da114b8774f7b24f7127138bbb925ed3f2feb8"
+  },
+  {
+   "path": "frame/published/backdrops/cZgVpseeazg-thumb.jpg",
+   "bytes": 7178,
+   "blake3": "blake3:ced4c6971d3c1cb6a13b89db89551b7ba437ae5173d16a9a99b83d2494b45c73"
+  },
+  {
+   "path": "frame/published/backdrops/cZgVpseeazg.jpg",
+   "bytes": 146887,
+   "blake3": "blake3:02aefeea910f061b16a796ac9ec4469bfc1542ab39047baed8c11e01fb7984a7"
+  },
+  {
+   "path": "frame/published/backdrops/oMcTmNHclZI-thumb.jpg",
+   "bytes": 7017,
+   "blake3": "blake3:e547d7302f5575164c020d3f2e677cdb99e51ebf31d7ef313af5a4ababc4f2ea"
+  },
+  {
+   "path": "frame/published/backdrops/oMcTmNHclZI.jpg",
+   "bytes": 124610,
+   "blake3": "blake3:6942ee92db8ca108351b542b969287d2e151e10a76f7e24b697b03364e0e4c4f"
+  },
+  {
+   "path": "frame/published/backdrops/qtRF_RxCAo0-thumb.jpg",
+   "bytes": 11844,
+   "blake3": "blake3:9209c2eb757b8908eb94186d9151f993c0bdc1b6de90b0237211281fae69e21b"
+  },
+  {
+   "path": "frame/published/backdrops/qtRF_RxCAo0.jpg",
+   "bytes": 302257,
+   "blake3": "blake3:4215adac9e6bba4471ee3ca08341837e8cf4a3a6f0f07e0f402ef9e54103d2be"
+  },
+  {
+   "path": "frame/published/backdrops/t7EL2iG3jMc-thumb.jpg",
+   "bytes": 7634,
+   "blake3": "blake3:9fd78ee24f66a74d39718a790171118fee0abd00e4a7579bf62aa39127caff15"
+  },
+  {
+   "path": "frame/published/backdrops/t7EL2iG3jMc.jpg",
+   "bytes": 142982,
+   "blake3": "blake3:c44bccf69c096105b7c67c9b45c0872cb7181a7cc855e3ff02071b0c50354668"
+  },
+  {
+   "path": "frame/published/current.json",
+   "bytes": 327,
+   "blake3": "blake3:2f495efc5333c1aa5d9e53d8b88c92aa73bce76cdd68769af51395450c9e894e"
+  },
+  {
+   "path": "frame/published/dad1b484a4f587987c44c9aef050fbca77078b260a5699acb2ad82658ce4c0b0/prism-panels.mjs",
+   "bytes": 63250,
+   "blake3": "blake3:30a61365afff1a3b3515b87ed6b628d054304dd18d6ca7c168969eae4609e97c"
+  },
+  {
+   "path": "hash.mjs",
+   "bytes": 8774,
+   "blake3": "blake3:6d9bd354a2ecc32523e2d37c785cd0f307cd4e69417356da5d31cd0d136429eb"
+  },
+  {
+   "path": "hash/Cargo.lock",
+   "bytes": 3938,
+   "blake3": "blake3:8d26399149f78ad713041bf8d7a931996b8ded3c4dc2da1fa2ea44d2ea55560e"
+  },
+  {
+   "path": "hash/Cargo.toml",
+   "bytes": 636,
+   "blake3": "blake3:626fdefe80f852f14b7480be472f5d85e1cf80fc4d36718f6ded5eab08da0937"
+  },
+  {
+   "path": "hash/build.mjs",
+   "bytes": 2648,
+   "blake3": "blake3:f984f3446efc949e7da8bf5069a8dc3cd9d19c98f3092d962e80dc52faca9086"
+  },
+  {
+   "path": "hash/hash.wasm",
+   "bytes": 39892,
+   "blake3": "blake3:734f2d363866e0e40b9a230f00b0e1f92222c076ed8aa2efbefb24b1558e1605"
+  },
+  {
+   "path": "hash/src/lib.rs",
+   "bytes": 2444,
+   "blake3": "blake3:feee998d666b853dfa9495647a421a3956f3c682c5e500aa52184d25369eeb68"
+  },
+  {
+   "path": "hash/wasm.mjs",
+   "bytes": 53936,
+   "blake3": "blake3:f9b9cfb0cff83782017d15f5417145945fb3da30897eb81a6c808755bd48ae55"
+  },
+  {
+   "path": "hologram.mjs",
+   "bytes": 56917,
+   "blake3": "blake3:7da939cfbcca97fd8488ff2186c90ad38d570d4d198d58656bd2cf1c882a2924"
+  },
+  {
+   "path": "holospace.bundle.mjs",
+   "bytes": 1077276,
+   "blake3": "blake3:a2a79a617ee07de1d3fc36f72441434a5a465397db8cda715b545e08289f6743"
+  },
+  {
+   "path": "holospace.mjs",
+   "bytes": 60710,
+   "blake3": "blake3:e205dbc52e07663204a44f2bcbeffdac428be7ebda3fe4c2f5c9d3f9ee22f732"
+  },
+  {
+   "path": "host.mjs",
+   "bytes": 16132,
+   "blake3": "blake3:a2c84c5c9173193647c412d7e53811dcddede078aa0b15889f9f2b4c92a4956d"
+  },
+  {
+   "path": "http.mjs",
+   "bytes": 15825,
+   "blake3": "blake3:21a95fc152628495eca43db8a87353f34b6e81b71f1e5b20e2d4a4e1b692594c"
+  },
+  {
+   "path": "ide-bridge.mjs",
+   "bytes": 6648,
+   "blake3": "blake3:425153fbd199641d97d4f69c3617de822d7e23c105f8376e8bfaa0aefa511c3a"
+  },
+  {
+   "path": "ide.json",
+   "bytes": 215,
+   "blake3": "blake3:b02708aa36b910318c10c672e3351619f28004e272455a1bb8c0598874982a54"
+  },
+  {
+   "path": "ide.mjs",
+   "bytes": 11374,
+   "blake3": "blake3:981ef501e79b606ef83cf54966c5e637211be79170173ad07dec6a7bb9a8e3bb"
+  },
+  {
+   "path": "index.html",
+   "bytes": 4476,
+   "blake3": "blake3:4e27245e616aa7d9349792edb8e6bd44f4a6e89bb0c4118bbc632109d7e2fec2"
+  },
+  {
+   "path": "kappa.mjs",
+   "bytes": 5478,
+   "blake3": "blake3:a4ba723c4deb40a8c87a6ca882c7d9afdcff5e3eea69c43519a20a85a168a30e"
+  },
+  {
+   "path": "kernel.mjs",
+   "bytes": 9988,
+   "blake3": "blake3:f630fbd6c49124834bce90692689993505778180de79eea19198458d64106bab"
+  },
+  {
+   "path": "kernels/holospace-kernel.holo",
+   "bytes": 1757849,
+   "blake3": "blake3:442102f00373a55a8df6456851255c495cd388af4b73a47356e364ab7742c1bf"
+  },
+  {
+   "path": "kernels/holospace-work-kernel.holo",
+   "bytes": 1478321,
+   "blake3": "blake3:62f123e0229246a8e704e151994973341713265c9bee70fb3cb0225e52a2a339"
+  },
+  {
+   "path": "kernels/kernel.json",
+   "bytes": 981,
+   "blake3": "blake3:fe5c232353920cfafc4eba1e52e997ec1b57b7241c4bad9125d5f463042703a6"
+  },
+  {
+   "path": "lean-kernel/base.ndjson.gz",
+   "bytes": 3215570,
+   "blake3": "blake3:e9684a197b17f75d87b51a76f91b79228f1caa7f8366a80e4a35706cb7193bdc"
+  },
+  {
+   "path": "lean-kernel/lean-kernel.mjs",
+   "bytes": 62389,
+   "blake3": "blake3:ec13d669b62c9a0223a937e04c3df18235fa67878ca53ba926f75904fe9c4610"
+  },
+  {
+   "path": "lean-kernel/lean-kernel.wasm.gz",
+   "bytes": 420814,
+   "blake3": "blake3:f24194a58e09a53a3aac7239f7d40cea95f5af4cf922397a80c87db7c32c78ad"
+  },
+  {
+   "path": "library.json",
+   "bytes": 1285,
+   "blake3": "blake3:f595a0fc0ca56fb97bb1b67a821d43ad611e22e4a64f1858e2a9b564fbae3251"
+  },
+  {
+   "path": "machine-app.mjs",
+   "bytes": 14225,
+   "blake3": "blake3:2bd80606021f06f557a58003f28585b19dde236b117c7e2cc453daa99259d5e2"
+  },
+  {
+   "path": "machine-display.mjs",
+   "bytes": 6405,
+   "blake3": "blake3:84be7c26fb665985169a036088f482f0c4a6ff601b539a7960ed0a4b30812529"
+  },
+  {
+   "path": "machine-net.mjs",
+   "bytes": 6454,
+   "blake3": "blake3:0a65f81e2d5f132009553e52512a8bcc6db19c0ec2ec246acda61724cabab04b"
+  },
+  {
+   "path": "machine-pieces.mjs",
+   "bytes": 10698,
+   "blake3": "blake3:0178c27ed252ee3ac3cad0964ba16a25b87aae4d9039d18b6cb3df30d8670e0a"
+  },
+  {
+   "path": "machine-v64-worker.mjs",
+   "bytes": 7737,
+   "blake3": "blake3:564833542d85fce84627b8fdcb84bcba636b0e265362d51003e52bed65755481"
+  },
+  {
+   "path": "machine-worker.mjs",
+   "bytes": 22939,
+   "blake3": "blake3:1fcc6ab7baa1c0db3de6cc50b5151b6d7e82e9532dd188ea04b14f8e3e6ecef2"
+  },
+  {
+   "path": "open.mjs",
+   "bytes": 13241,
+   "blake3": "blake3:2d8fa41aebfec597113b923402f373e5043fa3ee3398d1242b36dc62bc65fe08"
+  },
+  {
+   "path": "origin.mjs",
+   "bytes": 3568,
+   "blake3": "blake3:78247926348ab8a804af0bb2271cf87c0d9c89acf4e35f2b197f8f1cca13350e"
+  },
+  {
+   "path": "player.mjs",
+   "bytes": 14878,
+   "blake3": "blake3:1faf1bd63c63f589584140bf0bbd87a282045bebf76b0015647181c1aba9df7a"
+  },
+  {
+   "path": "precache.json",
+   "bytes": 14944,
+   "blake3": "blake3:c41184d9812947e4087231cf85ec3b8d8bf9e307fe8bf04f1135868cdf76105a"
+  },
+  {
+   "path": "prism-shell.mjs",
+   "bytes": 23465,
+   "blake3": "blake3:d1c246dc20e16768fead7cfe4eb9e9990e3de704eb7859fd4b1abc1c9ef12ecf"
+  },
+  {
+   "path": "process.mjs",
+   "bytes": 9030,
+   "blake3": "blake3:065b4eaeb399bfda552ccfaef0287ccffe6f7531ab97359daf1708c4cd498ba7"
+  },
+  {
+   "path": "receipt.mjs",
+   "bytes": 7249,
+   "blake3": "blake3:1742ff02a21b7f90da090c85e9d41a2d0941dcb48a2ee6d326307ce8836e41eb"
+  },
+  {
+   "path": "reprove.mjs",
+   "bytes": 4068,
+   "blake3": "blake3:9a925d6dc057a54eabf9761af6757cd4d4b29cae741729cd70daa1bbd3530ee6"
+  },
+  {
+   "path": "router-extension.mjs",
+   "bytes": 1934,
+   "blake3": "blake3:0959a85f5183dc2d3d70a95850cea5e6a48edfe4d4a3b5021268b4bd88aa0634"
+  },
+  {
+   "path": "session-worker.bundle.mjs",
+   "bytes": 644417,
+   "blake3": "blake3:26eeaa716ac438c84d5757dffde235130ee931c08e31376ef5568d66f2d9692b"
+  },
+  {
+   "path": "session.mjs",
+   "bytes": 3832,
+   "blake3": "blake3:a5d34d2be58f6af5658908afd756ead66754f44a2bfda876e26145d0253aea8e"
+  },
+  {
+   "path": "shell.css",
+   "bytes": 8033,
+   "blake3": "blake3:9523eb476c218b0e526fd04d56bfeb461d3d8793a3e733a67c166e6adc630c25"
+  },
+  {
+   "path": "shell.mjs",
+   "bytes": 29868,
+   "blake3": "blake3:276b3c8b888ca4c56f6cc8b6ef40dc3d71a45a9da4e58f65652a5a7dc96ac656"
+  },
+  {
+   "path": "signatures.mjs",
+   "bytes": 29198,
+   "blake3": "blake3:8381d1585c02cac365c422e784febfacb19eddfee0db473958ba612b9b372d7a"
+  },
+  {
+   "path": "source.mjs",
+   "bytes": 9098,
+   "blake3": "blake3:6475435cfbb827b9292ff3fcb93d3736e07bef19730311d26c6e5556ff740a45"
+  },
+  {
+   "path": "space-start.mjs",
+   "bytes": 1252,
+   "blake3": "blake3:e0956a41a013a6baa083a0dfc744c54800b40eb070aa7a35d0e5a98d53104bd5"
+  },
+  {
+   "path": "space.bundle.mjs",
+   "bytes": 1174447,
+   "blake3": "blake3:ff20dd50e54d972b8948db8c2b7558ced51b2a1d0562c73f1e5986190467dea4"
+  },
+  {
+   "path": "space.html",
+   "bytes": 12373,
+   "blake3": "blake3:3f56d3953b1455ffd21122d982fef9e111b57d9c43d72ebdcc4e12c626b0e07e"
+  },
+  {
+   "path": "space.mjs",
+   "bytes": 63007,
+   "blake3": "blake3:ac050f7778bcc9fec138c3608cf776ea94239d16c5587e0a9cca1a7aa703a1d1"
+  },
+  {
+   "path": "store-worker.bundle.mjs",
+   "bytes": 75087,
+   "blake3": "blake3:26cc0d86389c5bb59da468eded8acf051ecc34921bf1eb51592328f9660708db"
+  },
+  {
+   "path": "store-worker.mjs",
+   "bytes": 468,
+   "blake3": "blake3:3503705c513ddb38b552520c0a43356d557cb89bcdea0803bea0e60946faf6bb"
+  },
+  {
+   "path": "store.mjs",
+   "bytes": 11518,
+   "blake3": "blake3:b8f007379ed308dc6324e51da487e729d513627b741a727ff883355fa7385490"
+  },
+  {
+   "path": "stores.mjs",
+   "bytes": 6987,
+   "blake3": "blake3:85cf755ff41e6f86c774d7a8a5574be11dd85619816a89e5812731c00c14183a"
+  },
+  {
+   "path": "sw.js",
+   "bytes": 10767,
+   "blake3": "blake3:57705957c009371224b6eb7a24e6fa4dc8e75217aac29956da4463d5cc5b5eaf"
+  },
+  {
+   "path": "terminal.mjs",
+   "bytes": 8490,
+   "blake3": "blake3:7e75344ab9915caf765c02cf1eed0a314f17e46aeeefb32a824470bc400070fc"
+  },
+  {
+   "path": "terminal/fetch-xterm.mjs",
+   "bytes": 2870,
+   "blake3": "blake3:b5dd983bba726e95eebfe65105ba7a1da6e8ab5e32234f16538c58b368594cb6"
+  },
+  {
+   "path": "terminal/xterm-pin.mjs",
+   "bytes": 2122,
+   "blake3": "blake3:db2bf46691ffa701906c48b8930c34027f2a2d4ec68c94ef515e8ea73c84da77"
+  },
+  {
+   "path": "terminal/xterm/LICENSE-addon-fit",
+   "bytes": 1103,
+   "blake3": "blake3:ea5a02d218423b9b19995f1ed19290a3e63a37a91ec07cc47b8a02e56b101642"
+  },
+  {
+   "path": "terminal/xterm/LICENSE-xterm",
+   "bytes": 1261,
+   "blake3": "blake3:622f83fda05e07ef1611bd0b90fe8cd8b181e486accb63816dd7a558a1967288"
+  },
+  {
+   "path": "terminal/xterm/addon-fit.mjs",
+   "bytes": 1967,
+   "blake3": "blake3:4de844d5a3bccf0f2df49f92f9d921b29d614b1b6708ba46131f97b86b2bb0b7"
+  },
+  {
+   "path": "terminal/xterm/xterm.css",
+   "bytes": 7112,
+   "blake3": "blake3:7245fbf91260b1188f1515513c7e0ba35cffdbed8caf88818c1c940571bcb191"
+  },
+  {
+   "path": "terminal/xterm/xterm.mjs",
+   "bytes": 344970,
+   "blake3": "blake3:0fb91bbba715c823066298e81ad178f38eeb231c172415878c5fd069e91185c9"
+  },
+  {
+   "path": "trust/refresh.mjs",
+   "bytes": 4516,
+   "blake3": "blake3:82961901d1335e0535180972bb58bc3c3597f594fe2930559d7a1ff752b35521"
+  },
+  {
+   "path": "trust/sigstore.mjs",
+   "bytes": 7855,
+   "blake3": "blake3:f5516ca62190e3037b0a509066009757a1f97fa7525f74d03a90845c0a2abe6e"
+  },
+  {
+   "path": "trust/trusted_root.json",
+   "bytes": 6787,
+   "blake3": "blake3:8722e4653eaf185e3cc8996ec01b6ab25d6b1842250f59d688acb84e76508d72"
+  },
+  {
+   "path": "trusted-types.mjs",
+   "bytes": 2539,
+   "blake3": "blake3:097735a59f0345bd3d312e98543ad4b5e613ea515a5219e01d1f0ad57c9b5b58"
+  },
+  {
+   "path": "vendor/prism-code/LICENSE",
+   "bytes": 1071,
+   "blake3": "blake3:9d67e45e8f93cc7ddd7b2b5478f27a313d5cbc799fbf0e8f93576b8acdcc7f8f"
+  },
+  {
+   "path": "vendor/prism-code/VENDOR.md",
+   "bytes": 2831,
+   "blake3": "blake3:c8a218774e85a94c08f15b170b2963b6d6ca46cdcf331a4c5ff425a6ec85d94b"
+  },
+  {
+   "path": "vendor/prism-code/src/archive.mjs",
+   "bytes": 36036,
+   "blake3": "blake3:abd3f391bf15bc04274823ddf8c4ad3e45b3b2790bec2a422789f95b593780ef"
+  },
+  {
+   "path": "vendor/prism-code/src/attestations.mjs",
+   "bytes": 13781,
+   "blake3": "blake3:8903a3eb57bf4435f192e1864367c61f4c0b1143c2f2037064bc3d7eab23757a"
+  },
+  {
+   "path": "vendor/prism-code/src/blake3.mjs",
+   "bytes": 10488,
+   "blake3": "blake3:28f51a820865097ab9108b7228ce7951225fc82be63d2dd488f94066fab498eb"
+  },
+  {
+   "path": "vendor/prism-code/src/browser.mjs",
+   "bytes": 3174,
+   "blake3": "blake3:814d8ba59d3f8de2924b8f2d2bdff19ca015d533852ede8cc3a4dc9558d1bcde"
+  },
+  {
+   "path": "vendor/prism-code/src/canonical/index.js",
+   "bytes": 3594,
+   "blake3": "blake3:9c2979d0f1b3d9366ff10d61c72e7b6f0ec26212732fa154e1e5c6aa99faf3d8"
+  },
+  {
+   "path": "vendor/prism-code/src/capabilities.mjs",
+   "bytes": 8102,
+   "blake3": "blake3:73179252b2cc9b8c084c848dde760e0fee517dc151bdfb47fc077c0fb41aa54f"
+  },
+  {
+   "path": "vendor/prism-code/src/closure.mjs",
+   "bytes": 7224,
+   "blake3": "blake3:d8d0f51ca2217fe1fc5577e8ba6c2370328ec442f2675e4256fbd04ae2239327"
+  },
+  {
+   "path": "vendor/prism-code/src/containers.mjs",
+   "bytes": 18779,
+   "blake3": "blake3:0a379cb6b1bf9859a7c58f159232c87419acea9a022eafb2296509855a4e144b"
+  },
+  {
+   "path": "vendor/prism-code/src/core.mjs",
+   "bytes": 4517,
+   "blake3": "blake3:dcbaaa74c1d97be5881242fcaf0f8b9a254337eb08362c8e54981d99f7af5e82"
+  },
+  {
+   "path": "vendor/prism-code/src/errors-namespace.mjs",
+   "bytes": 1326,
+   "blake3": "blake3:b2c02a5ef2351a056693c646435e3bdd43768fad940edee1e77a54f38edac4f5"
+  },
+  {
+   "path": "vendor/prism-code/src/errors.mjs",
+   "bytes": 20972,
+   "blake3": "blake3:6cfa5480fc4d14570cea8586ab3328d1bc08c67633c8ba0c17504b53a5a7fc8c"
+  },
+  {
+   "path": "vendor/prism-code/src/index.mjs",
+   "bytes": 29611,
+   "blake3": "blake3:eb2d27492cc10b8240c59e1aeca358b897ad737a7eeda84c9ab64fdebaad88c4"
+  },
+  {
+   "path": "vendor/prism-code/src/inspect.mjs",
+   "bytes": 17661,
+   "blake3": "blake3:fa4ecdb815d6b58ca9b26c29274a1cbdabf7f0854399094a1b5650873869ee52"
+  },
+  {
+   "path": "vendor/prism-code/src/journey/lexlean-core.mjs",
+   "bytes": 6671,
+   "blake3": "blake3:a546a691f9e073a5df9de4200f2532d167023eeb5b2d536211cde90a1bfe06d2"
+  },
+  {
+   "path": "vendor/prism-code/src/journey/model-kernel-pins.mjs",
+   "bytes": 1714,
+   "blake3": "blake3:cd8172633ec1d3e7cba05ccdcfcfac6dc971db9c52fee421eeb70214ffad0073"
+  },
+  {
+   "path": "vendor/prism-code/src/journey/module-source.mjs",
+   "bytes": 1066,
+   "blake3": "blake3:89b40a3cbe594f44ab153f1bb93c78f95887c1c677977da6621a22a44cd34c29"
+  },
+  {
+   "path": "vendor/prism-code/src/journey/proof-cache.mjs",
+   "bytes": 7969,
+   "blake3": "blake3:9cbf1d8eddb0f7a6132b93d509283dda21036f83f7dd08747f3c760aef07e021"
+  },
+  {
+   "path": "vendor/prism-code/src/journey/proof-record.mjs",
+   "bytes": 16049,
+   "blake3": "blake3:70af887a2c7982576092bb4c6995fa7d9821b826d366e7d45555680864f61571"
+  },
+  {
+   "path": "vendor/prism-code/src/journey/prove-core.mjs",
+   "bytes": 27233,
+   "blake3": "blake3:040442da27363a64b885f41deee38776444228cd31c5f67db124a7016c979b54"
+  },
+  {
+   "path": "vendor/prism-code/src/journey/toolchain.mjs",
+   "bytes": 7263,
+   "blake3": "blake3:beb5367f28258e68efb2c7d6339ec7e61a494ff7ef39c790f9cbbbb05889c7f8"
+  },
+  {
+   "path": "vendor/prism-code/src/journey/wasi-memory.mjs",
+   "bytes": 10151,
+   "blake3": "blake3:31310c8259b91c69965c74cf6e2ea375b6532b0a7b3fe3a7388f005088bc5fbe"
+  },
+  {
+   "path": "vendor/prism-code/src/lock.mjs",
+   "bytes": 914,
+   "blake3": "blake3:8862529c153310a157971f6a51634b71386d3cd03729dc6baa26b157ee138889"
+  },
+  {
+   "path": "vendor/prism-code/src/manifest.mjs",
+   "bytes": 19165,
+   "blake3": "blake3:02c57aa4cdc6232ed57e90d8e1efeff3df766cf1639ff96e3ec0705ffe6c7b94"
+  },
+  {
+   "path": "vendor/prism-code/src/middleware.mjs",
+   "bytes": 8763,
+   "blake3": "blake3:9aa7e75a0ff6f13ed8f131da1ac19865819c27ca3649dbfe4b0a4cc33c7a78bf"
+  },
+  {
+   "path": "vendor/prism-code/src/networks.mjs",
+   "bytes": 11769,
+   "blake3": "blake3:0b714d60001def2d1726733c7cb5d1e0a689fc2bebf09af36b278c0f593704a5"
+  },
+  {
+   "path": "vendor/prism-code/src/provenance.mjs",
+   "bytes": 13626,
+   "blake3": "blake3:c6bcb0878e4b426cb9f5132e4f7817dd75a5c08ccabc09cc0ef89bd8fd0995e7"
+  },
+  {
+   "path": "vendor/prism-code/src/replay.mjs",
+   "bytes": 21300,
+   "blake3": "blake3:8d1d33f0afcf87f2969b7d215408cab20eaf5452cf06f78a4cba0307bb1f70fd"
+  },
+  {
+   "path": "vendor/prism-code/src/session.mjs",
+   "bytes": 9681,
+   "blake3": "blake3:a7ce5ba6680b92e2f27f7a858832d46a35410b4e992483cedd203d412f461f5b"
+  },
+  {
+   "path": "vendor/prism-code/src/sha256.mjs",
+   "bytes": 2783,
+   "blake3": "blake3:8d6b54cbc1ad147758e9ecfef0e3de801ff59aa56e1a18867b02757f51e776ba"
+  },
+  {
+   "path": "vendor/prism-code/src/system.mjs",
+   "bytes": 14461,
+   "blake3": "blake3:0713d75791d01affadc40918d5f28eb78773bf062fe09df4c8ca7b261c26dc77"
+  },
+  {
+   "path": "vendor/prism-code/src/toml.mjs",
+   "bytes": 12796,
+   "blake3": "blake3:50dad3b8d2f73d7e4c6aa10eac378595aac7fc37d8788e11b4d961f1b378cc07"
+  },
+  {
+   "path": "vendor/prism-code/src/tracing.mjs",
+   "bytes": 2992,
+   "blake3": "blake3:53ad09bb4dc1e72d1c9ffc34edbc266b6be443186a9d42f8b65306066cdbe39f"
+  },
+  {
+   "path": "vendor/prism-code/src/uorc.mjs",
+   "bytes": 8776,
+   "blake3": "blake3:30d9a08aac35c768e633b237ae10fba482e6907b0ed4c765cd30ecd6e140a305"
+  },
+  {
+   "path": "vendor/prism-code/src/vendor/kernel-path/declarations.mjs",
+   "bytes": 6091,
+   "blake3": "blake3:9c952a9cbb9b1552944ece7f4cd8e8607efb3682b3694f92a6c7dfe621f8ffb7"
+  },
+  {
+   "path": "vendor/prism-code/src/vendor/kernel-path/emit.mjs",
+   "bytes": 115431,
+   "blake3": "blake3:66f2fa0c71cbc0635f738bee36bd04098d0234f975729687d28dfa097a3df180"
+  },
+  {
+   "path": "vendor/prism-code/src/vendor/kernel-path/lower.mjs",
+   "bytes": 25827,
+   "blake3": "blake3:c986dc43a4b8ac704cd94652329f861c8da460cc4b2cd083a5430d6a69755ba4"
+  },
+  {
+   "path": "vendor/prism-code/src/vendor/kernel-path/plan.mjs",
+   "bytes": 3331,
+   "blake3": "blake3:e419da669107b2276bfc93b1e1d83fe2e0b813dcd2fbba595bdc86497f09e4e4"
+  },
+  {
+   "path": "vendor/prism-code/src/vendor/spec/assurance-levels.mjs",
+   "bytes": 2828,
+   "blake3": "blake3:7603d142b660480762b9d1c344391b3c3214337b70230dcdecc9a13b1b6910cc"
+  },
+  {
+   "path": "vendor/prism-code/src/vendor/spec/constants.mjs",
+   "bytes": 19588,
+   "blake3": "blake3:9aba2314fda54c89efc9b8c8b93cf367b1f92556d3acb83dba858dd9144d63ce"
+  },
+  {
+   "path": "vendor/prism-code/src/vendor/verify.mjs",
+   "bytes": 380412,
+   "blake3": "blake3:c67541f7cb0da5425dbb7c2ed5f1a41dfa5cda70dad6f5ab01bc213f3cbc098a"
+  },
+  {
+   "path": "vendor/prism-code/src/verify-namespace.mjs",
+   "bytes": 8162,
+   "blake3": "blake3:7f317a0505656a5181f20449b66e3b49e740e2637583ba58f98b005eb778e5db"
+  },
+  {
+   "path": "vendor/prism-code/src/verify.mjs",
+   "bytes": 8564,
+   "blake3": "blake3:3304c2b38da0c2c99f3f61c0d18ce428872ec74cb11bba7525778c622def6423"
+  },
+  {
+   "path": "vendor/prism-code/src/version.mjs",
+   "bytes": 341,
+   "blake3": "blake3:378fff67372dd410e83dd5f4f85f25cbacd69c26852f6ff3cceb2ee09941ecfd"
+  },
+  {
+   "path": "vendor/prism-code/src/view.mjs",
+   "bytes": 3635,
+   "blake3": "blake3:8aa69096f5b21f5f9ec90f0b7d52f70a818078402ddb95510f6557a8ecf856f6"
+  },
+  {
+   "path": "vendor/prism-code/src/volumes.mjs",
+   "bytes": 14438,
+   "blake3": "blake3:68b63c7d43c53298396571791aba0e492cf4e1e4daea9385537ef68490b8538e"
+  },
+  {
+   "path": "vendor/prism-code/vendor.mjs",
+   "bytes": 2165,
+   "blake3": "blake3:7d29b2d60b58828bb2d7db8666afdd91c2203233c8502de855242260083155dd"
+  },
+  {
+   "path": "vendor/v64/COPYING.LESSER",
+   "bytes": 7639,
+   "blake3": "blake3:d0e15017dea869de2c474f81b90f2495e13660c74032bc4381259c0084054714"
+  },
+  {
+   "path": "vendor/v64/LICENSE",
+   "bytes": 1306,
+   "blake3": "blake3:0c0a3b5ef729733247475ba85db7776af27145b4f557da2de5a0f03fe0607f4d"
+  },
+  {
+   "path": "vendor/v64/LICENSE.MIT",
+   "bytes": 1141,
+   "blake3": "blake3:cd89c4d221ffd85b33bf77af8e34a59357aab9c09a7068d31a5d7295994176d6"
+  },
+  {
+   "path": "vendor/v64/VENDOR.md",
+   "bytes": 2967,
+   "blake3": "blake3:5fbc96dbb179c4fa90e87308bf98ea8f3e06ab3fb4631ffe1bf73031885bc6f7"
+  },
+  {
+   "path": "vendor/v64/libv86.mjs",
+   "bytes": 957398,
+   "blake3": "blake3:ac3d171db51311ec5979e42071aace29e274e58f8a715f77cb5d3c30ce9b080c"
+  },
+  {
+   "path": "vendor/v64/seabios.bin",
+   "bytes": 131072,
+   "blake3": "blake3:ac867c2682648022a7a874e13543d30189506c55cdf4b8eebca415807f6ee10e"
+  },
+  {
+   "path": "vendor/v64/v86-bochs-vga.js",
+   "bytes": 44376,
+   "blake3": "blake3:9ee4099a84a1d15de68f85a42097f4b6f1461d4b452b3173758ec337f295d571"
+  },
+  {
+   "path": "vendor/v64/v86.wasm",
+   "bytes": 2945097,
+   "blake3": "blake3:2486666044c5846d44a4c02bdd088445969e850799976bd2021240084b5776f4"
+  },
+  {
+   "path": "vendor/v64/vgabios.bin",
+   "bytes": 36352,
+   "blake3": "blake3:22e13e85ec257c98e04feb6c1af2e8e889788aa661ee2d68e78b80654fc32a25"
+  },
+  {
+   "path": "vendor/xterm/LICENSE",
+   "bytes": 1261,
+   "blake3": "blake3:622f83fda05e07ef1611bd0b90fe8cd8b181e486accb63816dd7a558a1967288"
+  },
+  {
+   "path": "vendor/xterm/xterm.css",
+   "bytes": 5559,
+   "blake3": "blake3:c2fbf3e19ed81c6b5ad45c60b95289e5b483789861f7bd277ca99bd85897047f"
+  },
+  {
+   "path": "vendor/xterm/xterm.js",
+   "bytes": 289441,
+   "blake3": "blake3:481ecdef6a6186997d3771adbe807393ed61d8af62e4897f5cf9314abc447c50"
+  },
+  {
+   "path": "view.html",
+   "bytes": 3159,
+   "blake3": "blake3:ce3584441e1a43dc02e8c34936c751aeb9824ebffde97f430aafff65c60fa42c"
+  },
+  {
+   "path": "view.mjs",
+   "bytes": 43436,
+   "blake3": "blake3:3e9bc6df9bece2118a9c3cd1d817b69de7ba165a515bc71b6d61501f8e33708d"
+  },
+  {
+   "path": "wasi-host.mjs",
+   "bytes": 23274,
+   "blake3": "blake3:b65fec16c820d94ade1b907a728264d062cb0dd269b9ccce2712bc4efedf2549"
+  },
+  {
+   "path": "wasi-http.mjs",
+   "bytes": 9404,
+   "blake3": "blake3:92537a4d39c944396b10f7e99d6c75d5d66827799aa3e344bdc6149e4bfa5e8b"
+  },
+  {
+   "path": "wasi-jco.bundle.mjs",
+   "bytes": 639877,
+   "blake3": "blake3:4b03dc33c7d22e1ea0a0b06dee2d98893ea2c379af7c8e8d6da0c75698b39277"
+  },
+  {
+   "path": "wasi-worker.bundle.mjs",
+   "bytes": 34055,
+   "blake3": "blake3:71f1b54535c7389ffd2b5f51241681c500af9baa31ff85d1b16da4df08cc58a4"
+  },
+  {
+   "path": "wasi.mjs",
+   "bytes": 23187,
+   "blake3": "blake3:21c44588407e71da813d0777403be0e03f88569686df6d97b978604ab3fbbabd"
+  },
+  {
+   "path": "wasi/fetch-jco.mjs",
+   "bytes": 3023,
+   "blake3": "blake3:967b3a4246112c4a38bbb0e6f8e61522e4ba1386d049bc433ec04710a648d501"
+  },
+  {
+   "path": "wasi/jco-pin.mjs",
+   "bytes": 1919,
+   "blake3": "blake3:bc78c5ca97c17a15e60e60ed036c9894c4b66446a738f657d10a539e5e11b92e"
+  },
+  {
+   "path": "wasi/jco/js-component-bindgen-component-instantiation.js",
+   "bytes": 558290,
+   "blake3": "blake3:256f9f5bf1bcedf4fd790c569ec931a3c10d29876aba729c9cd0e420bb67684f"
+  },
+  {
+   "path": "wasi/jco/js-component-bindgen-component.core.wasm",
+   "bytes": 5669325,
+   "blake3": "blake3:a7b09217f5477ceba4bbae94e52931655bd75b472eb0b0d0c086952de259716c"
+  },
+  {
+   "path": "wasi/jco/js-component-bindgen-component.core2.wasm",
+   "bytes": 14120,
+   "blake3": "blake3:8061a1b05c8ba10eb7f077dfe9efb9cf467472435210a6c123927d89aeb65c33"
+  },
+  {
+   "path": "wasi/jco/js-component-bindgen-component.core3.wasm",
+   "bytes": 943,
+   "blake3": "blake3:12df784a2cb133ed4ee65bf73132e9ed99659cacf54ec6726cf99482c0deedce"
+  },
+  {
+   "path": "wasi/jco/js-component-bindgen-component.core4.wasm",
+   "bytes": 715,
+   "blake3": "blake3:32432264b313f7c60d8661b305d4e43b109eed8ab037b684702ef062a067f0f9"
+  },
+  {
+   "path": "workbench.mjs",
+   "bytes": 10082,
+   "blake3": "blake3:f9603aff868da65bf2e4ef3cbe9944fdef3b137f54c7f54831a633283a6c3343"
+  },
+  {
+   "path": "worker-start.mjs",
+   "bytes": 2336,
+   "blake3": "blake3:103c6a597cddbb087dd34609731c9bfa6d894af517cf13aa84062dcf6d964b03"
+  },
+  {
+   "path": "worker.bundle.mjs",
+   "bytes": 759655,
+   "blake3": "blake3:b337c7b0361a98b9e76d414a75148f177a6fdb909cd64140240f2e092eb4df6d"
+  },
+  {
+   "path": "worker.mjs",
+   "bytes": 30232,
+   "blake3": "blake3:a72f481494f760da75c7e501f6e22ba040e807d48d255a4bbc6971045c03b54c"
+  },
+  {
+   "path": "workspace-store.mjs",
+   "bytes": 7980,
+   "blake3": "blake3:9ae5e8d41dbb8c604a3b52439e1726047fe7ff6d218eb58b027602b59225043d"
+  },
+  {
+   "path": "workspace.mjs",
+   "bytes": 11681,
+   "blake3": "blake3:6a057c21bebcc9368dd78d11cca8e935f2deabec3bb50a4a03db726d5b162d82"
+  }
+ ],
+ "ide": {
+  "label": "blake3:176dd86d231172c7a92e510193419c281cd933fdcd40f15ca8ba37579ba9a865",
+  "cid": "bafybeiebrb53uttgzq6twewhebhs4r6yhiqi4knknnogsvqutnvcaiab5y",
+  "commit": "4b03ae312316ee593cd456efa8012a17b4675468",
+  "files": {
+   ".nojekyll": "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+   "404.html": "blake3:d86fd3626c561893c9b451004e6bd314ececbc1fb346705505613fe82c16787d",
+   "ide.json": "blake3:697a2f137fcba4da0d384095290649232f1f53c6cbf54b4dfab759e7812de2d4",
+   "kappa/index.json": "blake3:96f85b6bf74958adc8f15e4da1d876b0f4a9884ca466624a499a9b4f326a2099",
+   "kappa/releases.json": "blake3:08c78c1e317d91846015dc18ee337db4f7712ada1059c3e96205cb64a35432b7",
+   "sw.js": "blake3:382cd39a10ba1c727759cf84e21e81f9dae26dc01a9a35bf84239be8590bda99"
+  }
+ }
+}

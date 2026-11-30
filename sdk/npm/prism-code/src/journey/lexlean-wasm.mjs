@@ -22,6 +22,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { PrismCodeError } from '../errors.mjs';
 import { buildFetch } from './hosts.mjs';
+import { PINNED_OBJECTS_CID, fetchFromIpfs, pinnedObjectPath } from './ipfs.mjs';
 import { admittedLabel, decoded, keptFile, pinnedFile, receiveDecoded, writeAtomic } from './kappa-store.mjs';
 import { DECLARE_LIBRARY_PATH, lexleanCheck, lexleanDeclare, lexleanRun, lexleanSnapshot } from './lexlean-core.mjs';
 
@@ -41,8 +42,9 @@ export const LEXLEAN_WASM = Object.freeze({
   // Served and kept gzipped: 4.1 MB on disk in place of 19.1 MB. The label is that of the decoded module.
   encoding: 'gzip',
   encodedBytes: 4140342,
-  // The pre-release asset the user approved; fetched through the serverless boundary and admitted when it decodes to `kappa`.
-  url: 'https://github.com/UOR-Foundation/lexlean/releases/download/wasm-snapshot-9ba600d/lexlean-9ba600d.wasm.gz',
+  // Built from the pre-release asset the user approved (UOR-Foundation/lexlean wasm-snapshot-9ba600d), served from IPFS
+  // in the pinned objects (journey/ipfs.mjs), which the Foundation's site serves, and admitted when it decodes to `kappa`. A page fetches this URL itself.
+  url: 'https://uor.foundation/prism/objects/4f/302c18e02a46b0d015c57bd389a0754b301ec876aa7a637f786c4562274ecb',
 });
 
 
@@ -114,12 +116,21 @@ export async function ensureLexleanWasm({ env = process.env, pin = null, fetch =
   if (kept) return kept;
   if (env.PRISM_LEXLEAN_FETCH === '0') throw new PrismCodeError('lexlean.wasm-unavailable', 'LexLean as WebAssembly is not on this machine, and PRISM_LEXLEAN_FETCH=0 says not to fetch it');
   if (!want.url || !want.kappa) throw new PrismCodeError('lexlean.wasm-unavailable', 'no public copy of LexLean as WebAssembly is pinned in this prism-code yet, and PRISM_LEXLEAN_WASM names no file');
-  log(`Fetching LexLean's front end as WebAssembly once (about ${Math.round((want.encodedBytes ?? 4e6) / 1e6)} MB); it is checked against its κ-label.`);
-  const response = await buildFetch({ fetch })(want.url);
-  if (!response.ok) throw new PrismCodeError('lexlean.wasm-unavailable', `${want.url} answered HTTP ${response.status}`);
-  // Decoded and hashed as it arrives; kept as served.
-  const { encoded, label } = await receiveDecoded(response, encodingOf(want));
-  if (label !== want.kappa) throw new PrismCodeError('lexlean.wasm-mismatch', `${want.url} gave bytes that decode to ${label ?? 'nothing'}, not the pinned ${want.kappa}`);
+  log(`Fetching LexLean's front end as WebAssembly once (about ${Math.round((want.encodedBytes ?? 4e6) / 1e6)} MB) from IPFS; it is checked against its κ-label.`);
+  // The package's own pin is read from the pinned objects on IPFS, on every gateway in turn; a pin a caller names is read from its URL.
+  let encoded;
+  if (want === LEXLEAN_WASM) {
+    const got = await fetchFromIpfs(PINNED_OBJECTS_CID, pinnedObjectPath(want.kappa), { env, fetch, admit: (b) => admittedLabel(b) === want.kappa });
+    if (!got.bytes) throw new PrismCodeError('lexlean.wasm-unavailable', `LexLean as WebAssembly (${want.kappa}) was not had from IPFS: ${got.tried.join('; ') || 'no gateway is named'}`);
+    encoded = got.bytes;
+  } else {
+    const response = await buildFetch({ fetch, env })(want.url);
+    if (!response.ok) throw new PrismCodeError('lexlean.wasm-unavailable', `${want.url} answered HTTP ${response.status}`);
+    // Decoded and hashed as it arrives; kept as served.
+    const received = await receiveDecoded(response, encodingOf(want));
+    if (received.label !== want.kappa) throw new PrismCodeError('lexlean.wasm-mismatch', `${want.url} gave bytes that decode to ${received.label ?? 'nothing'}, not the pinned ${want.kappa}`);
+    encoded = received.encoded;
+  }
   const file = pinnedFile(want.kappa, env);
   writeAtomic(file, encoded);
   return file;

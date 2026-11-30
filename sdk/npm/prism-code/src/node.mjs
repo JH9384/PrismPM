@@ -13,6 +13,8 @@ import { createPrism, loadArchive, loadClosure } from './index.mjs';
 import { createAuth } from './auth.mjs';
 import { PrismCodeError, fail } from './errors.mjs';
 import { kappa } from './blake3.mjs';
+import { fetchFromIpfs, fetchTree } from './journey/ipfs.mjs';
+import { fileAt } from './journey/car.mjs';
 import { fileImageStore, imagesDirectory } from './image-store.mjs';
 
 /** Whether anything is at this path; the client opens a stored image only when nothing is (#347). */
@@ -298,6 +300,7 @@ async function keptRelease(shell) {
  * their labels before it runs them.
  */
 async function syncShell(shell) {
+  if (shell.pin) return syncPinned(shell);
   const kept = await keptRelease(shell);
   let published;
   try {
@@ -340,6 +343,166 @@ async function syncShell(shell) {
   return { version: published.version, dir, files: new Set(files) };
 }
 
+/** The files a pinned release names, by path: `{ bytes, blake3 }`. */
+const pinnedFiles = (pin) => new Map(pin.files.map((f) => [f.path, f]));
+
+/** `bytes` when they are the file `want` pins, else null. */
+const admitted = (bytes, want) => (bytes && bytes.length === want.bytes && kappa(new Uint8Array(bytes)) === want.blake3 ? bytes : null);
+
+/** One file of a pinned release from IPFS, admitted by its label, or null when no gateway gave it. */
+async function pinnedFromIpfs(shell, want) {
+  const { bytes } = await fetchFromIpfs(shell.pin.cid, want.path, { env: shell.env ?? process.env, fetch: shell.fetch ?? globalThis.fetch, admit: (b) => admitted(b, want) !== null });
+  return bytes ? Buffer.from(bytes) : null;
+}
+
+/**
+ * Keep the pinned release of the holospace page (`shell.pin`, src/holospace-release.json): every file it names is
+ * fetched from IPFS into a folder of its own and admitted by its BLAKE3 label, and only when all of them came is
+ * release.json moved to name it. Nothing else is asked for: the release is the pin, not whatever a site serves now.
+ */
+async function syncPinned(shell) {
+  const { pin } = shell;
+  const kept = await keptRelease(shell);
+  if (kept?.version === pin.version) return kept;
+  const part = join(shell.dir, 'releases', `${pin.version}.part`);
+  await rm(part, { recursive: true, force: true });
+  const files = [...pin.files];
+  // The whole release as one CAR, checked block by block, when a gateway gives one; each file is still admitted by its
+  // BLAKE3 label. A file it does not yield is asked for on its own below.
+  const tree = await fetchTree(pin.cid, { env: shell.env ?? process.env, fetch: shell.fetch ?? globalThis.fetch }).catch(() => null);
+  const fromTree = (want) => {
+    try {
+      return tree ? admitted(Buffer.from(fileAt(tree.blocks, tree.rootKey, want.path)), want) : null;
+    } catch {
+      return null;
+    }
+  };
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < files.length) {
+      const want = files[next++];
+      const bytes = fromTree(want) ?? (await pinnedFromIpfs(shell, want).catch(() => null));
+      if (!bytes) { failed = true; return; }
+      const target = join(part, ...want.path.split('/'));
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, bytes);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  if (failed) { await rm(part, { recursive: true, force: true }); return kept?.version === pin.version ? kept : null; }
+  const dir = join(shell.dir, 'releases', pin.version);
+  await rm(dir, { recursive: true, force: true });
+  await rename(part, dir);
+  const record = join(shell.dir, 'release.json.part');
+  await writeFile(record, JSON.stringify({ version: pin.version, cid: pin.cid, files: files.map((f) => f.path) }));
+  await rename(record, join(shell.dir, 'release.json'));
+  for (const entry of await readdir(join(shell.dir, 'releases')).catch(() => [])) {
+    if (entry !== pin.version) await rm(join(shell.dir, 'releases', entry), { recursive: true, force: true });
+  }
+  return { version: pin.version, dir, files: new Set(files.map((f) => f.path)) };
+}
+
+/**
+ * One file of a pinned release: from the release kept when it is that release, else from what an earlier run kept of
+ * it, else from IPFS. Every copy is admitted by the label the pin names, from disk as from the network; a path the pin
+ * does not name is not served. Null when it is not had.
+ */
+async function pinnedShellFile(shell, release, path) {
+  const want = (shell.pinned ??= pinnedFiles(shell.pin)).get(path);
+  if (!want) return null;
+  const places = [release?.version === shell.pin.version && release.files.has(path) ? join(release.dir, ...path.split('/')) : null, join(shell.dir, 'loose', shell.pin.version, ...path.split('/'))].filter(Boolean);
+  for (const file of places) {
+    const bytes = admitted(await readFile(file).catch(() => null), want);
+    if (bytes) return { bytes, type: null };
+  }
+  const bytes = await pinnedFromIpfs(shell, want).catch(() => null);
+  if (!bytes) return null;
+  const kept = places.at(-1);
+  await mkdir(dirname(kept), { recursive: true });
+  await writeFile(kept, bytes);
+  return { bytes, type: null };
+}
+
+const IDE_OBJECT = /^_ide\/kappa\/([0-9a-f]{64})$/;
+const HOST = /^(?:127\.0\.0\.1|localhost|\[::1\]|[A-Za-z0-9.-]+):\d{1,5}$/;
+
+/**
+ * The IDE of a pinned release (`shell.pin.ide`: `{ label, cid, commit }`), served beside the page. `ide.json` names
+ * the same label as the release's own, and this server as where its files are, by label (`_ide/kappa/<hex>`); each
+ * of those is read from IPFS (`<cid>/kappa/<hex>`), from what an earlier run kept, and is given only when its BLAKE3
+ * label is its name. The page holds the IDE to its label again. Undefined for any other path; null when not had.
+ */
+async function ideFile(shell, path, host) {
+  const { ide } = shell.pin;
+  if (path === 'ide.json') {
+    if (!HOST.test(String(host ?? ''))) return null;
+    // Holospace opens an IDE only from another origin than its own, so the IDE is named at this server's other
+    // loopback name: 127.0.0.1 and localhost are two origins to a browser, and the same server here.
+    const [, name, port] = /^(.*):(\d+)$/.exec(host);
+    const other = name === 'localhost' ? '127.0.0.1' : 'localhost';
+    const named = { label: ide.label, source: `http://${other}:${port}${SERVED_SHELL_PATH}_ide/`, store: 'kappa/', ...(ide.commit ? { commit: ide.commit } : {}) };
+    return { bytes: Buffer.from(`${JSON.stringify(named)}\n`), type: 'application/json' };
+  }
+  if (!path.startsWith('_ide/')) return undefined;
+  const rest = path.slice('_ide/'.length) || 'index.html';
+  // The label each file of the IDE's site must have: by its name in the by-label store, as the listing (the IDE's own
+  // label) names it, or as the pin names the few files outside the listing (its worker and the page that starts it).
+  let label = null;
+  const m = IDE_OBJECT.exec(path);
+  if (m) label = `blake3:${m[1]}`;
+  else if (rest === 'offline.json') label = ide.label;
+  else if (ide.files?.[rest]) label = ide.files[rest];
+  else {
+    const listing = await ideListing(shell);
+    label = listing?.files?.[rest]?.kappa ?? null;
+  }
+  // A path the site does not have is answered as the site answers it: its 404 page, which starts its worker.
+  if (!label) {
+    const missing = ide.files?.['404.html'] ? await ideObject(shell, '404.html', ide.files['404.html']) : null;
+    return missing ? { ...missing, type: 'text/html; charset=utf-8', status: 404 } : null;
+  }
+  return ideObject(shell, m ? `kappa/${m[1]}` : rest, label);
+}
+
+/** The IDE's listing (offline.json), admitted by the IDE's own label, once per server. */
+async function ideListing(shell) {
+  if (shell.ideListing === undefined) {
+    const found = await ideObject(shell, 'offline.json', shell.pin.ide.label);
+    shell.ideListing = found ? JSON.parse(Buffer.from(found.bytes).toString('utf8')) : null;
+  }
+  return shell.ideListing;
+}
+
+/** One file of the IDE at `rest` under its CID, kept on this machine by its label; given only as the bytes of `label`. */
+async function ideObject(shell, rest, label) {
+  if (!/^blake3:[0-9a-f]{64}$/.test(label)) return null;
+  const kept = join(shell.dir, 'ide', label.slice(7));
+  const held = await readFile(kept).catch(() => null);
+  if (held && kappa(new Uint8Array(held)) === label) return { bytes: held, type: null };
+  // The IDE's whole site as one CAR, fetched once per server and checked block by block; a file is taken from it only
+  // as the bytes of its label, else asked for on its own.
+  shell.ideTree ??= fetchTree(shell.pin.ide.cid, { env: shell.env ?? process.env, fetch: shell.fetch ?? globalThis.fetch }).catch(() => null);
+  const tree = await shell.ideTree;
+  let taken = null;
+  try {
+    const bytes = tree ? fileAt(tree.blocks, tree.rootKey, rest) : null;
+    if (bytes && kappa(bytes) === label) taken = bytes;
+  } catch {
+    taken = null;
+  }
+  if (taken) {
+    await mkdir(dirname(kept), { recursive: true });
+    await writeFile(kept, taken);
+    return { bytes: Buffer.from(taken), type: null };
+  }
+  const { bytes } = await fetchFromIpfs(shell.pin.ide.cid, rest, { env: shell.env ?? process.env, fetch: shell.fetch ?? globalThis.fetch, admit: (b) => kappa(b) === label }).catch(() => ({ bytes: null }));
+  if (!bytes) return null;
+  await mkdir(dirname(kept), { recursive: true });
+  await writeFile(kept, bytes);
+  return { bytes: Buffer.from(bytes), type: null };
+}
+
 /**
  * One file of the holospace page. A file of the release kept is read from disk at once, so the page opens as fast as
  * the disk answers and with no network. Any other (a file this release does not list, or every file before a release is
@@ -347,6 +510,7 @@ async function syncShell(shell) {
  * answer. Null for a file that is not there.
  */
 async function shellFile(shell, release, path) {
+  if (shell.pin) return pinnedShellFile(shell, release, path);
   if (release?.files.has(path)) {
     try { return { bytes: await readFile(join(release.dir, ...path.split('/'))), type: null }; } catch { /* gone from disk: asked again below */ }
   }
@@ -435,7 +599,7 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
     const tag = `<script src="${LIVE_SCRIPT_PATH}"></script>`;
     return Buffer.from(text.includes('</body>') ? text.replace('</body>', () => `${tag}</body>`) : `${text}${tag}`);
   };
-  const hosted = holoBytes !== null && typeof shell?.base === 'string' && typeof shell?.dir === 'string';
+  const hosted = holoBytes !== null && (typeof shell?.base === 'string' || typeof shell?.pin?.cid === 'string') && typeof shell?.dir === 'string';
   // One release is served for as long as this server runs, so a page never mixes two. Until the page's first file is
   // served, the release published takes the place of the one kept as soon as it is whole, and the server waits for it
   // up to `shellFreshMs` before it answers, so a run just after a release opens on that release, not the one before;
@@ -444,6 +608,13 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
   let shellServed = false;
   const shellSynced = hosted ? syncShell(shell).then((kept) => { if (!shellServed || release === null) release = kept ?? release; return kept; }, () => null) : Promise.resolve(null);
   if (hosted && release !== null && shellFreshMs > 0) await Promise.race([shellSynced, new Promise((done) => setTimeout(done, shellFreshMs).unref?.())]);
+  // A pinned release not kept yet is kept before the page is served: one download, then every file from disk, rather
+  // than each file asked of a public gateway as the page asks for it.
+  // The IDE's site is fetched alongside, not when the page first asks for it, so it is there or nearly by then. A file of
+  // it an earlier run kept is read from disk by its label, so a later run asks the network for nothing.
+  const ideKept = shell.pin?.ide ? await stat(join(shell.dir, 'ide', shell.pin.ide.label.slice(7))).then(() => true, () => false) : true;
+  if (hosted && !ideKept) shell.ideTree ??= fetchTree(shell.pin.ide.cid, { env: shell.env ?? process.env, fetch: shell.fetch ?? globalThis.fetch }).catch(() => null);
+  if (hosted && shell.pin && release?.version !== shell.pin.version) await shellSynced;
   // A write of the workspace: from this server's own origin only (see above), then as `workspace.write` judges it.
   const writeWorkspace = async (request, response) => {
     const answer = (status, value) => {
@@ -520,13 +691,15 @@ export async function serve(app, { port = 0, host = '127.0.0.1', holo = null, sh
       }
       const path = decodeURIComponent(url.pathname.slice(SERVED_SHELL_PATH.length)) || 'index.html';
       shellServed = true;
-      const found = SHELL_PATH.test(path) && !path.split('/').includes('..') ? await shellFile(shell, release, path) : null;
+      // The IDE the pinned release names, from IPFS through this server: the page is told to read it here, by label.
+      const ide = shell.pin?.ide ? await ideFile(shell, path, request.headers.host) : undefined;
+      const found = ide !== undefined ? ide : SHELL_PATH.test(path) && !path.split('/').includes('..') ? await shellFile(shell, release, path) : null;
       if (!found) {
         response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found');
         return;
       }
       const served = path === 'space.html' ? withLive(path, found.bytes) : found.bytes;
-      response.writeHead(200, { 'content-type': CONTENT_TYPES[extname(path)] ?? found.type ?? 'application/octet-stream', 'content-length': served.length, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+      response.writeHead(found.status ?? 200, { 'content-type': CONTENT_TYPES[extname(path)] ?? found.type ?? 'application/octet-stream', 'content-length': served.length, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
       response.end(request.method === 'HEAD' ? undefined : served);
       return;
     }

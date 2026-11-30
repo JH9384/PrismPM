@@ -40,7 +40,7 @@
  *   prism-code edit [<dir>] [--port N] [--no-open] [--project <dir>]
  *                                                     run the app and change its page on screen or in code, each change a sealed version
  *   prism-code push <app.holo> <reference>            put the holo and its attestations in a registry or a local store,
- *                                                     or, to github:<owner>/<repo>, publish it with one link anyone opens
+ *                                                     or, to ipfs or github:<owner>/<repo>, share it with one link anyone opens
  *   prism-code pull <reference> [<out.holo>]          fetch a holo, verify it, then write it
  *   prism-code build [<dir>] [--out <dir>] [--no-sources] [--json]  check, then write the app, in this process
  *   prism-code verify <app.holo | dir> [--json]      replay every acceptance vector and prove the holo again; for a project, check it again first
@@ -174,6 +174,11 @@ Usage:
                                                     put the holo in an OCI registry or a local store, each attestation
                                                     a referrer; a signer also signs a statement naming the manifest;
                                                     with no holo, the image of that name in the local image store
+  prism-code push [<app.holo>] ipfs                share the holo on IPFS: add it, with the model's proofs beside it, to
+                                                    the IPFS node at PRISM_IPFS_API (default this machine's kubo) as one
+                                                    store named by BLAKE3 label, read it back through a gateway, and
+                                                    print holo://blake3:<hex>?from=ipfs:<cid> and the link that opens it
+                                                    in its holospace; with no holo, in a project: build it first
   prism-code push [<app.holo>] github:<owner>/<repo>[@<branch>]
                                                     publish the holo to a public GitHub repository, named by its BLAKE3
                                                     label, read it back, and print one link that opens it in any
@@ -600,6 +605,7 @@ async function commandTransfer(verb, positional, options) {
   const bad = missingValue(options);
   if (bad) return usage(`--${bad} takes a value`);
   // A push to GitHub publishes for browsers (push-github.mjs, a client concern); every other push goes to a registry or store.
+  if (verb === 'push' && positional.at(-1) === 'ipfs') return (await import('../src/push-ipfs.mjs')).runPushIpfs(positional, options, usage);
   if (verb === 'push' && /^github:/.test(positional.at(-1) ?? '')) return (await import('../src/push-github.mjs')).runPushGithub(positional, options, usage);
   const cli = await import('../src/push-pull-cli.mjs');
   return verb === 'push' ? cli.runPush(positional, options, usage) : cli.runPull(positional, options, usage);
@@ -896,13 +902,14 @@ async function commandRun(positional, options) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) return usage('--port must be 0..65535');
   // The app opens in its own holospace, framed, with its IDE, from this server alone: the holospace page is served
   // beside the holo, so the browser reads both from one origin and asks nothing about reaching this machine. Its files
-  // come from where it is published and are kept under PRISM_HOME, so a run with no network opens from what was kept.
+  // come from IPFS, each admitted by its pinned label, and are kept under PRISM_HOME, so a run with no network opens from what was kept.
   // The page takes the holo only if it is the label the link names. The app's page alone stays at the server's root.
   const holo = new Uint8Array(await readFile(positional[0]));
   const { kappa } = await import('../src/blake3.mjs');
-  const { HOLOSPACE_PAGE } = await import('../src/holospace-link.mjs');
+  // The page is the release this prism-code pins, kept from IPFS and served only as the bytes the pin names.
+  const { holospaceRelease } = await import('../src/holospace-link.mjs');
   const { prismHome } = await import('../src/home.mjs');
-  const shell = { base: new URL('./', HOLOSPACE_PAGE).href, dir: join(prismHome(), 'cache', 'holospace-shell') };
+  const shell = { pin: await holospaceRelease(), dir: join(prismHome(), 'cache', 'holospace-shell') };
   // A holo built in a project made from the canonical template has that project served beside it, so its IDE shows the
   // template's own tree (template-workspace.mjs). The holo itself carries only what decides its model.
   const { workspaceOfHolo } = await import('../src/template-workspace.mjs');
@@ -920,7 +927,7 @@ async function commandRun(positional, options) {
   // kernel and IDE that release names, each by its label.
   const ran = await runtime();
   const short = (label) => (label ? `${label.slice(0, 19)}…` : 'not named');
-  if (ran) process.stdout.write(ran.release ? `holospace: release ${ran.release}, kernel ${short(ran.kernel)}, IDE ${short(ran.ide)}\n` : 'holospace: no release is kept yet and the published one could not be reached; the page is fetched as it is asked for\n');
+  if (ran) process.stdout.write(ran.release ? `holospace: release ${ran.release}, kernel ${short(ran.kernel)}, IDE ${short(ran.ide)}\n` : 'holospace: the pinned release is not kept yet; each file of it is fetched from IPFS as the page asks for it\n');
   const stopWatching = watching ? await watchProject(watched, options, swap) : () => {};
   // The browser opens once everything is said, on the server that is now listening.
   if (opening) (await import('../src/dev-cli.mjs')).openBrowser(opens);

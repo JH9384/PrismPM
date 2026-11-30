@@ -112,8 +112,16 @@ export function planInit({ name, template = DEFAULT_TEMPLATE }) {
  * wrote the project: a bare `npx prism-code` in a folder that installs nothing runs whichever version npx last
  * kept, which may be an older one whose verbs differ.
  */
-export function nextSteps(directory, { shadow = null } = {}) {
-  const run = `npx prism-code@${VERSION}`;
+/** `node <path>`, the path quoted when it holds a space, and no character a shell reads as another command. */
+const SAFE_RUNNER = /^node (?:"[^"\r\n;&|`$]+"|[^\s"\r\n;&|`$]+)$/;
+
+export function nextSteps(directory,{ shadow = null, from = installedFrom() } = {}) {
+  // Started by the IPFS bootstrap (bootstrap/prism-init.mjs), the gates run it again; a prism-code npx fetched from
+  // somewhere other than the registry (an IPFS gateway) is run again from there, so the
+  // gates below work with the registry unreachable; else the registry's version by number.
+  const runner = process.env.PRISM_CODE_RUNNER;
+  // A runner is used only when it is `node <path>` and nothing a shell would read as another command.
+  const run = typeof runner === 'string' && SAFE_RUNNER.test(runner) ? runner : from ? `npx ${from}` : `npx prism-code@${VERSION}`;
   const step = (verb, what) => `  ${`${run} ${verb}`.padEnd(run.length + 26)}${what}`;
   // npx runs the first prism-code it finds in a node_modules at or above the folder before it fetches one asked for
   // by name alone, and that one may be older, with other verbs. Say which, so the pinned spelling is not a matter of taste.
@@ -133,9 +141,27 @@ export function nextSteps(directory, { shadow = null } = {}) {
     step('run --input <text>', 'one request, answered and printed'),
     '',
     'To share it:',
-    step('push github:<you>/<repo>', 'publishes the app to your public repository and prints the link anyone runs or opens'),
+    step('push ipfs', 'shares the app on IPFS through your IPFS node and prints the link anyone runs or opens'),
     '',
   ].join('\n');
+}
+
+/**
+ * Where `npx` fetched this prism-code from, when that was not a registry: the tarball URL its own install records
+ * (`.package-lock.json` beside it, as `npm exec` writes one into its cache). Null when it came from npm's registry or
+ * a mirror of it (a registry's tarball path), or was not installed by npm at all, as in a checkout.
+ */
+export function installedFrom({ packageDir = fileURLToPath(new URL('..', import.meta.url)), readText = (path) => readFileSync(path, 'utf8') } = {}) {
+  try {
+    const lock = JSON.parse(readText(join(packageDir, '..', '.package-lock.json')));
+    const resolved = lock?.packages?.['node_modules/prism-code']?.resolved;
+    if (typeof resolved !== 'string' || !/^https?:\/\//.test(resolved)) return null;
+    // A registry, npm's or a mirror, keeps a version at /prism-code/-/prism-code-<version>.tgz: npx asks it by name.
+    if (/\/prism-code\/-\/prism-code-[^/]+\.tgz$/.test(new URL(resolved).pathname)) return null;
+    return /^[\w./:%@+~-]+$/.test(resolved) ? resolved : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

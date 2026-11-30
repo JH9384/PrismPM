@@ -24,9 +24,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { buildFetch } from './hosts.mjs';
 import { admittedLabel, kappaDirectory, keptFile, pinnedFile, writeAtomic } from './kappa-store.mjs';
 import { knownStores, storeSync } from './stores.mjs';
+import { PINNED_OBJECTS_CID, fetchFromIpfs, pinnedObjectPath } from './ipfs.mjs';
 // The UOR content-addressed label, BLAKE3: what this machine keeps is named by it.
 import { kappa } from '../blake3.mjs';
 import { COVERED } from '../vendor/kernel-path/plan.mjs';
@@ -42,8 +42,6 @@ export { MODEL_KERNEL_REPOSITORY, MODEL_KERNEL_COMMIT, MODEL_KERNEL_FILES };
 /** LexLean's proof kinds the proof finder covers, by the name it knows them by. */
 export const COVERED_PROOFS = COVERED;
 
-const RAW_URL = 'https://raw.githubusercontent.com';
-
 const fileOf = (name, env) => (env.PRISM_MODEL_KERNEL_DIR ? join(env.PRISM_MODEL_KERNEL_DIR, name) : pinnedFile(MODEL_KERNEL_FILES[name].kappa, env));
 
 /** One kept file's decoded bytes, admitted when they have its κ-label. Throws `ModelKernelMissing` otherwise. */
@@ -58,7 +56,6 @@ function readFile(name, env) {
 
 /** Make sure every file is on this machine, fetching what is missing; a file is written only when it has its pinned label. */
 export async function ensureModelKernel({ env = process.env, fetch = globalThis.fetch, log = () => {} } = {}) {
-  const get = buildFetch({ fetch });
   let said = false;
   for (const [name, want] of Object.entries(MODEL_KERNEL_FILES)) {
     try {
@@ -68,20 +65,10 @@ export async function ensureModelKernel({ env = process.env, fetch = globalThis.
       if (!(error instanceof ModelKernelMissing)) throw error;
     }
     if (env.PRISM_MODEL_KERNEL_DIR) throw new ModelKernelMissing(`${name} is not in PRISM_MODEL_KERNEL_DIR with its pinned bytes`);
-    if (!said) log(`Fetching Lean's kernel and its base library once (about 1.7 MB) from github.com/${MODEL_KERNEL_REPOSITORY}; each file is checked against its BLAKE3 label. Nothing about the app is sent.`);
+    if (!said) log(`Fetching Lean's kernel and its base library once (about 1.7 MB) from IPFS (${PINNED_OBJECTS_CID}); each file is checked against its BLAKE3 label. Nothing about the app is sent.`);
     said = true;
-    const url = `${RAW_URL}/${MODEL_KERNEL_REPOSITORY}/${MODEL_KERNEL_COMMIT}/${want.path}`;
-    let response;
-    try {
-      response = await get(url);
-    } catch (error) {
-      if (error.code === 'build.host-not-allowed') throw error;
-      throw new ModelKernelMissing(`${url} did not answer: ${error.cause?.code ?? error.message}`);
-    }
-    if (!response.ok) throw new ModelKernelMissing(`${url} answered HTTP ${response.status}`);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    const got = admittedLabel(bytes);
-    if (got !== want.kappa) throw new ModelKernelMissing(`${url} decodes to ${got ?? 'nothing'}, not the pinned ${want.kappa}`);
+    const { bytes, tried } = await fetchFromIpfs(PINNED_OBJECTS_CID, pinnedObjectPath(want.kappa), { env, fetch, admit: (b) => admittedLabel(b) === want.kappa });
+    if (!bytes) throw new ModelKernelMissing(`${name} (${want.kappa}) was not had from IPFS: ${tried.join('; ') || 'no gateway is named'}`);
     writeAtomic(fileOf(name, env), bytes);
   }
 }

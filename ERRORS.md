@@ -960,7 +960,7 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `build.frontend-unavailable` |  | `DK-46` | LexLean's front end is not available: LexLean as WebAssembly is not on this machine and could not be fetched, or PRISM_CODE_TIER=offline fetches nothing. Nothing about the app is sent anywhere instead. |
 | `build.guest-differs` |  | `DK-50` | The app's holo is not built: its guest answered a request otherwise than the model's own definitions do. This is a fault of the builder and says nothing about the app. |
 | `build.guest-uncovered` |  | `DK-50` | The app's holo is not built: its model uses a construct, a profile or a capability the evaluator guest does not run yet, named in the message. Lean's kernel proved its theorems; this is a limit of the builder, not a verdict on the app. |
-| `build.host-not-allowed` |  | `DK-45` | A build asked a host outside its serverless boundary: not HTTPS, not GitHub's static hosts or the user's Pages site, or the hosted verifier, which is never asked. Nothing was sent, and there is no fallback. |
+| `build.host-not-allowed` |  | `DK-45` | A build asked a host outside its serverless boundary: not an /ipfs/ read on a named IPFS gateway, not HTTPS to GitHub's static hosts or the user's Pages site, or the hosted verifier, which is never asked. Nothing was sent, and there is no fallback. |
 | `build.publish-unavailable` |  | `DK-46` | Publishing an app to GitHub is not available until the template's ID rows, scenarios and tests are written from the model's semantic snapshot. |
 | `build.vectors` |  | `DK-50` | The app's holo is not built: the model has no acceptance vectors, or one of them is not what the model's own rules answer. |
 | `bundle.altered` |  | `DK-49` | An object of a pulled app does not re-derive its κ-label (BLAKE3): it was altered, and nothing was written. |
@@ -1132,6 +1132,7 @@ Registered in model/sdk-diagnostics.toml. These are the codes the Prism SDK modu
 | `push.github-auth` |  | `OC-11` | A push to github:<owner>/<repo> has no GitHub token (GH_TOKEN, GITHUB_TOKEN or gh auth token), or the token cannot write to that repository; nothing is published. |
 | `push.github-private` |  | `OC-11` | A push to github:<owner>/<repo> names a repository that is not public, so a browser that is not the author's could not read the holo; nothing is published. |
 | `push.github-repo` |  | `OC-11` | A push to github:<owner>/<repo> names a repository the token cannot see; nothing is published, and the message says how to make it, public. |
+| `push.ipfs` |  | `OC-11` | The IPFS node a push to ipfs adds to (PRISM_IPFS_API, default this machine's kubo) could not be reached, refused the add, or named no directory for the store; nothing is shared. |
 | `push.reference` |  | `OC-11` | A push target is not github:<owner>/<repo>[@<branch>] with a valid owner, repository and branch name. |
 | `push.source` |  | `OC-11` | A push to GitHub was given something other than the bytes of a holo. |
 | `push.too-large` |  | `OC-11` | The holo a push to GitHub would publish is larger than GitHub takes as one file (100 MiB); nothing is published. |

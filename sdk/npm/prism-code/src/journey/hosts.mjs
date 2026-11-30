@@ -1,7 +1,9 @@
 /**
- * The serverless boundary. A build may read static files over plain HTTPS GET
- * from GitHub (the pinned kernel and template, the public proof store, the
- * user's own repository and Pages site) and nothing else. No server that
+ * The serverless boundary. A build may read static files over plain GET from
+ * IPFS gateways (`/ipfs/<cid>/...` on a gateway journey/ipfs.mjs names: this
+ * machine's kubo, then public ones), where everything prism-code pins is
+ * fetched, and over HTTPS from GitHub (a store or Pages site the user names
+ * themselves), and nothing else. No server that
  * computes is ever asked: every other host is refused, so Prism is serverless
  * whatever the user sets.
  *
@@ -11,6 +13,7 @@
  * There is no fallback: a refused host fails the step that asked for it.
  */
 import { PrismCodeError } from '../errors.mjs';
+import { isGatewayRead } from './ipfs.mjs';
 
 /** The hosts a build reads static files from, by exact name. */
 export const STATIC_HOSTS = Object.freeze(['raw.githubusercontent.com', 'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
@@ -19,18 +22,20 @@ const PAGES = /^[a-z0-9](?:[a-z0-9-]{0,38})\.github\.io$/;
 
 /** A build asked a host outside the boundary: a `PrismCodeError` with code `build.host-not-allowed`. Nothing was sent. */
 export function hostNotAllowed(url, why) {
-  const message = `${url} is outside a Prism build's serverless boundary (${why}); nothing was sent. A build reads static files from GitHub only: Prism is serverless.`;
+  const message = `${url} is outside a Prism build's serverless boundary (${why}); nothing was sent. A build reads static files from IPFS gateways and GitHub only: Prism is serverless.`;
   return Object.assign(new PrismCodeError('build.host-not-allowed', message), { url });
 }
 
 /** Why `url` may not be asked, or null when it may. `optIn` names the hosts the user opted in to. */
-export function refusal(url, { optIn = [] } = {}) {
+export function refusal(url, { optIn = [], env = process.env } = {}) {
   let u;
   try {
     u = new URL(url);
   } catch {
     return 'not a URL';
   }
+  // Content addressed: what a gateway gives is taken only when it has its pinned label.
+  if (isGatewayRead(u.href, env)) return null;
   if (u.protocol !== 'https:') return 'not HTTPS';
   if (u.username || u.password) return 'carries credentials';
   if (u.port) return 'names a port';
@@ -67,14 +72,14 @@ export const processLedger = networkLedger();
  * one: redirects are followed here, each hop checked. An allowed request is made
  * with the given `fetch`, and the bytes of its body are counted when it is read whole.
  */
-export function buildFetch({ fetch = globalThis.fetch, optIn = [], ledger = processLedger } = {}) {
+export function buildFetch({ fetch = globalThis.fetch, optIn = [], ledger = processLedger, env = process.env } = {}) {
   return async (input, init) => {
     const url = typeof input === 'string' ? input : input?.url ?? String(input);
     let at = url;
     let response;
     // Redirects are followed here, one hop at a time, so every host the request reaches is held to the boundary.
     for (let hop = 0; ; hop++) {
-      const why = refusal(at, { optIn });
+      const why = refusal(at, { optIn, env });
       if (why) throw hostNotAllowed(at, why);
       response = await fetch(hop === 0 ? input : at, { ...init, redirect: 'manual' });
       const next = response.status >= 300 && response.status < 400 ? response.headers?.get?.('location') : null;

@@ -145,15 +145,18 @@ test('df reports each record and what prune would reclaim, and an empty image st
   const df = await prism.system.df();
   assert.equal(df.schema, SYSTEM_DF_SCHEMA);
   const size = async (container) => new TextEncoder().encode(JSON.stringify(await container.inspect())).length;
+  // Rows come in the store's order: by creation time, then by ID. Two containers made in the same millisecond are
+  // ordered by their random IDs, so the expected rows are put in that order too, not in the order they were made.
+  const row = async (container, status) => ({ created: (await container.inspect()).created, row: { id: container.id, image: (await container.inspect()).image.digest, status, size: await size(container) } });
+  const rows = [await row(kept, 'created'), await row(done, 'exited')]
+    .sort((a, b) => (a.created < b.created ? -1 : a.created > b.created ? 1 : a.row.id < b.row.id ? -1 : 1))
+    .map(({ row: r }) => r);
   assert.deepEqual(df.containers, {
     total: 2,
     active: 1,
     size: (await size(kept)) + (await size(done)),
     reclaimable: await size(done),
-    rows: [
-      { id: kept.id, image: (await kept.inspect()).image.digest, status: 'created', size: await size(kept) },
-      { id: done.id, image: (await done.inspect()).image.digest, status: 'exited', size: await size(done) },
-    ],
+    rows,
   });
   assert.deepEqual(df.images, { total: 0, active: 0, size: 0, reclaimable: 0, location: null, rows: [] });
   await assert.rejects(prism.system.df({ all: true }), { code: 'system.option' });

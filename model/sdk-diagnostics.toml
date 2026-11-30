@@ -199,7 +199,7 @@ statement = "The app's holo is not built: its model uses a construct, a profile 
 [[error]]
 code = "build.host-not-allowed"
 capability = "DK-45"
-statement = "A build asked a host outside its serverless boundary: not HTTPS, not GitHub's static hosts or the user's Pages site, or the hosted verifier, which is never asked. Nothing was sent, and there is no fallback."
+statement = "A build asked a host outside its serverless boundary: not an /ipfs/ read on a named IPFS gateway, not HTTPS to GitHub's static hosts or the user's Pages site, or the hosted verifier, which is never asked. Nothing was sent, and there is no fallback."
 
 [[error]]
 code = "build.publish-unavailable"
@@ -1072,6 +1072,11 @@ statement = "A push to github:<owner>/<repo> names a repository that is not publ
 code = "push.github-repo"
 capability = "OC-11"
 statement = "A push to github:<owner>/<repo> names a repository the token cannot see; nothing is published, and the message says how to make it, public."
+
+[[error]]
+code = "push.ipfs"
+capability = "OC-11"
+statement = "The IPFS node a push to ipfs adds to (PRISM_IPFS_API, default this machine's kubo) could not be reached, refused the add, or named no directory for the store; nothing is shared."
 
 [[error]]
 code = "push.reference"

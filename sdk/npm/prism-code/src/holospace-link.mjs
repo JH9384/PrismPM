@@ -1,7 +1,7 @@
 /**
  * Where a built holo is opened: its own holospace, on the published Holospace page, in the browser, with no server.
  *
- *   https://hologram-technologies.github.io/holospace/space.html#app=blake3:<label>
+ *   https://uor.foundation/prism/holospace/space.html#app=blake3:<label>
  *
  * The link names the app by its κ-label only. A holo built on this machine is at no address that page can fetch,
  * so the page asks for the file and takes it only if its bytes are that label; the link chooses which app is
@@ -9,7 +9,22 @@
  */
 import { VERSION } from './version.mjs';
 
-export const HOLOSPACE_PAGE = 'https://hologram-technologies.github.io/holospace/space.html';
+/** The holospace release this prism-code pins (holospace-release.json, which a test keeps equal to it): its IPFS directory. */
+export const HOLOSPACE_RELEASE_CID = 'bafybeidqxfdhs2jshww3iqxw7gia73aihbcktmkhmri7ucncoqjvl2dl3a';
+
+/**
+ * The published Holospace page: the pinned release, which the Foundation's site carries at /prism/holospace/ and serves
+ * from IPFS (its Prism IDE at www.uor.foundation, another origin, as holospace requires). The same release opens from
+ * any IPFS gateway by HOLOSPACE_RELEASE_CID. Hologram also publishes the shell, now part of Hologram-Technologies/holospace,
+ * at hologram-technologies.github.io/holospace; prism-code links to and reads nothing there, so it works with GitHub down.
+ */
+export const HOLOSPACE_PAGE = 'https://uor.foundation/prism/holospace/space.html';
+
+/** The pinned release of the holospace page, as src/holospace-release.json states it. Node only: it reads a file. */
+export async function holospaceRelease() {
+  const { readFile } = await import('node:fs/promises');
+  return JSON.parse(await readFile(new URL('./holospace-release.json', import.meta.url), 'utf8'));
+}
 
 const LABEL = /^blake3:[0-9a-f]{64}$/;
 

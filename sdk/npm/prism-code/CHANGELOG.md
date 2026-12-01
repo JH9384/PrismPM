@@ -6,6 +6,20 @@ Version 0.1.0 was a canonicalization library with no entry here; its API lives o
 
 To move to 1.0, read the [migration guide](../../../docs/site/migration/to-1-0.md).
 
+## [0.11.14](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.13...prism-code-v0.11.14) (2026-12-01)
+
+### Features Added
+
+* **prism-ide:** load the Holospace Agent extension under a holospace ([#949](https://github.com/UOR-Foundation/prismpm/issues/949)) ([05cf75d](https://github.com/UOR-Foundation/prismpm/commit/05cf75d4b54ae0f3de8ea5afecdcf56451f18074))
+
+### Breaking Changes
+
+None.
+
+### Bugs Fixed
+
+* **prism-code:** the reference evaluator runs Result like the prover ([#950](https://github.com/UOR-Foundation/prismpm/issues/950)) ([eb76904](https://github.com/UOR-Foundation/prismpm/commit/eb7690460c48cbd7a74c30bc4905086986e8667e))
+
 ## [0.11.13](https://github.com/UOR-Foundation/prismpm/compare/prism-code-v0.11.12...prism-code-v0.11.13) (2026-12-01)
 
 ### Breaking Changes

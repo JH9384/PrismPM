@@ -879,6 +879,8 @@ registerAction2(class extends Action2 {
  * is no model to edit, check or build. Ends by throwing OPENED_EMPTY, which the workbench's catch takes as done.
  */
 const OPENED_EMPTY = Symbol('opened empty');
+// Kept in this tab's session storage across the reload that opens a project the empty workbench found.
+const TERMINAL_KEPT = 'prism-ide-terminal-kept';
 async function openEmpty() {
   window.prismModel.terminals = terminals;
   const terminalService = await getService(ITerminalService);
@@ -892,7 +894,14 @@ async function openEmpty() {
   // Looked at again while the person works in the terminal; the first project found opens the editor on it.
   const look = async () => {
     const found = await workspaceProject();
-    if (found) { state.empty = { found: found.root }; await rememberListing(found.listing, found.root); location.reload(); return; }
+    if (found) {
+      state.empty = { found: found.root };
+      await rememberListing(found.listing, found.root);
+      // The person is at the terminal they began the project in: the page opened again on it keeps it open.
+      try { sessionStorage.setItem(TERMINAL_KEPT, found.root); } catch { /* opens as a project does */ }
+      location.reload();
+      return;
+    }
     setTimeout(look, 800);
   };
   setTimeout(look, 800);
@@ -1026,7 +1035,11 @@ try {
   window.prismModel.xterm = () => terminalService.activeInstance?.xterm?.raw ?? null;
   // In an app's holospace the panel starts closed, as VS Code's does: the code and the app are what is shown, and the
   // terminal is one shortcut away (Ctrl+`), with its words, when the person asks for it.
-  if (HOST) (await getService(ICommandService)).executeCommand('workbench.action.closePanel').catch((error) => { state.terminalError = String(error?.message ?? error); });
+  // A project the empty workbench found, begun in its terminal, opens with that terminal still open (openEmpty).
+  let terminalKept = false;
+  try { terminalKept = PROJECT_ROOT !== null && sessionStorage.getItem(TERMINAL_KEPT) === PROJECT_ROOT; sessionStorage.removeItem(TERMINAL_KEPT); } catch { /* no storage: as a project opens */ }
+  state.terminalKept = terminalKept;
+  if (HOST && !terminalKept) (await getService(ICommandService)).executeCommand('workbench.action.closePanel').catch((error) => { state.terminalError = String(error?.message ?? error); });
   else (await getService(ICommandService)).executeCommand('workbench.action.terminal.focus').catch((error) => { state.terminalError = String(error?.message ?? error); });
   const themes = await getService(IWorkbenchThemeService);
   // The editor gives each token a class, mtk<n>, where n indexes the theme's table of colours. In VS Code the

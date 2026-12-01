@@ -35,6 +35,24 @@ test('a stateful app does too, a thousand-byte session included', { skip }, () =
   assert.ok(program.application.acceptanceVectors.some((v) => v.request.length >= 1000), 'the long session is among the vectors');
 });
 
+test('Result is a built-in type: its constructors are made and matched without a declaration', { skip }, () => {
+  // pick n is Result.ok n below 3 and Result.error above; code reads ok v as v and an error as 99. The entry answers
+  // its request only when both hold, so the snapshot's one vector (hello -> hello) passes only if Result runs.
+  const withEntry = (ok) => {
+    const changed = JSON.parse(JSON.stringify(snapshot('result-list')));
+    const app = changed.modules.find((m) => m.name === 'App').semantic.declarations;
+    const code = (n) => ({ kind: 'call', function: { name: 'code' }, arguments: [{ kind: 'call', function: { name: 'pick' }, arguments: [{ kind: 'nat', value: n }] }] });
+    const holds = (n, v) => ({ kind: 'beq', left: code(n), right: { kind: 'nat', value: v } });
+    app.find((d) => d.name === 'dispatch').body = { kind: 'if', condition: { kind: 'and', left: holds('1', '1'), right: holds('7', ok) }, then_value: { kind: 'var', name: 'request' }, else_value: { kind: 'bytes', hex: '' } };
+    return modelProgram(changed);
+  };
+  const program = withEntry('99');
+  assert.deepEqual(program.uncovered, []);
+  assert.deepEqual(program.acceptance().failed, []);
+  // Planted defect: an error read as anything but 99 is seen by the vector.
+  assert.equal(withEntry('98').acceptance().failed.length, 1);
+});
+
 test('bytes that are no request are answered as the model answers them, not thrown', { skip }, () => {
   const program = modelProgram(snapshot('loan'));
   for (const request of [new Uint8Array(), Uint8Array.of(0xff), enc.encode('x'.repeat(500))]) assert.equal(dec.decode(program.dispatch(request)), 'invalid');

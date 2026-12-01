@@ -212,7 +212,7 @@ export const PRIMITIVES = Object.freeze({
 
 /** The term kinds this evaluator runs. A proposition (`eq`, `le`, `forall`, ...) states, it does not compute. */
 export const TERMS = Object.freeze(['var', 'nat', 'integer', 'string', 'bytes', 'bool', 'unit', 'nil', 'cons', 'record', 'constructor', 'project', 'call', 'if', 'match', 'add', 'beq', 'ble', 'blt', 'and', 'or', 'not', 'let', 'pair', 'first', 'second', 'primitive']);
-const BUILTIN = /^(List|Nat|Option|Bool|Ordering)\./;
+const BUILTIN = /^(List|Nat|Option|Bool|Ordering|Result)\./;
 const CHILDREN = ['arguments', 'fields', 'branches'];
 const SINGLE = ['head', 'tail', 'value', 'condition', 'then_value', 'else_value', 'scrutinee', 'left', 'right', 'body'];
 

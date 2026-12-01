@@ -1,0 +1,11 @@
+[application]
+name = "titlebar-table"
+version = "0.1.0"
+description = "what each item of the title bar and the Run menu does, given whether a project is open and an agent is there."
+
+[model]
+source = "src"
+watch = ["src/**/*.lex.tex", "language/**/*.toml", "lexlean.toml"]
+
+# Deny by default: an empty set grants the holo nothing.
+[capabilities]

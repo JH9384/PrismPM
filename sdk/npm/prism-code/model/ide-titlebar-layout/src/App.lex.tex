@@ -1,0 +1,89 @@
+\begin{lexlean}{App}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Boolean}
+\begin{semanticmodule}
+structure{
+  name: Field,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: name, type: String},
+    {name: least, type: Nat},
+    {name: greatest, type: Nat},
+    {name: values, type: (List String)}
+  ]
+}
+
+structure{
+  name: Condition,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: field, type: Nat}, {name: op, type: Nat}, {name: value, type: Nat}]
+}
+
+structure{
+  name: Rule,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: conditions, type: (List Condition)}, {name: answer, type: Nat}]
+}
+
+structure{
+  name: Guarantee,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: always, type: Nat},
+    {name: conditions, type: (List Condition)},
+    {name: answer, type: Nat}
+  ]
+}
+
+structure{
+  name: Example,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: request, type: String}, {name: answer, type: String}]
+}
+
+definition{name: title, parameters: [], result: String, body: "Title bar layout judge"}
+
+definition{
+  name: fields,
+  parameters: [],
+  result: (List Field),
+  body: (cons (record Field {name := "row", least := 0, greatest := 4096, values := (nil String)}) (cons (record Field {name := "overlap", least := 0, greatest := 1, values := (cons "no" (cons "yes" (nil String)))}) (cons (record Field {name := "order", least := 0, greatest := 1, values := (cons "right" (cons "wrong" (nil String)))}) (cons (record Field {name := "centre", least := 0, greatest := 4096, values := (nil String)}) (cons (record Field {name := "gap", least := 0, greatest := 4096, values := (nil String)}) (nil Field))))))
+}
+
+definition{
+  name: answers,
+  parameters: [],
+  result: (List String),
+  body: (cons "pass" (cons "fail" (nil String)))
+}
+
+definition{name: otherwise, parameters: [], result: Nat, body: 0}
+
+definition{
+  name: rules,
+  parameters: [],
+  result: (List Rule),
+  body: (cons (record Rule {conditions := (cons (record Condition {field := 1, op := 4, value := 1}) (nil Condition)), answer := 1}) (cons (record Rule {conditions := (cons (record Condition {field := 2, op := 4, value := 1}) (nil Condition)), answer := 1}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 2, value := 1}) (nil Condition)), answer := 1}) (cons (record Rule {conditions := (cons (record Condition {field := 3, op := 2, value := 2}) (nil Condition)), answer := 1}) (cons (record Rule {conditions := (cons (record Condition {field := 4, op := 2, value := 1}) (nil Condition)), answer := 1}) (nil Rule))))))
+}
+
+definition{
+  name: guarantees,
+  parameters: [],
+  result: (List Guarantee),
+  body: (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 1, op := 4, value := 1}) (nil Condition)), answer := 1}) (cons (record Guarantee {always := 0, conditions := (cons (record Condition {field := 1, op := 4, value := 1}) (nil Condition)), answer := 0}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 2, op := 4, value := 1}) (nil Condition)), answer := 1}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 2, value := 1}) (nil Condition)), answer := 1}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 3, op := 2, value := 2}) (nil Condition)), answer := 1}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 4, op := 2, value := 1}) (nil Condition)), answer := 1}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 1, op := 4, value := 0}) (cons (record Condition {field := 2, op := 4, value := 0}) (cons (record Condition {field := 0, op := 1, value := 1}) (cons (record Condition {field := 3, op := 1, value := 2}) (cons (record Condition {field := 4, op := 1, value := 1}) (nil Condition)))))), answer := 0}) (nil Guarantee))))))))
+}
+
+definition{
+  name: examples,
+  parameters: [],
+  result: (List Example),
+  body: (cons (record Example {request := "0 no right 0 0", answer := "pass"}) (cons (record Example {request := "1 no right 2 1", answer := "pass"}) (cons (record Example {request := "2 no right 0 0", answer := "fail"}) (cons (record Example {request := "0 no right 26 0", answer := "fail"}) (cons (record Example {request := "0 yes right 0 0", answer := "fail"}) (cons (record Example {request := "0 no wrong 0 0", answer := "fail"}) (cons (record Example {request := "0 no right 0 14", answer := "fail"}) (cons (record Example {request := "0 no right 3 0", answer := "fail"}) (nil Example)))))))))
+}
+\end{semanticmodule}
+\end{lexlean}

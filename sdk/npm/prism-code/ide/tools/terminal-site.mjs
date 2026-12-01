@@ -27,7 +27,7 @@ const VENDOR = {
   'addon-unicode11.mjs': ['@xterm/addon-unicode11', 'lib/addon-unicode11.mjs'],
 };
 /** The tables the terminal asks, by the name it asks them under. */
-const MODELS = { commands: 'ide-terminal-commands', reach: 'ide-terminal-reach', effects: 'ide-terminal-effects', flow: 'ide-terminal-flow', audit: 'ide-audit' };
+const MODELS = { commands: 'ide-terminal-commands', reach: 'ide-terminal-reach', effects: 'ide-terminal-effects', flow: 'ide-terminal-flow', audit: 'ide-audit', titlebar: 'ide-titlebar', layout: 'ide-titlebar-layout' };
 
 const installed = (pkg, file) => join(ide, 'node_modules', ...pkg.split('/'), file);
 const versionOf = (pkg) => JSON.parse(readFileSync(installed(pkg, 'package.json'), 'utf8')).version;

@@ -1,0 +1,11 @@
+[application]
+name = "titlebar-layout-judge"
+version = "0.1.0"
+description = "whether Holo Build's title bar is laid out as it must be: one row, nothing overlapping, its parts in order, its search box on the middle, its menus evenly spaced."
+
+[model]
+source = "src"
+watch = ["src/**/*.lex.tex", "language/**/*.toml", "lexlean.toml"]
+
+# Deny by default: an empty set grants the holo nothing.
+[capabilities]

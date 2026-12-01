@@ -44,11 +44,16 @@ import getSnippetsOverride from '@codingame/monaco-vscode-snippets-service-overr
 import getAccessibilityOverride from '@codingame/monaco-vscode-accessibility-service-override';
 import '@codingame/monaco-vscode-theme-defaults-default-extension';
 import { registerExtension, ExtensionHostKind } from '@codingame/monaco-vscode-api/extensions';
-import { Action2, MenuId, registerAction2 } from '@codingame/monaco-vscode-api/vscode/vs/platform/actions/common/actions';
+import { Action2, MenuId, MenuRegistry, registerAction2 } from '@codingame/monaco-vscode-api/vscode/vs/platform/actions/common/actions';
 // What the Holospace Agent is put into the workbench with (holospace-agent-load.js), named here so its chunk imports none.
 import { RPCProtocol } from '@codingame/monaco-vscode-api/vscode/vs/workbench/services/extensions/common/rpcProtocol';
 import { CommandsRegistry } from '@codingame/monaco-vscode-api/vscode/vs/platform/commands/common/commands';
+import { IStatusbarService } from '@codingame/monaco-vscode-api/vscode/vs/workbench/services/statusbar/browser/statusbar.service';
+import { StatusbarAlignment } from '@codingame/monaco-vscode-api/vscode/vs/workbench/services/statusbar/browser/statusbar';
+import { IWorkbenchLayoutService } from '@codingame/monaco-vscode-api/vscode/vs/workbench/services/layout/browser/layoutService.service';
+import { Parts } from '@codingame/monaco-vscode-api/vscode/vs/workbench/services/layout/browser/layoutService';
 import { ContextKeyExpr } from '@codingame/monaco-vscode-api/vscode/vs/platform/contextkey/common/contextkey';
+import { IContextKeyService } from '@codingame/monaco-vscode-api/vscode/vs/platform/contextkey/common/contextkey.service';
 import { Codicon } from '@codingame/monaco-vscode-api/vscode/vs/base/common/codicons';
 import { SimpleEditorInput, SimpleEditorPane, registerEditorPane } from '@codingame/monaco-vscode-workbench-service-override';
 // The workbench's own theme, from the Hologram brand kit (tools/build-theme.mjs, tools/brand-pins.json).
@@ -146,6 +151,8 @@ if (state.hostChannel) {
 // Opened from an app's holospace, the page says only what the person acts on: the app, its code, the proof, and what
 // went wrong. Where the model came from and how the app is run are the holospace's to know, and are not said here.
 document.documentElement.classList.toggle('hosted', HOST !== null);
+// With no holospace connected, nothing will say the workbench is drawn for it: the page is shown as it is.
+if (HOST === null) document.documentElement.classList.add('drawn');
 
 // Offline, by content: the site's service worker, where the site was assembled with one (tools/build-offline-site.mjs).
 // It serves each published file only as the bytes its BLAKE3 label names, from this browser once it has them. This
@@ -880,6 +887,261 @@ registerAction2(class extends Action2 {
  * and once it holds a LexLean project the page opens again on it (workspaceProject). Nothing after this runs: there
  * is no model to edit, check or build. Ends by throwing OPENED_EMPTY, which the workbench's catch takes as done.
  */
+/**
+ * What Lean's kernel and the build said, where an editor's user looks for it: one item in the status bar (theorems
+ * proved, examples passing; a click opens Problems), and over each theorem in the code, its own verdict. Both are
+ * read from what this page already holds (state.proof, state.built) and change when it does (proofChanged); nothing
+ * here proves or builds anything. The workbench's status bar and Monaco's code lenses, so no extension host is needed.
+ */
+let proofUi = null;
+function proofChanged() { proofUi?.refresh(); }
+async function showProof() {
+  const statusbar = await getService(IStatusbarService);
+  CommandsRegistry.registerCommand('holo.proof.proved', () => {});
+  let entry = null;
+  const lensesChanged = new monaco.Emitter();
+  const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c);
+  monaco.languages.registerCodeLensProvider('lexlean', {
+    onDidChange: lensesChanged.event,
+    provideCodeLenses(model) {
+      const theorems = state.proof?.theorems ?? [];
+      const lenses = [];
+      const text = model.getValue();
+      for (const t of theorems) {
+        // Where the kernel placed it, when that line names it in this file; else its `name:` under a `theorem{`.
+        let line = Number.isInteger(t.line) && t.line >= 1 && t.line <= model.getLineCount() && model.getLineContent(t.line).includes(t.theorem) ? t.line : 0;
+        if (!line) {
+          const at = new RegExp(`theorem\\{\\s*\\n\\s*name:\\s*${escape(t.theorem)}\\s*,`).exec(text);
+          if (!at) continue;
+          line = model.getPositionAt(at.index).lineNumber;
+        }
+        const proved = t.status === 'proved';
+        lenses.push({
+          range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
+          command: proved
+            ? { id: 'holo.proof.proved', title: `✓ Proved by Lean's kernel${Number.isFinite(t.ms) ? ` · ${Math.round(t.ms)} ms` : ''}`, tooltip: 'Lean\'s kernel checked this proof in this tab, within its declared axioms' }
+            : { id: 'workbench.actions.view.problems', title: '✗ Not proved · see Problems', tooltip: 'Lean\'s kernel did not accept this proof' },
+        });
+      }
+      return { lenses, dispose() {} };
+    },
+  });
+  const refresh = () => {
+    const p = state.proof;
+    const b = state.built;
+    if (!p || p.error) { entry?.dispose(); entry = null; lensesChanged.fire(); return; }
+    const total = p.total ?? 0;
+    const proved = p.proved ?? 0;
+    const vectors = b?.vectors && Number.isInteger(b.vectors.total) ? ` · ${b.vectors.passed}/${b.vectors.total} examples` : '';
+    const all = total === 0 || proved === total;
+    const shown = {
+      name: 'Proof',
+      text: total === 0 ? '$(check) Model checks' : `${all ? '$(pass-filled)' : '$(error)'} ${proved}/${total} proved${vectors}`,
+      ariaLabel: `${proved} of ${total} theorems proved by Lean's kernel`,
+      tooltip: total === 0 ? 'LexLean checked the model; it states no theorem' : `${proved} of ${total} theorems proved by Lean's kernel in this tab${vectors ? `; ${b.vectors.passed} of ${b.vectors.total} acceptance examples pass` : ''}`,
+      command: 'workbench.actions.view.problems',
+      kind: all ? undefined : 'error',
+    };
+    if (entry) entry.update(shown); else entry = statusbar.addEntry(shown, 'holo.proof', StatusbarAlignment.LEFT, 100);
+    lensesChanged.fire();
+    state.proofUi = { text: shown.text };
+  };
+  proofUi = { refresh };
+  refresh();
+}
+/**
+ * Holo Build's title bar and Run menu, decided by a proved table. What each item does is not written here: the page
+ * asks model/ide-titlebar (a LexLean rule table whose 15 guarantees Lean's kernel proved, published in
+ * terminal/tables.json with the other tables the IDE asks) with the item, whether a project is open and whether an
+ * agent is there, and carries out only the answer. "hide" is no item at all. The answers it carries out:
+ *   newagent       the Holospace Agent's new chat         toggleagent  its panel, shown or hidden
+ *   settings       the editor's settings                  togglesidebar the side bar, shown or hidden
+ *   newapp         `npx prism-code@latest init my-app`    check, build, verify, run  that verb, in the project's folder
+ */
+/** The Holospace Agent's panel, placed once where agent.place() puts it (the secondary side bar). */
+let agentPlaced = null;
+// When something asks for the agent (`asked`), it is placed and the bar it was moved to closed once: a webview moved
+// to another side bar while it is shown stays blank until it is shown again, so whatever asked then opens it drawn.
+// A project's own opening places it and leaves it open beside the code.
+const placeAgent = ({ asked = false } = {}) => (agentPlaced ??= (agent
+  ? agent.place()
+    .then(() => (asked ? getService(ICommandService).then((commands) => commands.executeCommand('workbench.action.closeAuxiliaryBar')) : undefined))
+    .catch((error) => { state.agent.error ??= { code: 'agent.place', message: String(error?.message ?? error) }; })
+  : Promise.resolve()));
+async function typeInTerminal(line) {
+  const terminalService = await getService(ITerminalService);
+  await (await getService(ICommandService)).executeCommand('workbench.action.terminal.focus').catch(() => {});
+  const terminal = terminalService.activeInstance ?? await terminalService.createTerminal();
+  // A terminal opened just now has no shell behind it yet: a line typed before its prompt is lost.
+  await terminal.processReady?.catch?.(() => {});
+  const prompt = () => { const b = terminal.xterm?.raw?.buffer?.active; return b ? /\$ ?$/.test(b.getLine(b.cursorY)?.translateToString(true) ?? '') : false; };
+  for (let i = 0; i < 40 && !prompt(); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+  terminal.sendText(line, true);
+  terminal.focus();
+}
+async function wireTitlebar() {
+  const [{ judgeTable }, tables] = await Promise.all([import(/* @vite-ignore */ EDIT + 'prism-code/journey/rule-table.mjs'), json(EDIT + 'terminal/tables.json')]);
+  const table = tables?.tables?.titlebar;
+  if (!table) throw new Error('terminal/tables.json carries no titlebar table');
+  const index = (field, value) => table.fields[field].values.indexOf(value);
+  const agentThere = () => CommandsRegistry.getCommand('holospace.newAgent') !== undefined;
+  const ask = (item) => table.answers[judgeTable(table, [Math.max(0, index(0, item)), EMPTY ? 0 : 1, agentThere() ? 1 : 0]).answer];
+  // The project's own folder, where its verbs run: the folder init wrote (my-app), around the model (my-app/app).
+  const folder = () => (PROJECT_ROOT ? PROJECT_ROOT.replace(/\/app$/, '') : '');
+  const carry = async (answer) => {
+    state.titlebar = { ...(state.titlebar ?? {}), last: answer };
+    const command = (id) => getService(ICommandService).then((s) => s.executeCommand(id));
+    // The agent is placed where an AI editor keeps it, the secondary side bar on the right, when it is first asked
+    // for: an empty project's start does not place it before then (openEmpty), so nothing opens unasked.
+    if (answer === 'newagent') { await placeAgent({ asked: true }); return command('holospace.newAgent'); }
+    if (answer === 'toggleagent') { await placeAgent({ asked: true }); return command('workbench.action.toggleAuxiliaryBar'); }
+    if (answer === 'settings') return command('workbench.action.openSettings');
+    if (answer === 'togglesidebar') return command('workbench.action.toggleSidebarVisibility');
+    if (answer === 'togglepanel') return command('workbench.action.togglePanel');
+    if (answer === 'newapp') return typeInTerminal('npx prism-code@latest init my-app');
+    if (['check', 'build', 'verify', 'run'].includes(answer)) return typeInTerminal(`cd /${folder()} && ${answer}`);
+    // hide: nothing to do.
+  };
+  // Each item is shown only where the table does not answer "hide" for it, kept as a context key the menus read.
+  const keys = await getService(IContextKeyService);
+  const shown = {};
+  const ITEMS = [
+    // The title bar's right, in an AI editor's order: a new agent, the panel, the agent's chat, settings.
+    { item: 'newagent', title: 'New Agent', icon: Codicon.add, menu: { id: MenuId.TitleBar, group: 'navigation', order: 1 } },
+    { item: 'panel', title: 'Toggle Panel', icon: Codicon.layoutPanel, menu: { id: MenuId.TitleBar, group: 'navigation', order: 2 } },
+    { item: 'agentpanel', title: 'Toggle Agent', icon: Codicon.commentDiscussion, menu: { id: MenuId.TitleBar, group: 'navigation', order: 3 } },
+    { item: 'settings', title: 'Settings', icon: Codicon.settingsGear, menu: { id: MenuId.TitleBar, group: 'navigation', order: 4 } },
+    // The side bar, as a button just after the menus (drawn there by placeSidebarToggle); its action is the table's too.
+    { item: 'sidebar', title: 'Toggle Side Bar', icon: Codicon.layoutSidebarLeft, menu: { id: MenuId.CommandPalette } },
+    { item: 'check', title: 'Check', menu: { id: MenuId.MenubarDebugMenu, group: '1_prism', order: 1 } },
+    { item: 'build', title: 'Build', menu: { id: MenuId.MenubarDebugMenu, group: '1_prism', order: 2 }, key: monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyB },
+    { item: 'verify', title: 'Verify', menu: { id: MenuId.MenubarDebugMenu, group: '1_prism', order: 3 } },
+    { item: 'run', title: 'Run App', menu: { id: MenuId.MenubarDebugMenu, group: '2_run', order: 1 }, key: monaco.KeyCode.F5 },
+  ];
+  for (const it of ITEMS) {
+    shown[it.item] = keys.createKey(`holo.titlebar.${it.item}`, ask(it.item) !== 'hide');
+    registerAction2(class extends Action2 {
+      constructor() {
+        super({
+          id: `holo.titlebar.${it.item}`, title: { value: it.title, original: it.title }, category: { value: 'Holo Build', original: 'Holo Build' }, f1: true,
+          ...(it.icon ? { icon: it.icon } : {}),
+          menu: { ...it.menu, when: ContextKeyExpr.equals(`holo.titlebar.${it.item}`, true) },
+          ...(it.key ? { keybinding: { primary: it.key, weight: 200 } } : {}),
+        });
+      }
+      run() { return carry(ask(it.item)); }
+    });
+  }
+  // The Run menu, between Go and Terminal, as an editor has it.
+  MenuRegistry.appendMenuItem(MenuId.MenubarMainMenu, { submenu: MenuId.MenubarDebugMenu, title: { value: 'Run', original: 'Run', mnemonicTitle: '&&Run' }, order: 6 });
+  // An agent registers its commands after the workbench starts: what the table says is asked again then.
+  const again = () => { for (const it of ITEMS) shown[it.item].set(ask(it.item) !== 'hide'); };
+  CommandsRegistry.onDidRegisterCommand?.((id) => { if (id === 'holospace.newAgent') again(); });
+  setTimeout(again, 3000);
+  state.titlebar = { items: Object.fromEntries(ITEMS.map((it) => [it.item, ask(it.item)])) };
+  window.prismModel.titlebar = (item) => carry(ask(item));
+  // The side bar's button sits just after the menus, as an AI editor's does. The workbench gives that place no menu
+  // of its own, so it is drawn there, and kept there when the title bar draws itself again.
+  const placeSidebarToggle = () => {
+    const left = document.querySelector('.part.titlebar .titlebar-left');
+    if (!left || left.querySelector('.holo-sidebar-toggle')) return;
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'holo-sidebar-toggle codicon codicon-layout-sidebar-left', title: 'Toggle Side Bar (Ctrl+B)' });
+    button.setAttribute('aria-label', 'Toggle Side Bar');
+    button.addEventListener('click', () => carry(ask('sidebar')));
+    (left.querySelector('.menubar')?.after.bind(left.querySelector('.menubar')) ?? left.append.bind(left))(button);
+  };
+  placeSidebarToggle();
+  new MutationObserver(placeSidebarToggle).observe(document.querySelector('.part.titlebar') ?? document.body, { childList: true, subtree: true });
+  // The window in golden sections, as each part is shown (a part the person then drags keeps their size):
+  //   the agent's panel against the rest of the width   1 : φ    (the panel 1/φ² of the window, 38%)
+  //   the side bar against the editor beside it          1 : φ²
+  //   the terminal's panel against the editor above it    1 : φ
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  const layout = await getService(IWorkbenchLayoutService);
+  const golden = {
+    [Parts.AUXILIARYBAR_PART]: () => ({ width: Math.round(window.innerWidth / (PHI * PHI)) }),
+    [Parts.SIDEBAR_PART]: () => {
+      const left = window.innerWidth - (layout.isVisible(Parts.AUXILIARYBAR_PART) ? layout.getSize(Parts.AUXILIARYBAR_PART).width : 0);
+      return { width: Math.round(left / (1 + PHI * PHI)) };
+    },
+    [Parts.PANEL_PART]: () => {
+      const column = (document.querySelector('.part.editor')?.offsetHeight ?? 0) + (layout.isVisible(Parts.PANEL_PART) ? layout.getSize(Parts.PANEL_PART).height : 0);
+      return { height: Math.round(column / (1 + PHI)) };
+    },
+  };
+  const sized = {};
+  const size = (part) => {
+    if (!layout.isVisible(part)) return;
+    const now = layout.getSize(part);
+    const want = { ...now, ...golden[part]() };
+    if (Math.abs(now.width - want.width) > 2 || Math.abs(now.height - want.height) > 2) layout.setSize(part, want);
+    sized[part] = want;
+    state.golden = { ...sized };
+  };
+  layout.onDidChangePartVisibility((event) => {
+    if (!event?.visible || !golden[event.partId]) return;
+    // The panel beside the side bar changes what the side bar's share is of: both are laid again.
+    requestAnimationFrame(() => { size(event.partId); if (event.partId === Parts.AUXILIARYBAR_PART) size(Parts.SIDEBAR_PART); });
+  });
+  requestAnimationFrame(() => { for (const part of [Parts.AUXILIARYBAR_PART, Parts.SIDEBAR_PART, Parts.PANEL_PART]) size(part); });
+  // The title bar is judged by a proved table (model/ide-titlebar-layout) from what it measures, once drawn and each
+  // time the window changes size: state.layout holds the answer and the numbers, and a browser test requires "pass".
+  const judge = tables?.tables?.layout;
+  const judgeLayout = () => {
+    if (!judge) { state.layout = { error: 'terminal/tables.json carries no layout table' }; return; }
+    const bar = document.querySelector('.part.titlebar');
+    if (!bar || !bar.offsetHeight) return;
+    const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, mid: (r.top + r.bottom) / 2 }; };
+    const shown = (el) => el && el.offsetWidth > 0 && el.offsetHeight > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const menus = [...bar.querySelectorAll('.menubar .menubar-menu-button')].filter(shown);
+    const toggle = bar.querySelector('.holo-sidebar-toggle');
+    const search = bar.querySelector('.command-center .action-item.command-center-center');
+    const arrows = [...bar.querySelectorAll('.command-center .monaco-action-bar .action-item')].filter((el) => el !== search && !search?.contains(el) && shown(el));
+    const icons = [...bar.querySelectorAll('.titlebar-right .action-item')].filter(shown);
+    const last = (list) => list[list.length - 1];
+    // Where the search box goes, worked out here, not left to the workbench (which does not know the side bar's
+    // button is there): on the window's middle, 1/φ³ of its width up to 466 px, when that leaves 13 px to spare
+    // beside the left (and the box's 52 px of arrows) and beside the right; else on the middle of the room between
+    // them, narrowed to fit it. Nothing the box's place changes is measured to find it, so this settles at once.
+    const W = window.innerWidth;
+    const leftEnd = toggle && shown(toggle) ? box(toggle).right : menus.length ? box(last(menus)).right : 0;
+    const rightStart = icons.length ? box(icons[0]).left : W;
+    const from = leftEnd + 13 + 52;
+    const to = rightStart - 13;
+    const wanted = Math.min(466, Math.round(W / (PHI * PHI * PHI)));
+    const onMiddle = W / 2 - wanted / 2 >= from && W / 2 + wanted / 2 <= to;
+    const width = onMiddle ? wanted : Math.max(0, Math.min(wanted, Math.floor(to - from)));
+    const target = onMiddle ? W / 2 : (from + to) / 2;
+    const placed = `${width}/${Math.round(target - W / 2)}`;
+    if (bar.dataset.holoPlaced !== placed || !bar.classList.contains('holo-centred')) {
+      bar.classList.add('holo-centred');
+      bar.style.setProperty('--holo-search-width', `${width}px`);
+      bar.style.setProperty('--holo-search-shift', `${Math.round(target - W / 2)}px`);
+      bar.dataset.holoPlaced = placed;
+      requestAnimationFrame(judgeLayout);
+      return;
+    }
+    const items = [...menus, toggle, ...arrows, search, ...icons].filter(shown);
+    const line = box(bar).mid;
+    const row = Math.round(Math.max(0, ...items.map((el) => Math.abs(box(el).mid - line))));
+    let overlap = 'no';
+    const rects = items.map(box).sort((x, y) => x.left - y.left);
+    for (let i = 1; i < rects.length; i++) if (rects[i].left < rects[i - 1].right - 0.5) overlap = 'yes';
+    const order = menus.length && toggle && search && icons.length
+      && box(last(menus)).right <= box(toggle).left && box(toggle).right <= box(arrows[0] ?? search).left && box(search).right <= box(icons[0]).left ? 'right' : 'wrong';
+    const centre = search ? Math.round(Math.abs((box(search).left + box(search).right) / 2 - target)) : 4096;
+    // The space between adjacent labels' text, which a menu's own padding is part of; a button with no label (the
+    // workbench's More) has no text to space.
+    const texts = menus.map((el) => { const range = document.createRange(); range.selectNodeContents(el.querySelector('.menubar-menu-title') ?? el); return box(range); }).filter((t) => t.width > 0);
+    const spaces = texts.slice(1).map((t, i) => t.left - texts[i].right);
+    const gap = spaces.length ? Math.round(Math.max(...spaces) - Math.min(...spaces)) : 0;
+    const request = [Math.min(row, 4096), overlap === 'yes' ? 1 : 0, order === 'wrong' ? 1 : 0, Math.min(centre, 4096), Math.min(gap, 4096)];
+    state.layout = { answer: judge.answers[judgeTable(judge, request).answer], row, overlap, order, centre, gap, width: W, on: onMiddle ? 'window' : 'room', search: width };
+  };
+  setTimeout(judgeLayout, 500);
+  window.addEventListener('resize', () => requestAnimationFrame(judgeLayout));
+  window.prismModel.judgeLayout = () => { judgeLayout(); return state.layout; };
+}
 const OPENED_EMPTY = Symbol('opened empty');
 // Kept in this tab's session storage across the reload that opens a project the empty workbench found.
 const TERMINAL_KEPT = 'prism-ide-terminal-kept';
@@ -902,7 +1164,7 @@ function showStart(terminalService) {
   start.innerHTML = `
     <div class="prism-start-inner">
       <div class="prism-brand"><span class="prism-mark">${holospaceMark}</span><span class="prism-wordmark">HOLO BUILD</span></div>
-      <p class="prism-start-sub">Prism SDK <span class="prism-dot">·</span> proved in this tab</p>
+      <p class="prism-start-sub"><span id="prismStartSdk">Prism SDK</span> <span class="prism-dot">·</span> proved in this tab</p>
       <div class="prism-cards">
         ${card('prismOpenFolder', 'folder-opened', 'Open folder', 'A project on this computer, read into this holospace')}
         ${card('prismNewApp', 'new-file', 'New app', 'npx prism-code@latest init my-app, in the terminal')}
@@ -912,6 +1174,8 @@ function showStart(terminalService) {
       </div>
     </div>`;
   area.append(start);
+  // The release this IDE carries, as prism-code states it: what `npx prism-code@latest init` writes here.
+  fresh(EDIT + 'prism-code/version.mjs').then((r) => r.text()).then((text) => { const v = /VERSION = '([^']+)'/.exec(text)?.[1]; if (v) start.querySelector('#prismStartSdk').textContent = `Prism SDK ${v}`; }).catch(() => {});
   const commands = getService(ICommandService);
   const run = (id, ...args) => commands.then((service) => service.executeCommand(id, ...args));
   const terminalNow = async () => {
@@ -953,7 +1217,7 @@ function showStart(terminalService) {
     if (agent && tries > 0) setTimeout(() => found(tries - 1), 500);
   };
   found(20);
-  ask.addEventListener('click', () => { start.hidden = true; return run('holospace.newAgent').catch((error) => {
+  ask.addEventListener('click', async () => { start.hidden = true; await placeAgent({ asked: true }); return run('holospace.newAgent').catch((error) => {
     start.hidden = false;
     ask.hidden = true;
     state.empty = { ...state.empty, agentError: String(error?.message ?? error) };
@@ -970,7 +1234,7 @@ async function openEmpty() {
   // (closing the workbench's parts while it lays itself out the first time sends its layout round in a loop).
   showStart(terminalService);
   state.empty = { waiting: true };
-  if (HOST) requestAnimationFrame(() => requestAnimationFrame(() => { state.drawnSaid = sayDrawn(); }));
+  if (HOST) requestAnimationFrame(() => requestAnimationFrame(() => { state.drawnSaid = sayDrawn(); document.documentElement.classList.add('drawn'); }));
   // Looked at again while the person works in the terminal; the first project found opens the editor on it.
   const look = async () => {
     const found = await workspaceProject();
@@ -1031,6 +1295,8 @@ try {
   const hologram = registerExtension({ name: 'hologram-theme', publisher: 'prism', version: '1.0.0', engines: { vscode: '*' },
     contributes: { themes: [{ id: HOLOGRAM_THEME, label: HOLOGRAM_THEME, uiTheme: 'vs-dark', path: './hologram-dark.json' }] } }, ExtensionHostKind.LocalProcess, { system: true });
   hologram.registerFileUrl('./hologram-dark.json', hologramThemeUrl);
+  if (!EMPTY) showProof().catch((error) => { state.proofUi = { error: String(error?.message ?? error) }; });
+  wireTitlebar().catch((error) => { state.titlebar = { error: String(error?.message ?? error) }; });
   // File: Open Folder… in the File menu, the command palette and on VS Code's keys (Ctrl+K Ctrl+O), as in VS Code; it
   // does what the Open folder button does. Not under a host: there the holospace is the host's to choose.
   if (!HOST) {
@@ -1048,7 +1314,7 @@ try {
   const theme = new URLSearchParams(location.search).get('theme') || HOLOGRAM_THEME;
   // The editor's font and its size are VS Code's own, untouched: code reads as it does there.
   // No minimap: it is one more thing drawn on every keystroke, and the files here are short.
-  await initUserConfiguration(JSON.stringify({ 'editor.semanticHighlighting.enabled': true, 'window.menuBarVisibility': 'classic', 'window.title': 'Holo Build', 'window.commandCenter': true, 'workbench.colorTheme': theme, 'editor.minimap.enabled': false,
+  await initUserConfiguration(JSON.stringify({ 'editor.semanticHighlighting.enabled': true, 'window.menuBarVisibility': 'classic', 'window.title': 'Holo Build', 'window.commandCenter': true, 'workbench.layoutControl.enabled': false, 'workbench.colorTheme': theme, 'editor.minimap.enabled': false,
     // The project's ID file is the holospace's, not the model's: kept in the workspace, not listed for editing.
     // Opened from an app's holospace, the explorer lists the app: its own modules and its page. What every app carries
     // from the canonical template (its foundation modules, its glossaries, the LexLean and Lean toolchain files) stays
@@ -1105,9 +1371,9 @@ try {
   if (model.getLanguageId() !== LEXLEAN) monaco.editor.setModelLanguage(model, LEXLEAN);
   state.model = { lines: model.getLineCount(), language: model.getLanguageId() };
   // The window is drawn and the code is open in it: a holospace is told, after the frame that paints it.
-  if (HOST) requestAnimationFrame(() => requestAnimationFrame(() => { state.drawnSaid = sayDrawn(); }));
+  if (HOST) requestAnimationFrame(() => requestAnimationFrame(() => { state.drawnSaid = sayDrawn(); document.documentElement.classList.add('drawn'); }));
   // The agent where Cursor keeps it: the secondary side bar, open beside the code.
-  if (agent) agent.place().catch((error) => { state.agent.error ??= { code: 'agent.place', message: String(error?.message ?? error) }; });
+  placeAgent();
   // The terminal panel, open from the start. A test reaches its command lines through window.prismModel.terminals.
   window.prismModel.terminals = terminals;
   // The workbench's emulator for the terminal in front, so a test can read what was drawn and when.
@@ -1553,6 +1819,7 @@ try {
       // Each theorem a build did not prove, with where the package says it is stated and what to do about it.
       unproved: (built.theorems ?? []).filter((t) => t.status !== 'proved').map((t) => ({ theorem: t.theorem, status: t.status, file: t.place?.file ?? null, line: t.place?.line ?? null, remedy: t.remedy ?? null })),
       diagnostics: (built.diagnostics ?? []).length, holo: built.holo ? { label: built.holo.label, name: built.holo.name, bytes: built.holo.bytes.length, semanticId: built.holo.semanticId } : null };
+    proofChanged();
     // The bytes are kept for whoever runs or saves the holo next; a failed build keeps none.
     window.prismModel.holo = built.holo ? () => built.holo.bytes : null;
     document.getElementById('pushButton').disabled = !built.holo;
@@ -1803,7 +2070,8 @@ try {
       }
       const total = proving.theorems.length;
       const provedCount = total - missed.length;
-      state.proof = { table: false, proved: provedCount, total, ms: put.ms ?? null, via: proving.via, kept: put.kept === true, theorems: proving.theorems.map((t) => ({ theorem: t.theorem, status: t.status, ms: t.ms })), message: proving.message };
+      state.proof = { table: false, proved: provedCount, total, ms: put.ms ?? null, via: proving.via, kept: put.kept === true, theorems: proving.theorems.map((t) => ({ theorem: t.theorem, status: t.status, ms: t.ms, line: t.at?.line ?? null })), message: proving.message };
+      proofChanged();
       say(total === 0 ? `The model checks, in ${reply.ms} ms. ${proving.message ?? 'It states no theorem the kernel was given.'}`
         : put.kept ? `${provedCount} of ${total} theorems proved by Lean's kernel in this browser, on these exact files.`
         : `${provedCount} of ${total} theorems proved by Lean's kernel in this tab` + (put.ms ? `, in ${put.ms} ms` : '') + (missed.length === 0 ? '.' : `; ${missed.length} not, listed under Problems.`), total > 0 && missed.length === 0 ? 'ok' : total === 0 ? 'ok' : 'bad');
@@ -1832,6 +2100,7 @@ try {
     }])));
     const proved = statuses.filter((s) => s === 'proved').length;
     state.proof = { table: true, proved, total: statuses.length, ms: judged.ms ?? null, statuses, breaking: found.map((f) => f.request), line: at };
+    proofChanged();
     say(`${proved} of ${statuses.length} guarantees proved by Lean's kernel in this tab` + (judged.ms ? `, in ${judged.ms} ms` : '') + (proved === statuses.length ? '.' : `; ${statuses.length - proved} not, listed under Problems.`), proved === statuses.length ? 'ok' : 'bad');
     state.markers = markers.read({ resource }).length;
     state.ready = true;
@@ -1902,6 +2171,7 @@ try {
   moveButton.addEventListener('click', () => { moveButton.disabled = true; moveToolchain().catch((error) => say('The project was not moved: ' + (error?.message ?? error), 'bad')).finally(() => { moveButton.disabled = false; }); });
   await run();
 } catch (e) {
+  document.documentElement.classList.add('drawn');
   if (e !== OPENED_EMPTY) {
     state.error = String(e?.stack ?? e);
     say('The editor could not start: ' + (e?.message ?? e), 'bad');

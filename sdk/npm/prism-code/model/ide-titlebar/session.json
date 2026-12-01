@@ -1,0 +1,20 @@
+{
+  "schema": "prism/session/2",
+  "starter": null,
+  "status": {
+    "checked": {
+      "source": "blake3:40abff2e0a0499d08eea206a3c56b80d3c3b678a9d6a6a4f9a22e66bd0ceac97",
+      "at": "2026-12-01T15:11:31.535Z",
+      "where": "wasm",
+      "ms": 125,
+      "semanticId": "sha256:2f603f89b2666d40a8e9cdc45d848d6cde239482f0ef508db107c1a4c5cafb30"
+    },
+    "proved": {
+      "source": "blake3:40abff2e0a0499d08eea206a3c56b80d3c3b678a9d6a6a4f9a22e66bd0ceac97",
+      "at": "2026-12-01T15:11:34.752Z",
+      "where": "kernel",
+      "seconds": 0.4,
+      "semanticId": "sha256:2f603f89b2666d40a8e9cdc45d848d6cde239482f0ef508db107c1a4c5cafb30"
+    }
+  }
+}

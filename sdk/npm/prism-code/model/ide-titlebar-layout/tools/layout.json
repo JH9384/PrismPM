@@ -1,0 +1,12 @@
+{
+ "fields": [
+  "row",
+  "overlap",
+  "order",
+  "centre",
+  "gap"
+ ],
+ "row": 1,
+ "centre": 2,
+ "gap": 1
+}

@@ -1,0 +1,89 @@
+\begin{lexlean}{App}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Boolean}
+\begin{semanticmodule}
+structure{
+  name: Field,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: name, type: String},
+    {name: least, type: Nat},
+    {name: greatest, type: Nat},
+    {name: values, type: (List String)}
+  ]
+}
+
+structure{
+  name: Condition,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: field, type: Nat}, {name: op, type: Nat}, {name: value, type: Nat}]
+}
+
+structure{
+  name: Rule,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: conditions, type: (List Condition)}, {name: answer, type: Nat}]
+}
+
+structure{
+  name: Guarantee,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: always, type: Nat},
+    {name: conditions, type: (List Condition)},
+    {name: answer, type: Nat}
+  ]
+}
+
+structure{
+  name: Example,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: request, type: String}, {name: answer, type: String}]
+}
+
+definition{name: title, parameters: [], result: String, body: "Title bar table"}
+
+definition{
+  name: fields,
+  parameters: [],
+  result: (List Field),
+  body: (cons (record Field {name := "item", least := 0, greatest := 9, values := (cons "other" (cons "newagent" (cons "agentpanel" (cons "settings" (cons "sidebar" (cons "panel" (cons "check" (cons "build" (cons "verify" (cons "run" (nil String)))))))))))}) (cons (record Field {name := "project", least := 0, greatest := 1, values := (cons "no" (cons "yes" (nil String)))}) (cons (record Field {name := "agent", least := 0, greatest := 1, values := (cons "no" (cons "yes" (nil String)))}) (nil Field))))
+}
+
+definition{
+  name: answers,
+  parameters: [],
+  result: (List String),
+  body: (cons "hide" (cons "newagent" (cons "toggleagent" (cons "settings" (cons "togglesidebar" (cons "togglepanel" (cons "newapp" (cons "check" (cons "build" (cons "verify" (cons "run" (nil String))))))))))))
+}
+
+definition{name: otherwise, parameters: [], result: Nat, body: 0}
+
+definition{
+  name: rules,
+  parameters: [],
+  result: (List Rule),
+  body: (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 1}) (cons (record Condition {field := 2, op := 4, value := 0}) (nil Condition))), answer := 0}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 2}) (cons (record Condition {field := 2, op := 4, value := 0}) (nil Condition))), answer := 0}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 1}) (nil Condition)), answer := 1}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 2}) (nil Condition)), answer := 2}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 3}) (nil Condition)), answer := 3}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 4}) (nil Condition)), answer := 4}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 5}) (nil Condition)), answer := 5}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 6}) (cons (record Condition {field := 1, op := 4, value := 0}) (nil Condition))), answer := 6}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 7}) (cons (record Condition {field := 1, op := 4, value := 0}) (nil Condition))), answer := 6}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 8}) (cons (record Condition {field := 1, op := 4, value := 0}) (nil Condition))), answer := 6}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 9}) (cons (record Condition {field := 1, op := 4, value := 0}) (nil Condition))), answer := 6}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 6}) (nil Condition)), answer := 7}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 7}) (nil Condition)), answer := 8}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 8}) (nil Condition)), answer := 9}) (cons (record Rule {conditions := (cons (record Condition {field := 0, op := 4, value := 9}) (nil Condition)), answer := 10}) (nil Rule))))))))))))))))
+}
+
+definition{
+  name: guarantees,
+  parameters: [],
+  result: (List Guarantee),
+  body: (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 4, value := 0}) (nil Condition)), answer := 0}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 4, value := 1}) (cons (record Condition {field := 2, op := 4, value := 0}) (nil Condition))), answer := 0}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 4, value := 2}) (cons (record Condition {field := 2, op := 4, value := 0}) (nil Condition))), answer := 0}) (cons (record Guarantee {always := 0, conditions := (cons (record Condition {field := 2, op := 4, value := 0}) (nil Condition)), answer := 1}) (cons (record Guarantee {always := 0, conditions := (cons (record Condition {field := 2, op := 4, value := 0}) (nil Condition)), answer := 2}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 4, value := 3}) (nil Condition)), answer := 3}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 4, value := 4}) (nil Condition)), answer := 4}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 4, value := 5}) (nil Condition)), answer := 5}) (cons (record Guarantee {always := 0, conditions := (cons (record Condition {field := 1, op := 4, value := 0}) (nil Condition)), answer := 7}) (cons (record Guarantee {always := 0, conditions := (cons (record Condition {field := 1, op := 4, value := 0}) (nil Condition)), answer := 8}) (cons (record Guarantee {always := 0, conditions := (cons (record Condition {field := 1, op := 4, value := 0}) (nil Condition)), answer := 9}) (cons (record Guarantee {always := 0, conditions := (cons (record Condition {field := 1, op := 4, value := 0}) (nil Condition)), answer := 10}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 4, value := 6}) (cons (record Condition {field := 1, op := 4, value := 1}) (nil Condition))), answer := 7}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 4, value := 7}) (cons (record Condition {field := 1, op := 4, value := 1}) (nil Condition))), answer := 8}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 4, value := 8}) (cons (record Condition {field := 1, op := 4, value := 1}) (nil Condition))), answer := 9}) (cons (record Guarantee {always := 1, conditions := (cons (record Condition {field := 0, op := 4, value := 9}) (cons (record Condition {field := 1, op := 4, value := 1}) (nil Condition))), answer := 10}) (nil Guarantee)))))))))))))))))
+}
+
+definition{
+  name: examples,
+  parameters: [],
+  result: (List Example),
+  body: (cons (record Example {request := "other yes yes", answer := "hide"}) (cons (record Example {request := "newagent yes no", answer := "hide"}) (cons (record Example {request := "newagent no yes", answer := "newagent"}) (cons (record Example {request := "agentpanel yes no", answer := "hide"}) (cons (record Example {request := "agentpanel yes yes", answer := "toggleagent"}) (cons (record Example {request := "settings no no", answer := "settings"}) (cons (record Example {request := "sidebar no no", answer := "togglesidebar"}) (cons (record Example {request := "panel yes no", answer := "togglepanel"}) (cons (record Example {request := "build no yes", answer := "newapp"}) (cons (record Example {request := "build yes no", answer := "build"}) (cons (record Example {request := "check yes no", answer := "check"}) (cons (record Example {request := "verify yes yes", answer := "verify"}) (cons (record Example {request := "run yes no", answer := "run"}) (cons (record Example {request := "run no no", answer := "newapp"}) (nil Example)))))))))))))))
+}
+\end{semanticmodule}
+\end{lexlean}

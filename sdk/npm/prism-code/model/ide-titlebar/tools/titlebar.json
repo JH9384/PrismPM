@@ -1,0 +1,27 @@
+{
+ "items": [
+  "other",
+  "newagent",
+  "agentpanel",
+  "settings",
+  "sidebar",
+  "panel",
+  "check",
+  "build",
+  "verify",
+  "run"
+ ],
+ "answers": [
+  "hide",
+  "newagent",
+  "toggleagent",
+  "settings",
+  "togglesidebar",
+  "togglepanel",
+  "newapp",
+  "check",
+  "build",
+  "verify",
+  "run"
+ ]
+}

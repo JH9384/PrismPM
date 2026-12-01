@@ -248,7 +248,7 @@ function fakeDirectory(files = new Map(), dirs = new Map()) {
 }
 
 await test('each finite table as a lookup table answers every request as its rules do', async () => {
-  assert.deepEqual(Object.keys(made).sort(), ['audit', 'commands', 'effects', 'reach']);
+  assert.deepEqual(Object.keys(made).sort(), ['audit', 'commands', 'effects', 'reach', 'titlebar']);
   let requests = 0;
   for (const [name, lut] of Object.entries(made)) {
     assert.equal(lut.kappa, luts[name], `${name} has the label the site is built with`);
@@ -262,7 +262,8 @@ await test('each finite table as a lookup table answers every request as its rul
       if (f < 0) break;
     }
   }
-  assert.equal(requests, 888 + 296 + 108 + 108);
+  // The title bar's table: ten items, each with a project or not and an agent or not.
+  assert.equal(requests, 888 + 296 + 108 + 108 + 10 * 2 * 2);
   // A table with a number in it has no finite list of requests, and is judged rule by rule.
   assert.equal(materialize(tables.flow, judgeTable, kappa), null);
   assert.equal(judge('flow', { pending: 100000, paused: 'no' }), 'hold');

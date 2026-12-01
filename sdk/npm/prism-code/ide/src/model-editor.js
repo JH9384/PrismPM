@@ -54,6 +54,8 @@ import { SimpleEditorInput, SimpleEditorPane, registerEditorPane } from '@coding
 // The workbench's own theme, from the Hologram brand kit (tools/build-theme.mjs, tools/brand-pins.json).
 import hologramThemeUrl from './theme/hologram-dark.json?url';
 import './theme/focus.css';
+// Hologram's H, as gethologram.ai draws it (its favicon), in the colour of the text around it.
+import holospaceMark from './holospace-mark.svg?raw';
 import extHostWorkerUrl from '@codingame/monaco-vscode-api/workers/extensionHost.worker?worker&url';
 import editorWorkerUrl from '@codingame/monaco-vscode-api/workers/editor.worker?worker&url';
 import { LEXLEAN, registerLexLean, tokenTypes } from './lexlean-language.js';
@@ -881,16 +883,94 @@ registerAction2(class extends Action2 {
 const OPENED_EMPTY = Symbol('opened empty');
 // Kept in this tab's session storage across the reload that opens a project the empty workbench found.
 const TERMINAL_KEPT = 'prism-ide-terminal-kept';
+/**
+ * The start of an empty project, as an editor's own start is: the window clear but for the mark, the name and four
+ * things to begin with, in the middle of the editor area. Each does what it says, here and now:
+ *   Open folder   a project from this computer, read (never written) into this holospace's workspace
+ *   New app       `npx prism-code@latest init <name>` typed into the terminal, so what runs is what is seen to run
+ *   Terminal      the terminal, open and focused
+ *   Ask the agent the Holospace Agent's new chat (holospace.newAgent), shown only when that command is there
+ * The workspace is looked at as it changes (openEmpty), and the first project found in it opens the editor on it.
+ */
+function showStart(terminalService) {
+  const area = document.getElementById('workbench');
+  const start = document.createElement('section');
+  start.id = 'prismStart';
+  start.setAttribute('aria-label', 'Start');
+  const card = (id, icon, label, hint, primary = false) =>
+    `<button type="button" class="prism-card${primary ? ' prism-card-primary' : ''}" id="${id}" title="${hint}"><span class="codicon codicon-${icon}" aria-hidden="true"></span><span class="prism-card-label">${label}</span></button>`;
+  start.innerHTML = `
+    <div class="prism-start-inner">
+      <div class="prism-brand"><span class="prism-mark">${holospaceMark}</span><span class="prism-wordmark">HOLO BUILD</span></div>
+      <p class="prism-start-sub">Prism SDK <span class="prism-dot">·</span> proved in this tab</p>
+      <div class="prism-cards">
+        ${card('prismOpenFolder', 'folder-opened', 'Open folder', 'A project on this computer, read into this holospace')}
+        ${card('prismNewApp', 'new-file', 'New app', 'npx prism-code@latest init my-app, in the terminal')}
+        ${card('prismTerminal', 'terminal', 'Terminal', 'Ctrl+`')}
+        ${card('prismAgent', 'sparkle', 'Ask the agent', 'Describe the app, and the agent writes it', true)}
+        ${card('prismCommands', 'symbol-event', 'Commands', 'Ctrl+Shift+P')}
+      </div>
+    </div>`;
+  area.append(start);
+  const commands = getService(ICommandService);
+  const run = (id, ...args) => commands.then((service) => service.executeCommand(id, ...args));
+  const terminalNow = async () => {
+    await run('workbench.action.terminal.focus').catch(() => {});
+    const terminal = terminalService.activeInstance ?? await terminalService.createTerminal();
+    // A terminal opened by the click has no shell behind it yet: a line typed before it is ready is lost.
+    await terminal.processReady?.catch?.(() => {});
+    for (let i = 0; i < 40 && !(terminal.xterm?.raw?.buffer?.active?.length > 0 && /\$ ?$/.test(terminal.xterm.raw.buffer.active.getLine(terminal.xterm.raw.buffer.active.cursorY)?.translateToString(true) ?? '')); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+    return terminal;
+  };
+  start.querySelector('#prismNewApp').addEventListener('click', async () => {
+    const terminal = await terminalNow();
+    start.hidden = true;
+    terminal.sendText('npx prism-code@latest init my-app', true);
+    terminal.focus();
+    state.empty = { ...state.empty, created: 'my-app' };
+  });
+  start.querySelector('#prismTerminal').addEventListener('click', async () => { start.hidden = true; (await terminalNow()).focus(); });
+  start.querySelector('#prismOpenFolder').addEventListener('click', async () => {
+    try {
+      const read = await readFolder();
+      if (read.size === 0) return;
+      await HOST.space.workspace.writeFiles([...read]);
+      state.empty = { ...state.empty, imported: read.size };
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+      state.empty = { ...state.empty, importError: String(error?.message ?? error) };
+      say('The folder was not opened: ' + (error?.message ?? error), 'bad');
+    }
+  });
+  // The agent's card is there only when its command is: the extension registers it once its host has started.
+  const ask = start.querySelector('#prismAgent');
+  ask.hidden = true;
+  // With no agent, its place is the command palette, so the four cards stay four.
+  const commandsCard = start.querySelector('#prismCommands');
+  commandsCard.addEventListener('click', () => { run('workbench.action.showCommands').catch(() => {}); });
+  const found = (tries) => {
+    if (CommandsRegistry.getCommand('holospace.newAgent')) { ask.hidden = false; commandsCard.hidden = true; return; }
+    if (agent && tries > 0) setTimeout(() => found(tries - 1), 500);
+  };
+  found(20);
+  ask.addEventListener('click', () => { start.hidden = true; return run('holospace.newAgent').catch((error) => {
+    start.hidden = false;
+    ask.hidden = true;
+    state.empty = { ...state.empty, agentError: String(error?.message ?? error) };
+  }); });
+  // An editor opened takes its place, as an editor's own start does; Escape shows the workbench under it.
+  getService(IEditorService).then((editors) => editors.onDidActiveEditorChange(() => { if (editors.activeEditor !== undefined) start.hidden = true; })).catch(() => {});
+  start.addEventListener('keydown', (event) => { if (event.key === 'Escape') start.hidden = true; });
+}
 async function openEmpty() {
   window.prismModel.terminals = terminals;
   const terminalService = await getService(ITerminalService);
   window.prismModel.xterm = () => terminalService.activeInstance?.xterm?.raw ?? null;
-  await (await getService(ICommandService)).executeCommand('workbench.action.terminal.focus').catch((error) => { state.terminalError = String(error?.message ?? error); });
-  sayTemplate('An empty project. Start an app in the terminal: npx prism-code@latest init my-app');
+  // The window is clear but for the start, which lies over the workbench between its title bar and its status bar
+  // (closing the workbench's parts while it lays itself out the first time sends its layout round in a loop).
+  showStart(terminalService);
   state.empty = { waiting: true };
   if (HOST) requestAnimationFrame(() => requestAnimationFrame(() => { state.drawnSaid = sayDrawn(); }));
-  // The agent, where it is when a model is open: an empty project is where an app is most often begun with it.
-  if (agent) agent.place().catch((error) => { state.agent.error ??= { code: 'agent.place', message: String(error?.message ?? error) }; });
   // Looked at again while the person works in the terminal; the first project found opens the editor on it.
   const look = async () => {
     const found = await workspaceProject();
@@ -968,7 +1048,7 @@ try {
   const theme = new URLSearchParams(location.search).get('theme') || HOLOGRAM_THEME;
   // The editor's font and its size are VS Code's own, untouched: code reads as it does there.
   // No minimap: it is one more thing drawn on every keystroke, and the files here are short.
-  await initUserConfiguration(JSON.stringify({ 'editor.semanticHighlighting.enabled': true, 'workbench.colorTheme': theme, 'editor.minimap.enabled': false,
+  await initUserConfiguration(JSON.stringify({ 'editor.semanticHighlighting.enabled': true, 'window.menuBarVisibility': 'classic', 'window.title': 'Holo Build', 'window.commandCenter': true, 'workbench.colorTheme': theme, 'editor.minimap.enabled': false,
     // The project's ID file is the holospace's, not the model's: kept in the workspace, not listed for editing.
     // Opened from an app's holospace, the explorer lists the app: its own modules and its page. What every app carries
     // from the canonical template (its foundation modules, its glossaries, the LexLean and Lean toolchain files) stays
@@ -1039,6 +1119,12 @@ try {
   let terminalKept = false;
   try { terminalKept = PROJECT_ROOT !== null && sessionStorage.getItem(TERMINAL_KEPT) === PROJECT_ROOT; sessionStorage.removeItem(TERMINAL_KEPT); } catch { /* no storage: as a project opens */ }
   state.terminalKept = terminalKept;
+  // The start of an empty project clears the window, and the workbench keeps its layout in this browser: a project
+  // opened after it gets its Explorer back, and the code keeps the focus.
+  if (HOST && !(document.querySelector('.part.sidebar')?.offsetWidth > 0)) {
+    await (await getService(ICommandService)).executeCommand('workbench.view.explorer').catch(() => {});
+    await editorService.openEditor({ resource, options: { pinned: true } }).catch(() => {});
+  }
   if (HOST && !terminalKept) (await getService(ICommandService)).executeCommand('workbench.action.closePanel').catch((error) => { state.terminalError = String(error?.message ?? error); });
   else (await getService(ICommandService)).executeCommand('workbench.action.terminal.focus').catch((error) => { state.terminalError = String(error?.message ?? error); });
   const themes = await getService(IWorkbenchThemeService);

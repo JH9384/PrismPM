@@ -25,6 +25,32 @@
   #pushTarget { min-width: 18rem; }
   #pushForm button { font: inherit; color: var(--hg-foreground); background: none; border: 1px solid var(--hg-muted-foreground-subtle); border-radius: 3px; padding: .1rem .5rem; cursor: pointer; }
   #pushSaid { overflow-wrap: anywhere; }
+  /* An empty project's start (src/model-editor.js, showStart), as an editor's own start: the mark and the name, one
+     quiet line, four cards in two columns, nothing else in the window. Every length is a step of one golden scale,
+     each 1.618 times the one before (5, 8, 13, 21, 34, 55 px), and the type is on it too (8, 13, 21). */
+  #prismStart { --g1: 5px; --g2: 8px; --g3: 13px; --g4: 21px; --g5: 34px; --g6: 55px; position: fixed; top: 35px; bottom: 22px; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: var(--g5); background: var(--vscode-editor-background, var(--hg-background)); color: var(--hg-foreground); font: 13px/1.618 var(--hg-font-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  #prismStart[hidden] { display: none; }
+  /* Two cards and the gap between them. A card is 194 wide and 194 / 1.618^2.5 = 58 high. */
+  .prism-start-inner { width: calc(2 * 194px + var(--g3)); display: flex; flex-direction: column; animation: prism-start-in .21s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes prism-start-in { from { opacity: 0; transform: translateY(var(--g1)); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .prism-start-inner { animation: none; } }
+  .prism-brand { display: flex; align-items: center; gap: var(--g2); }
+  .prism-mark { display: inline-flex; width: var(--g4); height: var(--g4); color: var(--hg-foreground); }
+  .prism-mark svg { width: 100%; height: 100%; }
+  .prism-wordmark { font-size: 21px; font-weight: 700; letter-spacing: .03em; line-height: 1; }
+  .prism-start-sub { margin: var(--g1) 0 0 calc(var(--g4) + var(--g2)); font-size: 11px; line-height: 1; color: var(--hg-muted-foreground-subtle); }
+  .prism-dot { margin: 0 var(--g1); opacity: .62; }
+  .prism-cards { display: grid; grid-template-columns: 194px 194px; gap: var(--g3); margin-top: var(--g4); }
+  .prism-card { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; height: 58px; padding: var(--g3); text-align: left; font: 400 12px/1 var(--hg-font-sans), system-ui, sans-serif; color: var(--hg-foreground); background: color-mix(in srgb, var(--hg-foreground) 5%, transparent); border: 1px solid color-mix(in srgb, var(--hg-foreground) 12%, transparent); border-radius: var(--g1); cursor: pointer; transition: background .13s ease, border-color .13s ease; }
+  .prism-card[hidden] { display: none; }
+  .prism-card:hover { background: color-mix(in srgb, var(--hg-foreground) 9%, transparent); border-color: color-mix(in srgb, var(--hg-foreground) 21%, transparent); }
+  .prism-card .codicon { font-size: 13px; line-height: 1; opacity: .9; }
+  .prism-card-label { line-height: 1; }
+  .prism-card-primary { color: #141312; background: #f6f5f4; border-color: #f6f5f4; }
+  .prism-card-primary:hover { background: #ffffff; border-color: #ffffff; }
+  .prism-card:focus-visible { outline: 1px solid var(--hg-ring); outline-offset: 2px; }
+  /* The menus where an editor keeps them: in the title bar, at its left. */
+  .part.titlebar .menubar { display: flex !important; }
   #run { padding: .35rem .75rem; border-bottom: 1px solid var(--hg-border-solid); max-height: 32vh; overflow: auto; }
   #run[data-state="verified"] #runVerdict { color: var(--hg-success); } #run[data-state="refused"] #runVerdict { color: var(--hg-destructive); }
   #run form { display: flex; gap: .5rem; align-items: center; margin: .3rem 0; flex-wrap: wrap; }

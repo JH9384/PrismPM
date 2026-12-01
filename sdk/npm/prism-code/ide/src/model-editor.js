@@ -293,9 +293,12 @@ let listing, pin;
 // Which file of a model is opened first is part of its listing, which the app publishes. Under a host it is kept in
 // the app's own storage beside the model, so the model can be opened again with its site out of reach.
 const LISTING_KEPT = '/prism-ide/project.json';
-async function rememberListing(of) {
-  try { await HOST.space.storage.writeFile(LISTING_KEPT, new TextEncoder().encode(JSON.stringify({ entry: of.entry, files: of.files }))); } catch { /* storage that refuses keeps nothing; the next visit asks the app's site again */ }
+async function rememberListing(of, root = '') {
+  try { await HOST.space.storage.writeFile(LISTING_KEPT, new TextEncoder().encode(JSON.stringify({ entry: of.entry, files: of.files, ...(root ? { root } : {}) }))); } catch { /* storage that refuses keeps nothing; the next visit asks the app's site again */ }
 }
+// A project in a folder of the workspace (workspaceProject), and a holospace with nothing in it yet.
+let PROJECT_ROOT = null;
+let EMPTY = false;
 /** The model as the app's holospace holds it, `{ listing, files }`, or null when it holds none or its listing is not kept. */
 async function heldModel() {
   try {
@@ -303,11 +306,40 @@ async function heldModel() {
     const there = (await walkProvider(workspace)).filter((entry) => !entry.dir).map((entry) => entry.path);
     if (there.length === 0) return null;
     const kept = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await HOST.space.storage.readFile(LISTING_KEPT)));
-    if (typeof kept?.entry !== 'string' || !there.includes(kept.entry)) return null;
+    // A listing kept for a project in a folder of the workspace is workspaceProject()'s.
+    if (typeof kept?.entry !== 'string' || (typeof kept.root === 'string' && kept.root !== '') || !there.includes(kept.entry)) return null;
     const decoder = new TextDecoder('utf-8', { fatal: true });
     const held = {};
     for (const path of there) held['/' + path] = decoder.decode(await workspace.readFile('/' + path));
     return { listing: { entry: kept.entry, files: there.slice().sort() }, files: held };
+  } catch { return null; }
+}
+/**
+ * A project in a folder of the holospace's workspace, as `prism-code init <dir>` writes one in its terminal: the model
+ * is the folder that holds a lexlean.toml (<dir>/app/), and the Explorer shows the whole workspace around it. Gives
+ * `{ root, listing, files }`, `root` the model's folder ('my-app/app'), or null when the workspace holds no LexLean
+ * project. Which files are the model, and which opens first, is the package's rule (folder-model.mjs). With several,
+ * the one opened before is opened again, else the first by path.
+ */
+const SKIPPED_FOLDERS = new Set(['node_modules', 'target', 'tools']);
+async function workspaceProject() {
+  try {
+    const workspace = HOST.space.workspace;
+    const there = (await walkProvider(workspace)).filter((entry) => !entry.dir).map((entry) => entry.path);
+    const roots = there.filter((path) => /(^|\/)lexlean\.toml$/.test(path) && !path.split('/').some((part) => part.startsWith('.') || SKIPPED_FOLDERS.has(part)))
+      .map((path) => path.slice(0, -'lexlean.toml'.length).replace(/\/$/, '')).filter((root) => root !== '').sort();
+    if (roots.length === 0) return null;
+    let kept = null;
+    try { kept = JSON.parse(new TextDecoder().decode(await HOST.space.storage.readFile(LISTING_KEPT))); } catch { /* none kept */ }
+    const root = roots.includes(kept?.root) ? kept.root : roots[0];
+    const inside = new Map();
+    for (const path of there) if (path.startsWith(root + '/')) inside.set(path.slice(root.length + 1), await workspace.readFile('/' + path));
+    const { folderModel } = await import(/* @vite-ignore */ EDIT + 'folder-model.mjs');
+    const model = folderModel(inside);
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const files = {};
+    for (const [path, bytes] of model.files) files['/' + path] = decoder.decode(bytes);
+    return { root, listing: { entry: model.entry, files: [...model.files.keys()].sort() }, files };
   } catch { return null; }
 }
 /**
@@ -403,11 +435,25 @@ if (BY_LABEL) {
   // first visit it is the model the app's holo carries, so nothing is fetched then either; the app's own site is asked
   // only for a holo that carries no sources. So every visit to a holo v6 app needs no network.
   const held = HOST ? await heldModel() : null;
-  const carried = HOST && !held ? await holoModel() : null;
+  const project = HOST && !held ? await workspaceProject() : null;
+  const carried = HOST && !held && !project ? await holoModel() : null;
   if (held) {
     listing = held.listing;
     Object.assign(files, held.files);
     state.source = { kind: 'holospace', files: listing.files.length };
+  } else if (project) {
+    PROJECT_ROOT = project.root;
+    listing = project.listing;
+    Object.assign(files, project.files);
+    state.source = { kind: 'workspace', root: project.root, files: listing.files.length };
+    await rememberListing(listing, project.root);
+  } else if (HOST?.project === 'new') {
+    // A new project: the holospace handed over no app (`app: null`), and its workspace holds no model yet. The
+    // workbench opens on the workspace as it is, with its terminal, as an editor opens an empty window; a model put
+    // there (npx prism-code@latest init <name> in the terminal) is opened as soon as it is there.
+    EMPTY = true;
+    listing = { entry: null, files: [] };
+    state.source = { kind: 'empty' };
   } else if (carried) {
     listing = carried.listing;
     Object.assign(files, carried.files);
@@ -470,7 +516,8 @@ function mountedAt(bench, root) {
   });
 }
 // Where the model's own folder is in the Explorer: /workspace/app for a template project, /workspace otherwise.
-const MODEL_AT = TEMPLATE && TEMPLATE.model !== '' ? '/' + TEMPLATE.model : '';
+// A project in a folder of the workspace is at that folder: /workspace/my-app/app.
+const MODEL_AT = TEMPLATE && TEMPLATE.model !== '' ? '/' + TEMPLATE.model : PROJECT_ROOT ? '/' + PROJECT_ROOT : '';
 state.template = TEMPLATE ? { model: TEMPLATE.model, files: Object.keys(TEMPLATE.files).length, saved: [], refused: [], contract: null } : null;
 // What is said of the template project around the model, in the one line that stays in an app's holospace: the
 // template contract's verdict on the project as it stands here, and whether an edit of it was saved to the project.
@@ -478,7 +525,7 @@ const templateLine = document.getElementById('template');
 const sayTemplate = (text, kind) => { templateLine.textContent = text; templateLine.dataset.state = kind ?? ''; templateLine.hidden = false; };
 // A holo opened on its own carries only its model: the project it was built in is not here, and the page says so
 // rather than show the model as if it were the whole of it.
-if (HOST && !TEMPLATE) {
+if (HOST && !TEMPLATE && !PROJECT_ROOT && !EMPTY) {
   state.templateNote = 'model-only';
   sayTemplate("Only this app's model is shown: the holo was opened on its own, so the template project it was built in is not here. Run prism-code run on a holo built in that project to show and edit the whole project.");
 }
@@ -596,7 +643,10 @@ if (WORKSPACE || APP_ADDRESS || projectSpace) {
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
     const there = (await walk(stored, { path: '/', limit: 5000 })).filter((e) => !e.dir);
-    if (there.length === 0) {
+    if (EMPTY || PROJECT_ROOT) {
+      // Nothing is written: an empty workspace stays empty, and a project in a folder was read from the workspace as
+      // it is, so its files are the model's own.
+    } else if (there.length === 0) {
       await stored.writeFiles(Object.fromEntries(Object.entries(files).map(([path, text]) => [path.slice(1), encoder.encode(text)])));
     } else {
       const names = new Set(there.map((e) => '/' + e.path));
@@ -606,7 +656,8 @@ if (WORKSPACE || APP_ADDRESS || projectSpace) {
       for (const path of Object.keys(files)) if (!names.has(path)) goneFromWorkspace.push(path);
     }
     // In a template project the model's folder is app/ of the tree the Explorer shows, so the stored model is mounted there.
-    storedBench = MODEL_AT ? mountedAt(h.workbench(stored, { root: '/workspace' + MODEL_AT }), '/workspace' + MODEL_AT) : h.workbench(stored);
+    // A project in a folder, or an empty workspace: the whole workspace is the Explorer's, the model one folder of it.
+    storedBench = EMPTY || PROJECT_ROOT ? h.workbench(stored) : MODEL_AT ? mountedAt(h.workbench(stored, { root: '/workspace' + MODEL_AT }), '/workspace' + MODEL_AT) : h.workbench(stored);
     // Only one tab writes a store. Another is told so, reads what the first saves, and takes over when it closes.
     state.workspace = { name: WORKSPACE, project: projectSpace ? (space.id ?? null) : null, app: space ? APP_ADDRESS : null, made: there.length === 0, label: await stored.label(), changed: Object.keys(restored).sort(), gone: [...goneFromWorkspace], writable: store?.writable ?? 'unknown' };
   } catch (error) {
@@ -821,6 +872,34 @@ registerAction2(class extends Action2 {
   run() { return openPreview({ focus: false }); }
 });
 
+/**
+ * The workbench of a new project, with nothing in it yet: the Explorer on the holospace's workspace, empty, and the
+ * terminal open, where `npx prism-code@latest init <name>` starts an app. The workspace is looked at as it changes,
+ * and once it holds a LexLean project the page opens again on it (workspaceProject). Nothing after this runs: there
+ * is no model to edit, check or build. Ends by throwing OPENED_EMPTY, which the workbench's catch takes as done.
+ */
+const OPENED_EMPTY = Symbol('opened empty');
+async function openEmpty() {
+  window.prismModel.terminals = terminals;
+  const terminalService = await getService(ITerminalService);
+  window.prismModel.xterm = () => terminalService.activeInstance?.xterm?.raw ?? null;
+  await (await getService(ICommandService)).executeCommand('workbench.action.terminal.focus').catch((error) => { state.terminalError = String(error?.message ?? error); });
+  sayTemplate('An empty project. Start an app in the terminal: npx prism-code@latest init my-app');
+  state.empty = { waiting: true };
+  if (HOST) requestAnimationFrame(() => requestAnimationFrame(() => { state.drawnSaid = sayDrawn(); }));
+  // The agent, where it is when a model is open: an empty project is where an app is most often begun with it.
+  if (agent) agent.place().catch((error) => { state.agent.error ??= { code: 'agent.place', message: String(error?.message ?? error) }; });
+  // Looked at again while the person works in the terminal; the first project found opens the editor on it.
+  const look = async () => {
+    const found = await workspaceProject();
+    if (found) { state.empty = { found: found.root }; await rememberListing(found.listing, found.root); location.reload(); return; }
+    setTimeout(look, 800);
+  };
+  setTimeout(look, 800);
+  state.ready = true;
+  throw OPENED_EMPTY;
+}
+
 window.MonacoEnvironment = {
   getWorkerUrl: (_moduleId, label) => (label === 'extensionHostWorkerMain' ? extHostWorkerUrl : editorWorkerUrl),
   getWorkerOptions: () => ({ type: 'module' }),
@@ -887,7 +966,8 @@ try {
     // in the workspace, where the build reads it, and out of the list, as VS Code's files.exclude keeps a folder's
     // plumbing out of sight. Search and the build still see every file.
     // With the template's tree shown, every file of it is listed, as the template's repository lists it.
-    'files.exclude': { [PROJECT_MARKER]: true, ...(HOST && !TEMPLATE ? Object.fromEntries(['src/Foundation', 'language', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain', 'lexlean.lock', 'lexlean.toml'].map((path) => [path, true])) : {}) },
+    // A project in a folder, and an empty workspace, are listed whole, as an editor lists a folder it opened.
+    'files.exclude': { [PROJECT_MARKER]: !(EMPTY || PROJECT_ROOT), ...(HOST && !TEMPLATE && !EMPTY && !PROJECT_ROOT ? Object.fromEntries(['src/Foundation', 'language', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain', 'lexlean.lock', 'lexlean.toml'].map((path) => [path, true])) : {}) },
     // The agent alone in an extension host of its own, so a call can be told to be its by the host it came on.
     ...(agent ? { 'extensions.experimental.affinity': { 'hologram-technologies.holospace-agent': 1 } } : {}) }));
   // Registered before the workbench starts, so the extension service places it in that host from the start.
@@ -908,6 +988,7 @@ try {
 
   // LexLean's name, brackets and colours, before the file is opened, so the editor takes it for LexLean.
   registerLexLean(monaco);
+  if (EMPTY) await openEmpty();
   const resource = uriOf(entry);
   const editorService = await getService(IEditorService);
   await editorService.openEditor({ resource, options: { pinned: true } });
@@ -1722,7 +1803,9 @@ try {
   moveButton.addEventListener('click', () => { moveButton.disabled = true; moveToolchain().catch((error) => say('The project was not moved: ' + (error?.message ?? error), 'bad')).finally(() => { moveButton.disabled = false; }); });
   await run();
 } catch (e) {
-  state.error = String(e?.stack ?? e);
-  say('The editor could not start: ' + (e?.message ?? e), 'bad');
+  if (e !== OPENED_EMPTY) {
+    state.error = String(e?.stack ?? e);
+    say('The editor could not start: ' + (e?.message ?? e), 'bad');
+  }
   state.ready = true;
 }

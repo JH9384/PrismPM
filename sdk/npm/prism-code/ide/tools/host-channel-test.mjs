@@ -93,6 +93,11 @@ const connectMessage = { holospaceIde: 'connect', protocol: PROTOCOL, space: { i
   assert.deepEqual(host.app.holo, Uint8Array.of(0x48, 0x4f, 0x4c, 0x4f), 'the bytes of the app come with the connect message');
   assert.equal(host.app.holo instanceof Uint8Array, true);
   assert.equal(hostOverPort(fakePort(() => undefined), { ...connectMessage, app: { ...connectMessage.app, holo: 'not bytes' } }).app.holo, null, 'anything but bytes is no holo');
+  // A new project is said by `app: null` alone: an app with nothing known of it is still an app.
+  assert.equal(host.project, null);
+  assert.equal(hostOverPort(fakePort(() => undefined), { ...connectMessage, app: null }).project, 'new', 'app: null is a new project');
+  assert.equal(hostOverPort(fakePort(() => undefined), { ...connectMessage, app: { address: null, name: null, from: null, holo: null } }).project, null);
+  assert.deepEqual({ ...hostOverPort(fakePort(() => undefined), { ...connectMessage, app: null }).app }, { address: null, name: null, from: null, holo: null }, 'with no app, every member of app is null');
   assert.deepEqual(host.limits, { memory: 64 });
   assert.equal(host.store.writable, true);
   for (const name of ['stat', 'readDirectory', 'readFile', 'writeFile', 'writeFiles', 'createDirectory', 'delete', 'rename', 'label']) assert.equal(typeof host.space.workspace[name], 'function', name);

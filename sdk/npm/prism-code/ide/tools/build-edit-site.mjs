@@ -16,6 +16,9 @@
 //                                    app.holo, app.holo.json and model/ (the folder the build publishes), and
 //                                    template.json naming the template's BLAKE3 label. The page starts a new app
 //                                    from it (?project=../app/model/), and a holospace can open it by its holo.
+//   <out>/edit/holospace-agent/      Holospace's VS Code web extension for its AI, each file the one
+//                                    tools/holospace-agent-pins.json names by its BLAKE3 label; loaded by the
+//                                    workbench only when a holospace opened it (holospace-ide/1)
 //   <out>/edit/ide/                  the same loop in the VS Code workbench, when dist-model/ has been built
 //   <out>/edit/vendor/xterm/         xterm.js and its addons, the files npm ships, each the one terminal/pins.json names
 //   <out>/edit/terminal/tables.json  the proved tables the terminal asks, read from model/ide-terminal-* and model/ide-audit
@@ -97,6 +100,27 @@ for (const pin of holospace.files) {
   if (got !== pin.kappa || bytes.length !== pin.bytes) throw new Error(`holospace/${pin.path} is ${got}, ${bytes.length} bytes, not the pinned ${pin.kappa}, ${pin.bytes} bytes`);
   mkdirSync(dirname(join(site, 'holospace', pin.path)), { recursive: true });
   writeFileSync(join(site, 'holospace', pin.path), bytes);
+}
+
+// The Holospace Agent: Holospace's VS Code web extension for its AI, which the workbench loads only when a holospace
+// opened it (src/holospace-agent-load.js). Read from the commit the pins name, or from PRISM_HOLOSPACE_AGENT_DIR (a
+// folder holding the extension's files), and written beside the page only when each file's bytes derive to its
+// pinned label. The page admits each by the same label again before the workbench reads it.
+const agent = JSON.parse(readFileSync(join(ide, 'tools', 'holospace-agent-pins.json'), 'utf8'));
+for (const pin of agent.files) {
+  const local = process.env.PRISM_HOLOSPACE_AGENT_DIR ? join(process.env.PRISM_HOLOSPACE_AGENT_DIR, pin.path) : null;
+  let bytes;
+  if (local) bytes = new Uint8Array(readFileSync(local));
+  else {
+    const address = new URL(pin.path, agent.from);
+    const response = await fetch(address);
+    if (!response.ok) throw new Error(`${address} answered HTTP ${response.status}`);
+    bytes = new Uint8Array(await response.arrayBuffer());
+  }
+  const got = kappa(bytes);
+  if (got !== pin.kappa || bytes.length !== pin.bytes) throw new Error(`holospace-agent/${pin.path} is ${got}, ${bytes.length} bytes, not the pinned ${pin.kappa}, ${pin.bytes} bytes`);
+  mkdirSync(dirname(join(site, 'holospace-agent', pin.path)), { recursive: true });
+  writeFileSync(join(site, 'holospace-agent', pin.path), bytes);
 }
 
 // The terminal: xterm.js, refused here when an installed file is not the pinned one, and its tables.

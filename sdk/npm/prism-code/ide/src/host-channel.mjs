@@ -385,7 +385,9 @@ export function hostOverPort(port, connect, { digest = null, scope = null } = {}
       },
     }),
     view: Object.freeze({ viewFiles, viewDocument, serveIntents }),
-    channel: Object.freeze({ protocol: PROTOCOL, call }),
+    // The channel itself, for what the IDE forwards as it is: a call by name, and the holospace's events by name
+    // (holospace-agent.mjs: `ai.*` calls and the `ai` progress events of the Holospace Agent).
+    channel: Object.freeze({ protocol: PROTOCOL, call, on }),
   });
 }
 

@@ -14,7 +14,7 @@
 // The page is served beside ../edit by tools/serve-edit.mjs, which gives it the project, the LexLean executable and
 // the kernel. No extension runs here, so the capability gate of main.js has nothing to judge and is not loaded.
 
-import { initialize, getService, ICommandService, IEditorService, IMarkerService, IWorkbenchThemeService } from '@codingame/monaco-vscode-api/services';
+import { initialize, getService, ICommandService, IEditorService, IMarkerService, IWorkbenchThemeService, IViewDescriptorService, IPaneCompositePartService } from '@codingame/monaco-vscode-api/services';
 import getExtensionsOverride from '@codingame/monaco-vscode-extensions-service-override';
 import getFilesOverride, { RegisteredFileSystemProvider, RegisteredMemoryFile, registerFileSystemOverlay } from '@codingame/monaco-vscode-files-service-override';
 import { URI } from '@codingame/monaco-vscode-api/vscode/vs/base/common/uri';
@@ -45,6 +45,9 @@ import getAccessibilityOverride from '@codingame/monaco-vscode-accessibility-ser
 import '@codingame/monaco-vscode-theme-defaults-default-extension';
 import { registerExtension, ExtensionHostKind } from '@codingame/monaco-vscode-api/extensions';
 import { Action2, MenuId, registerAction2 } from '@codingame/monaco-vscode-api/vscode/vs/platform/actions/common/actions';
+// What the Holospace Agent is put into the workbench with (holospace-agent-load.js), named here so its chunk imports none.
+import { RPCProtocol } from '@codingame/monaco-vscode-api/vscode/vs/workbench/services/extensions/common/rpcProtocol';
+import { CommandsRegistry } from '@codingame/monaco-vscode-api/vscode/vs/platform/commands/common/commands';
 import { ContextKeyExpr } from '@codingame/monaco-vscode-api/vscode/vs/platform/contextkey/common/contextkey';
 import { Codicon } from '@codingame/monaco-vscode-api/vscode/vs/base/common/codicons';
 import { SimpleEditorInput, SimpleEditorPane, registerEditorPane } from '@codingame/monaco-vscode-workbench-service-override';
@@ -160,6 +163,18 @@ if (PINNED_AT && 'serviceWorker' in navigator && !navigator.serviceWorker.contro
 // The edit page's files, served beside this page. Plain URLs, so the bundler leaves the workers as they are.
 // This page lives in the edit page's folder, at ide/, wherever that folder is published.
 const EDIT = new URL('../', location.href).href;
+// The Holospace Agent (Holospace's VS Code web extension for its AI, holospace-agent.mjs): only when a holospace has
+// connected over holospace-ide/1. Its files are fetched and admitted by label now, while the model is read; the
+// extension is registered just before the workbench starts and placed once it is open. Without a holospace nothing
+// of it is loaded.
+const agent = state.hostChannel
+  ? await import('./holospace-agent-load.js').then((m) => m.prepare({ host: HOST, base: EDIT + 'holospace-agent/', kappa: async () => (await import(/* @vite-ignore */ EDIT + 'prism-code/blake3.mjs')).kappa,
+    lib: { RPCProtocol, CommandsRegistry, registerExtension, ExtensionHostKind, getService, ICommandService, IViewDescriptorService, IPaneCompositePartService } })).catch((error) => {
+    state.agent = { error: { code: String(error?.code ?? ''), message: String(error?.message ?? error) } };
+    return null;
+  })
+  : null;
+if (agent) { state.agent = agent.state; window.prismModel.agentProbe = () => agent.probe(); }
 // A fresh copy when the network gives one; when that request fails, as it does in a browser switched to work offline,
 // the same address asked plainly, which the site's worker answers from what it keeps.
 const fresh = (url) => fetch(url, { cache: 'no-store' }).catch(() => fetch(url));
@@ -872,7 +887,11 @@ try {
     // in the workspace, where the build reads it, and out of the list, as VS Code's files.exclude keeps a folder's
     // plumbing out of sight. Search and the build still see every file.
     // With the template's tree shown, every file of it is listed, as the template's repository lists it.
-    'files.exclude': { [PROJECT_MARKER]: true, ...(HOST && !TEMPLATE ? Object.fromEntries(['src/Foundation', 'language', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain', 'lexlean.lock', 'lexlean.toml'].map((path) => [path, true])) : {}) } }));
+    'files.exclude': { [PROJECT_MARKER]: true, ...(HOST && !TEMPLATE ? Object.fromEntries(['src/Foundation', 'language', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain', 'lexlean.lock', 'lexlean.toml'].map((path) => [path, true])) : {}) },
+    // The agent alone in an extension host of its own, so a call can be told to be its by the host it came on.
+    ...(agent ? { 'extensions.experimental.affinity': { 'hologram-technologies.holospace-agent': 1 } } : {}) }));
+  // Registered before the workbench starts, so the extension service places it in that host from the start.
+  if (agent) await agent.register();
 
   await initialize({
     ...getExtensionsOverride({ enableWorkerExtensionHost: true }), ...getFilesOverride(), ...getConfigurationOverride(),
@@ -917,6 +936,8 @@ try {
   state.model = { lines: model.getLineCount(), language: model.getLanguageId() };
   // The window is drawn and the code is open in it: a holospace is told, after the frame that paints it.
   if (HOST) requestAnimationFrame(() => requestAnimationFrame(() => { state.drawnSaid = sayDrawn(); }));
+  // The agent where Cursor keeps it: the secondary side bar, open beside the code.
+  if (agent) agent.place().catch((error) => { state.agent.error ??= { code: 'agent.place', message: String(error?.message ?? error) }; });
   // The terminal panel, open from the start. A test reaches its command lines through window.prismModel.terminals.
   window.prismModel.terminals = terminals;
   // The workbench's emulator for the terminal in front, so a test can read what was drawn and when.

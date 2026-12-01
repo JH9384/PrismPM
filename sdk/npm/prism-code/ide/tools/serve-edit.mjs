@@ -1,5 +1,7 @@
 // Serve the edit page with one LexLean project to edit, on one origin.
 // Usage: node tools/serve-edit.mjs <project dir, holding lexlean.toml> [port]
+// With PRISM_HOLOSPACE_AGENT_DIR set to a folder holding the Holospace Agent's files, they are served at
+// /edit/holospace-agent/, as build-edit-site.mjs publishes them; the workbench admits them only by their pinned labels.
 // Then open http://localhost:<port>/edit/ , or /edit/ide/ for the workbench once it is built.
 //
 // The page is given: the project's files and a listing of them; this checkout's prism-code; the pin of the LexLean
@@ -37,7 +39,7 @@ const fixed = {
 // Longest prefix first.
 // The model editor on the full workbench, when it has been built (npx vite build -c vite.model.config.js): its
 // files are served at /edit/ide/, as build-edit-site.mjs publishes them.
-const roots = [['/edit/project/', project], ['/edit/prism-code/', resolve(src)], ['/edit/ide/', resolve(editDir, '..', 'dist-model')], ['/edit/', resolve(editDir)]];
+const roots = [...(process.env.PRISM_HOLOSPACE_AGENT_DIR ? [['/edit/holospace-agent/', resolve(process.env.PRISM_HOLOSPACE_AGENT_DIR)]] : []), ['/edit/project/', project], ['/edit/prism-code/', resolve(src)], ['/edit/ide/', resolve(editDir, '..', 'dist-model')], ['/edit/', resolve(editDir)]];
 const TYPES = { '.css': 'text/css', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.toml': 'text/plain; charset=utf-8', '.tex': 'text/plain; charset=utf-8', '.lock': 'text/plain; charset=utf-8' };
 
 createServer(async (request, response) => {
@@ -65,7 +67,7 @@ createServer(async (request, response) => {
     let rest = path.slice(root[0].length);
     if (rest === '' || rest.endsWith('/')) rest += root[0] === '/edit/ide/' ? 'model.html' : 'index.html';
     const file = normalize(join(root[1], rest));
-    // Nothing outside the three folders is served.
+    // Nothing outside the folders above is served.
     if (file !== root[1] && !file.startsWith(root[1] + sep)) { send(403, 'text/plain', 'forbidden'); return; }
     const body = await readFile(file);
     send(200, TYPES[extname(file)] ?? 'application/octet-stream', body);

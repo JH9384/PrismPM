@@ -43,6 +43,17 @@ node tools/gate-facts-test.mjs           # the facts sent to the gate, read by t
 #                                ?wb=full&id=off&trusted=no&grant=write            (a workspace write is denied)
 ```
 
+## The Holospace Agent
+
+When the workbench (`edit/ide/`) is opened by a holospace over `holospace-ide/1`, it loads Holospace's VS Code web extension for its AI (`hologram-technologies.holospace-agent`, Holospace's `shell/ide-extension`) and meets its loading contract. With no holospace, nothing of it is fetched: the page's one chunk grows by 782 bytes for the check, and the agent's own 7 kB chunk is loaded only under a holospace.
+
+- Each file is admitted by the BLAKE3 label `tools/holospace-agent-pins.json` names (`tools/holospace-agent-pin.mjs` writes it from one Holospace commit), and handed to the extension host as those bytes. Its view container is moved to the secondary side bar and shown.
+- `holospace.call(call, args)` sends an `ai.*` call over the channel and resolves with the answer, or rejects with the holospace's error, its code as the error's name (the extension host carries no other field).
+- Only the agent reaches it. The agent runs alone in an extension host of its own, and the page answers the command only on that host's RPC protocol, as its own extension service placed it. No other host may run or register any `holospace.*` command. The command is never in the command registry, so no other path reaches it.
+- The holospace's `{ event: "ai" }` messages are run as the extension's `holospace.event`.
+
+Tested by `tools/holospace-agent-test.mjs` (Node) and `tools/holospace-agent-browser-test.mjs` (Chrome, a stubbed holospace on another origin).
+
 ## Known limits
 
 - Which worker hosts which extension is taken from the worker's own activation notices.

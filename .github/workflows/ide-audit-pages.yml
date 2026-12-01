@@ -35,6 +35,7 @@ on:
       - sdk/npm/prism-code/ide/tools/build-kappa-store.mjs
       - sdk/npm/prism-code/ide/tools/kept-labels.json
       - sdk/npm/prism-code/ide/tools/holospace-pins.json
+      - sdk/npm/prism-code/ide/tools/holospace-agent-pins.json
       - sdk/npm/prism-code/ide/offline/**
       - sdk/npm/prism-code/ide/tools/edit-project.mjs
       - sdk/npm/prism-code/ide/tools/terminal-site.mjs

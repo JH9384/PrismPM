@@ -211,6 +211,8 @@ jobs:
         run: node ide/tools/host-words-test.mjs
       - name: Across an origin the IDE reaches its holospace only by holospace-ide/1 calls, each the message the contract names
         run: node ide/tools/host-channel-test.mjs
+      - name: The Holospace Agent is admitted by its labels, and holospace.call is answered for its extension host alone
+        run: node ide/tools/holospace-agent-test.mjs
       - name: A folder a person opens is read as the package reads a project
         run: node ide/tools/folder-model-test.mjs
       - name: The workbench's theme is what the brand kit's tokens generate, with the contrast asked
@@ -274,6 +276,10 @@ jobs:
       # The six budgets of phase 2f are measured here, on the runner, and written to the job summary.
       - name: Both terminals answer nine lines, 1000 keys are each drawn, and the budgets are measured
         run: node tools/terminal-browser-test.mjs --require-workbench --budgets
+      # The Holospace Agent in the workbench, framed by a stubbed holospace: its panel in the secondary side bar, its
+      # holospace.call answered, another extension's refused. Its files are fetched from the commit the pins name.
+      - name: The Holospace Agent loads in the secondary side bar and only it reaches the holospace
+        run: node tools/holospace-agent-browser-test.mjs
 
   scope:
     name: Lean proves the scope kernel

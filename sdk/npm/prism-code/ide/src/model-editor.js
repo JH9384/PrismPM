@@ -66,6 +66,7 @@ import editorWorkerUrl from '@codingame/monaco-vscode-api/workers/editor.worker?
 import { LEXLEAN, registerLexLean, tokenTypes } from './lexlean-language.js';
 import { limitsSaid, replaceSaid, stoppedSaid } from './host-words.mjs';
 import { channelAsked, connectHost, sayDrawn } from './host-channel.mjs';
+import { useWebviewHost } from './webview-host.mjs';
 import { prismTerminal } from './model-terminal.js';
 import { ITerminalService } from '@codingame/monaco-vscode-terminal-service-override';
 
@@ -1327,6 +1328,8 @@ try {
     ...(agent ? { 'extensions.experimental.affinity': { 'hologram-technologies.holospace-agent': 1 } } : {}) }));
   // Registered before the workbench starts, so the extension service places it in that host from the start.
   if (agent) await agent.register();
+  // Webviews (the Holospace Agent panel) run on the webview host's own origin when one is named (webview-host.mjs).
+  useWebviewHost();
 
   await initialize({
     ...getExtensionsOverride({ enableWorkerExtensionHost: true }), ...getFilesOverride(), ...getConfigurationOverride(),

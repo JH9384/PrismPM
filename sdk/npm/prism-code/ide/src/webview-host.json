@@ -1,0 +1,11 @@
+{
+  "schema": "prism/webview-host/1",
+  "origin": "https://webview.uor.foundation",
+  "label": "blake3:1cdec32266bcc95d4b0ccbeafa2ad3bf1e4dcc649b814a8f870465365a531e6c",
+  "monacoVscode": "39.0.5",
+  "files": {
+    "index.html": "blake3:b18cea0a085bb000eeece5d7c5b5752fd8898f4fef7a24a14ef9ff197b60078c",
+    "service-worker.js": "blake3:1fb38cce7cc55a8bdae4d4943b55144614b420b7d5e65f8e4a1990bda62f1728",
+    "fake.html": "blake3:732cc4be46a36d63063be522abf42c893889643ab4068dfdc4088afe9144379f"
+  }
+}

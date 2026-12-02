@@ -268,8 +268,11 @@ jobs:
           node-version: '22'
       - name: Install the IDE's pinned dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+      # The webviews of this test build run on a webview host the agent test serves on this machine (another origin
+      # than the IDE's); the published build takes the pinned one (src/webview-host.json).
       - name: Build the workbench page
         run: npx vite build -c vite.model.config.js
+        env: { VITE_PRISM_WEBVIEW_ORIGIN: 'http://localhost:4193' }
       # The driver is not one of the IDE's dependencies; it is installed for this job alone, at one version.
       - name: Install the browser driver
         run: npm install --no-save --ignore-scripts --no-audit --no-fund puppeteer-core@23.11.1
@@ -280,6 +283,7 @@ jobs:
       # holospace.call answered, another extension's refused. Its files are fetched from the commit the pins name.
       - name: The Holospace Agent loads in the secondary side bar and only it reaches the holospace
         run: node tools/holospace-agent-browser-test.mjs
+        env: { VITE_PRISM_WEBVIEW_ORIGIN: 'http://localhost:4193' }
 
   scope:
     name: Lean proves the scope kernel

@@ -47,7 +47,38 @@ for (const pin of pins.files) {
 // The IDE's site on one origin, the holospace's page on another: the IDE is walled, as holospace-ide/1 has it.
 const IDE_PORT = 4191;
 const SHELL_PORT = 4192;
-const server = spawn(process.execPath, [join(ide, 'tools', 'serve-edit.mjs'), join(ide, '..', 'model', 'ide-capability-gate'), String(IDE_PORT)], { env: { ...process.env, PRISM_HOLOSPACE_AGENT_DIR: agentDir }, stdio: ['ignore', 'pipe', 'inherit'] });
+// The webview host (tools/webview-host.mjs), when the build names one: its folder served as plain files on its own
+// origin, and the IDE's own copy of the webview's service worker not served, as on the published site.
+// The build under test names its webview host as the test does: VITE_PRISM_WEBVIEW_ORIGIN at build and here, else the pin.
+const webviewPin = { ...JSON.parse(readFileSync(join(ide, 'src', 'webview-host.json'), 'utf8')), ...(process.env.VITE_PRISM_WEBVIEW_ORIGIN ? { origin: process.env.VITE_PRISM_WEBVIEW_ORIGIN } : {}) };
+let webviewServer = null;
+if (webviewPin.origin) {
+  const at = new URL(webviewPin.origin);
+  // PRISM_WEBVIEW_LIVE=1: the published webview host itself, reached over the network (a build with no test origin).
+  if (process.env.PRISM_WEBVIEW_LIVE !== '1') assert.ok(at.hostname === 'localhost', `the build names ${webviewPin.origin}: build and run this test with VITE_PRISM_WEBVIEW_ORIGIN=http://localhost:4193, a webview host on this machine and another origin than the IDE at 127.0.0.1`);
+}
+if (webviewPin.origin && process.env.PRISM_WEBVIEW_LIVE !== '1') {
+  const at = new URL(webviewPin.origin);
+  // The webview host's folder, made here from the installed monaco-vscode as tools/webview-host.mjs makes it (it is not
+  // committed), each file held to its pinned label: a monaco-vscode that is not the pinned one fails here, not later.
+  const folder = mkdtempSync(join(tmpdir(), 'webview-host-'));
+  const PRE = join(ide, 'node_modules/@codingame/monaco-vscode-view-common-service-override/service-override/viewCommon/vs/workbench/contrib/webview/browser/pre');
+  for (const [name, label] of Object.entries(webviewPin.files)) {
+    const bytes = new Uint8Array(readFileSync(join(PRE, name)));
+    assert.equal(kappa(bytes), label, `${name} of the installed monaco-vscode is not the pinned webview file: run node tools/webview-host.mjs`);
+    writeFileSync(join(folder, name), bytes);
+  }
+  const types = { '.html': 'text/html', '.js': 'text/javascript' };
+  webviewServer = createServer((request, response) => {
+    const name = new URL(request.url, 'http://x').pathname.split('/').pop();
+    const file = join(folder, name);
+    if (!request.url.startsWith(`/${webviewPin.label.slice(7)}/`) || !existsSync(file)) { response.writeHead(404).end(); return; }
+    const bytes = new Uint8Array(readFileSync(file));
+    if (name !== 'listing.json') assert.equal(kappa(bytes), webviewPin.files[name], `${name} is not the pinned webview file`);
+    response.writeHead(200, { 'content-type': types[name.slice(name.lastIndexOf('.'))] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(bytes);
+  }).listen(Number(at.port));
+}
+const server = spawn(process.execPath, [join(ide, 'tools', 'serve-edit.mjs'), join(ide, '..', 'model', 'ide-capability-gate'), String(IDE_PORT)], { env: { ...process.env, PRISM_HOLOSPACE_AGENT_DIR: agentDir, ...(webviewPin.origin ? { PRISM_NO_IDE_WEBVIEW_SW: '1' } : {}) }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((resolve, reject) => { server.stdout.on('data', (chunk) => { if (String(chunk).includes('edit page:')) resolve(); }); server.on('exit', (code) => reject(new Error(`serve-edit stopped with ${code}`))); });
 const IDE = `http://127.0.0.1:${IDE_PORT}/edit/ide/`;
 
@@ -94,7 +125,7 @@ window.progress = (value) => port.postMessage({ event: 'ai', value });
 const shellServer = createServer((request, response) => response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(shell));
 await new Promise((resolve) => shellServer.listen(SHELL_PORT, 'localhost', resolve));
 
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-first-run', '--window-size=1600,1000'], defaultViewport: { width: 1600, height: 1000 } });
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-first-run', '--window-size=1600,1000', ...(process.env.PRISM_CHROME_ARGS ? JSON.parse(process.env.PRISM_CHROME_ARGS) : [])], defaultViewport: { width: 1600, height: 1000 } });
 const until = async (what, test, ms = 120000) => { const end = Date.now() + ms; for (;;) { const got = await test().catch(() => undefined); if (got) return got; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await new Promise((r) => setTimeout(r, 250)); } };
 const failures = [];
 try {
@@ -117,6 +148,11 @@ try {
   page.on('pageerror', (error) => errors.push(String(error?.message ?? error)));
   const said = globalThis.said;
   page.on('console', (message) => { if (message.type() === 'error' || message.type() === 'warn' || /extension/i.test(message.text())) said.push(`${message.type()}: ${message.text()}`.slice(0, 400)); });
+  // What reached the webview host, and what did not: said on a failure, so a run on another machine says why.
+  if (webviewPin.origin) {
+    page.on('requestfailed', (request) => { if (request.url().startsWith(webviewPin.origin)) said.push(`webview host: failed ${request.url().slice(0, 200)} (${request.failure()?.errorText})`); });
+    page.on('response', (response) => { if (response.url().startsWith(webviewPin.origin)) said.push(`webview host: ${response.status()} ${response.url().slice(0, 200)}`); });
+  }
   await page.goto(`http://localhost:${SHELL_PORT}/`, { waitUntil: 'load' });
   const ideFrame = await until('the IDE frame', async () => page.frames().find((frame) => frame.url().startsWith(IDE)));
   const agent = () => ideFrame.evaluate(() => JSON.parse(JSON.stringify(window.prismModel?.agent ?? null)));
@@ -156,6 +192,11 @@ try {
     return null;
   }, 60000);
   assert.ok(panel.nodes > 5, 'the panel built its nodes');
+  if (webviewPin.origin) {
+    const hosts = await ideFrame.evaluate(() => [...document.querySelectorAll('iframe.webview')].map((frame) => new URL(frame.src).origin));
+    assert.ok(hosts.length && hosts.every((origin) => origin === new URL(webviewPin.origin).origin), `the webviews run on the webview host: ${hosts}`);
+    console.log(`webview host: the panel drew from ${webviewPin.origin}/${webviewPin.label.slice(7, 19)}…, the IDE's own webview service worker refused`);
+  }
 
   // 2. The extension's own holospace.call('ai.review', [{}]), from the person's command palette.
   const askedOf = (call) => page.evaluate((name) => window.asked.filter((m) => m.call === name), call);
@@ -199,6 +240,7 @@ try {
 } catch (error) {
   failures.push(error);
   if (globalThis.said) console.error(globalThis.said.slice(-40).join('\n'));
+  for (const each of await browser.pages().catch(() => [])) console.error(`frames: ${each.frames().map((frame) => frame.url().slice(0, 120)).join(' | ')}`);
   // What the workbench showed when it failed, to say why.
   for (const frame of (await browser.pages()).flatMap((p) => p.frames()).filter((f) => f.url().startsWith(IDE))) {
     console.error(await frame.evaluate(() => JSON.stringify({ agent: window.prismModel?.agent, error: window.prismModel?.error, auxiliary: [...document.querySelectorAll('.part.auxiliarybar')].map((p) => ({ width: p.offsetWidth, text: p.innerText.slice(0, 200), frames: p.querySelectorAll('iframe').length, html: p.outerHTML.slice(0, 600) })), sidebar: document.querySelector('.part.sidebar')?.innerText.slice(0, 200), activity: [...document.querySelectorAll('.activitybar .action-label')].map((a) => a.getAttribute('aria-label')) }, null, 1)).catch((e) => String(e)));
@@ -206,6 +248,7 @@ try {
 } finally {
   await browser.close();
   server.kill();
+  webviewServer?.close();
   shellServer.close();
   rmSync(agentDir, { recursive: true, force: true });
 }

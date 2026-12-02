@@ -45,6 +45,9 @@ const TYPES = { '.css': 'text/css', '.ttf': 'font/ttf', '.wasm': 'application/wa
 createServer(async (request, response) => {
   const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
   const send = (status, type, body) => response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' }).end(body);
+  // As on the published site, where /b/<label>/ is served only by the site's service worker and a service worker's own
+  // script is always fetched from the network: the IDE's own copy of the webview's service worker is not to be had.
+  if (process.env.PRISM_NO_IDE_WEBVIEW_SW === '1' && /\/edit\/ide\/assets\/service-worker-[^/]*\.js$/.test(new URL(request.url, 'http://x').pathname)) { send(404, 'text/plain', 'not found'); return; }
   if (path === '/') { response.writeHead(302, { location: '/edit/' }).end(); return; }
   if (fixed[path]) { send(200, fixed[path].type, fixed[path].body); return; }
   if (path.startsWith('/edit/vendor/xterm/')) {

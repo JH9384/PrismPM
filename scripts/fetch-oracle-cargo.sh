@@ -90,6 +90,14 @@ fi
 
 oracle_work=$(mktemp -d)
 trap 'rm -r -- "$oracle_work"' EXIT
+# The engine's former address, Hologram-Technologies/hologram, stays in the pinned manifests and lockfiles above, so
+# their reviewed bytes and Cargo's source identity do not change. Only the network fetch goes to the engine's current
+# name, Hologram-Technologies/hologram-compute, the same repository and revisions, because the old address stops
+# redirecting there once another repository takes the name. The offline steps read Cargo's cache by the old address.
+export CARGO_NET_GIT_FETCH_WITH_CLI=true
+export GIT_CONFIG_COUNT=1
+export GIT_CONFIG_KEY_0=url.https://github.com/Hologram-Technologies/hologram-compute.insteadOf
+export GIT_CONFIG_VALUE_0=https://github.com/Hologram-Technologies/hologram
 mkdir -p "$oracle_work/hologram-live" "$oracle_work/harness/src"
 tar -xf crates/prismpm/vendor/hologram-live.tar -C "$oracle_work/hologram-live"
 cp tests/hologram-oracle/Cargo.toml "$oracle_work/harness/Cargo.toml"
